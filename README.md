@@ -12,7 +12,7 @@
 
 ---
 
-## How Biponi Works
+## Features
 
 ### 1. Low-Friction Access & Bangla Voice Assistant
 * Users can access Biponi in **Bangla or English** through a lightweight web/mobile interface, basic SMS, simple number-based prompts, or a **Bangla voice AI assistant** that listens, speaks, and converses in Bangla.
