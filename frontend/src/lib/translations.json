@@ -1,0 +1,1390 @@
+[
+  [
+    "Biponi",
+    "বিপণি"
+  ],
+  [
+    "Farmer",
+    "কৃষক"
+  ],
+  [
+    "Buyer",
+    "ক্রেতা"
+  ],
+  [
+    "Driver",
+    "ড্রাইভার"
+  ],
+  [
+    "Demo workspace",
+    "ডেমো বাজার"
+  ],
+  [
+    "Choose your role",
+    "আপনার ভূমিকা বেছে নিন"
+  ],
+  [
+    "Choose demo account",
+    "ডেমো অ্যাকাউন্ট বেছে নিন"
+  ],
+  [
+    "Biponi home",
+    "বিপণির মূল পাতা"
+  ],
+  [
+    "Fresh from Bangladesh’s farms",
+    "বাংলাদেশের খামার থেকে তাজা ফসল"
+  ],
+  [
+    "Your farm, your price",
+    "আপনার খামার, আপনার দাম"
+  ],
+  [
+    "Harvests on the move",
+    "ফসল পৌঁছে যাচ্ছে"
+  ],
+  [
+    "Fair farm prices, zero middlemen",
+    "ফসলের ন্যায্য দাম, মধ্যস্বত্বভোগী নেই"
+  ],
+  [
+    "Biponi · Fair farm prices, zero middlemen",
+    "বিপণি · ফসলের ন্যায্য দাম, মধ্যস্বত্বভোগী নেই"
+  ],
+  [
+    "Demo data · Changes reset on refresh · Delivery location is simulated",
+    "নমুনা তথ্য · রিফ্রেশ করলে পরিবর্তন মুছে যায় · ডেলিভারির অবস্থান কাল্পনিক"
+  ],
+  [
+    "Fresh listings",
+    "বিক্রয়ের পোস্ট"
+  ],
+  [
+    "Group harvests",
+    "যৌথ ফসল"
+  ],
+  [
+    "Your orders",
+    "আপনার অর্ডার"
+  ],
+  [
+    "Marketplace",
+    "বাজার"
+  ],
+  [
+    "My requests",
+    "আমার অনুরোধ"
+  ],
+  [
+    "Search crops or districts",
+    "ফসল বা জেলা খুঁজুন"
+  ],
+  [
+    "Search crops or districts…",
+    "ফসল বা জেলা খুঁজুন…"
+  ],
+  [
+    "All harvests",
+    "সব ফসল"
+  ],
+  [
+    "Vegetable",
+    "সবজি"
+  ],
+  [
+    "Fruit",
+    "ফল"
+  ],
+  [
+    "Grain",
+    "শস্য"
+  ],
+  [
+    "Other",
+    "অন্যান্য"
+  ],
+  [
+    "Group lots",
+    "যৌথ ফসলের পোস্ট"
+  ],
+  [
+    "Bigger harvests, together",
+    "একসঙ্গে বড় ফসলের লট"
+  ],
+  [
+    "From the fields",
+    "খামারের ফসল"
+  ],
+  [
+    "listings",
+    "পোস্ট"
+  ],
+  [
+    "No harvests match your search.",
+    "আপনার অনুসন্ধানে কোনো ফসল পাওয়া যায়নি।"
+  ],
+  [
+    "Orders & sample requests",
+    "অর্ডার ও নমুনার অনুরোধ"
+  ],
+  [
+    "No requests yet.",
+    "এখনও কোনো অনুরোধ নেই।"
+  ],
+  [
+    "Sample request",
+    "নমুনার অনুরোধ"
+  ],
+  [
+    "Awaiting farmer approval",
+    "কৃষকের অনুমোদনের অপেক্ষায়"
+  ],
+  [
+    "Sample approved",
+    "নমুনা অনুমোদিত"
+  ],
+  [
+    "Sample declined",
+    "নমুনা প্রত্যাখ্যাত"
+  ],
+  [
+    "Enter a quantity between 0 and",
+    "শূন্যের বেশি ও সর্বোচ্চ পরিমাণ লিখুন:"
+  ],
+  [
+    "Choose two or three buyers and enter their shares.",
+    "দুই বা তিনজন ক্রেতা বেছে প্রত্যেকের অংশ লিখুন।"
+  ],
+  [
+    "Enter a positive offer price.",
+    "শূন্যের বেশি প্রস্তাবিত দাম লিখুন।"
+  ],
+  [
+    "Sample requested · Awaiting farmer approval",
+    "নমুনা চাওয়া হয়েছে · কৃষকের অনুমোদনের অপেক্ষায়"
+  ],
+  [
+    "Offer sent · Awaiting farmer approval",
+    "প্রস্তাব পাঠানো হয়েছে · কৃষকের অনুমোদনের অপেক্ষায়"
+  ],
+  [
+    "Sold out",
+    "বিক্রি শেষ"
+  ],
+  [
+    "Make an offer",
+    "দামের প্রস্তাব দিন"
+  ],
+  [
+    "Enter the quantity and price you would like to offer the farmer.",
+    "কৃষকের কাছে যে পরিমাণ ও দাম প্রস্তাব করতে চান তা লিখুন"
+  ],
+  [
+    "Group buy",
+    "যৌথ ক্রয়"
+  ],
+  [
+    "Ask for sample",
+    "নমুনা চান"
+  ],
+  [
+    "Buy together",
+    "একসঙ্গে কিনুন"
+  ],
+  [
+    "Request a crop sample",
+    "ফসলের নমুনা চান"
+  ],
+  [
+    "Your purchase offer",
+    "আপনার ক্রয় প্রস্তাব"
+  ],
+  [
+    "Sample quantity",
+    "নমুনার পরিমাণ"
+  ],
+  [
+    "Quantity to buy",
+    "ক্রয়ের পরিমাণ"
+  ],
+  [
+    "Your offer",
+    "আপনার প্রস্তাব"
+  ],
+  [
+    "Offer price for",
+    "প্রস্তাবিত দাম:"
+  ],
+  [
+    "Total offer",
+    "মোট প্রস্তাবিত দাম"
+  ],
+  [
+    "Note to farmer",
+    "কৃষকের জন্য বার্তা"
+  ],
+  [
+    "Quality, size or variety to check…",
+    "মান, আকার বা জাত সম্পর্কে লিখুন…"
+  ],
+  [
+    "Send sample request",
+    "নমুনার অনুরোধ পাঠান"
+  ],
+  [
+    "Send offer to farmer",
+    "কৃষককে প্রস্তাব পাঠান"
+  ],
+  [
+    "Deal confirmed",
+    "লেনদেন নিশ্চিত"
+  ],
+  [
+    "Offer declined",
+    "প্রস্তাব প্রত্যাখ্যাত"
+  ],
+  [
+    "Delivery · Waiting for an approved driver",
+    "ডেলিভারি · অনুমোদিত ড্রাইভারের অপেক্ষায়"
+  ],
+  [
+    "Occupied by buyer’s own driver",
+    "ক্রেতার নিজস্ব ড্রাইভার নিয়োজিত"
+  ],
+  [
+    "Driver confirmed",
+    "ড্রাইভার নিশ্চিত"
+  ],
+  [
+    "I already have a driver",
+    "আমার নিজস্ব ড্রাইভার আছে"
+  ],
+  [
+    "Fare proposed · Awaiting buyer approval",
+    "ভাড়ার প্রস্তাব · ক্রেতার অনুমোদনের অপেক্ষায়"
+  ],
+  [
+    "Fare declined",
+    "ভাড়া প্রত্যাখ্যাত"
+  ],
+  [
+    "Confirm driver & fare",
+    "ড্রাইভার ও ভাড়া নিশ্চিত করুন"
+  ],
+  [
+    "Approved fare:",
+    "অনুমোদিত ভাড়া:"
+  ],
+  [
+    "Delivered",
+    "পৌঁছে গেছে"
+  ],
+  [
+    "Simulated location:",
+    "কাল্পনিক অবস্থান:"
+  ],
+  [
+    "of the way from",
+    "পথ অতিক্রান্ত, শুরু:"
+  ],
+  [
+    "Simulated delivery progress",
+    "কাল্পনিক ডেলিভারির অগ্রগতি"
+  ],
+  [
+    "Update location (simulate)",
+    "অবস্থান হালনাগাদ (নমুনা)"
+  ],
+  [
+    "My harvests",
+    "আমার ফসল"
+  ],
+  [
+    "Incoming requests",
+    "আসা অনুরোধ"
+  ],
+  [
+    "Your fields, on the market",
+    "বাজারে আপনার খামারের ফসল"
+  ],
+  [
+    "Review purchase offers",
+    "ক্রয় প্রস্তাব দেখুন"
+  ],
+  [
+    "Your harvests will appear here.",
+    "আপনার ফসল এখানে দেখা যাবে।"
+  ],
+  [
+    "Offers & sample requests",
+    "প্রস্তাব ও নমুনার অনুরোধ"
+  ],
+  [
+    "No incoming requests yet.",
+    "এখনও কোনো অনুরোধ আসেনি।"
+  ],
+  [
+    "Available:",
+    "মজুদ:"
+  ],
+  [
+    "Not enough unreserved stock for this offer.",
+    "এই প্রস্তাবের জন্য পর্যাপ্ত অবশিষ্ট ফসল নেই।"
+  ],
+  [
+    "Accept & confirm deal",
+    "গ্রহণ ও লেনদেন নিশ্চিত করুন"
+  ],
+  [
+    "Sample",
+    "নমুনা"
+  ],
+  [
+    "Awaiting your approval",
+    "আপনার অনুমোদনের অপেক্ষায়"
+  ],
+  [
+    "Approve sample",
+    "নমুনা অনুমোদন করুন"
+  ],
+  [
+    "Harvest delivery board",
+    "ফসল ডেলিভারির তালিকা"
+  ],
+  [
+    "All deliveries",
+    "সব ডেলিভারি"
+  ],
+  [
+    "My proposals",
+    "আমার প্রস্তাব"
+  ],
+  [
+    "Available",
+    "মজুদ"
+  ],
+  [
+    "Occupied",
+    "নিয়োজিত"
+  ],
+  [
+    "Buyer:",
+    "ক্রেতা:"
+  ],
+  [
+    "Your fare:",
+    "আপনার ভাড়া:"
+  ],
+  [
+    "Awaiting buyer approval",
+    "ক্রেতার অনুমোদনের অপেক্ষায়"
+  ],
+  [
+    "Your delivery fare",
+    "আপনার ডেলিভারি ভাড়া"
+  ],
+  [
+    "Delivery fare for",
+    "ডেলিভারি ভাড়া:"
+  ],
+  [
+    "Send fare to buyer",
+    "ক্রেতাকে ভাড়া পাঠান"
+  ],
+  [
+    "No delivery proposals yet.",
+    "এখনও ডেলিভারির প্রস্তাব নেই।"
+  ],
+  [
+    "No confirmed purchases awaiting delivery.",
+    "ডেলিভারির অপেক্ষায় নিশ্চিত ক্রয় নেই।"
+  ],
+  [
+    "farms · Group lot",
+    "খামার · যৌথ লট"
+  ],
+  [
+    "available",
+    "মজুদ"
+  ],
+  [
+    "Discussion",
+    "আলোচনা"
+  ],
+  [
+    "No replies yet.",
+    "এখনও কোনো উত্তর নেই।"
+  ],
+  [
+    "Reply about",
+    "উত্তর দিন:"
+  ],
+  [
+    "Write a reply…",
+    "উত্তর লিখুন…"
+  ],
+  [
+    "Send reply",
+    "উত্তর পাঠান"
+  ],
+  [
+    "Group members",
+    "দলের সদস্য"
+  ],
+  [
+    "You",
+    "আপনি"
+  ],
+  [
+    "share in",
+    "অংশের একক"
+  ],
+  [
+    "Combined quantity",
+    "মোট পরিমাণ"
+  ],
+  [
+    "Accept offer",
+    "প্রস্তাব গ্রহণ করুন"
+  ],
+  [
+    "Decline",
+    "প্রত্যাখ্যান"
+  ],
+  [
+    "Choose a product photo first.",
+    "আগে ফসলের ছবি বেছে নিন।"
+  ],
+  [
+    "Choose two or three farmers and enter each farm’s quantity.",
+    "দুই বা তিনজন কৃষক বেছে প্রত্যেকের ফসলের পরিমাণ লিখুন।"
+  ],
+  [
+    "Enter a positive quantity and price.",
+    "শূন্যের বেশি পরিমাণ ও দাম লিখুন।"
+  ],
+  [
+    "listed successfully.",
+    "সফলভাবে পোস্ট করা হয়েছে।"
+  ],
+  [
+    "Post your harvest",
+    "আপনার ফসলের পোস্ট দিন"
+  ],
+  [
+    "My farm",
+    "আমার খামার"
+  ],
+  [
+    "Group selling",
+    "যৌথ বিক্রয়"
+  ],
+  [
+    "Product name",
+    "ফসলের নাম"
+  ],
+  [
+    "e.g. Fresh potatoes",
+    "যেমন: তাজা আলু"
+  ],
+  [
+    "Category",
+    "বিভাগ"
+  ],
+  [
+    "Unit",
+    "একক"
+  ],
+  [
+    "Available quantity",
+    "উপলব্ধ পরিমাণ"
+  ],
+  [
+    "Price",
+    "দাম"
+  ],
+  [
+    "Harvest date",
+    "ফসল তোলার তারিখ"
+  ],
+  [
+    "District",
+    "জেলা"
+  ],
+  [
+    "Crop details",
+    "ফসলের বিবরণ"
+  ],
+  [
+    "Variety, quality, packing…",
+    "জাত, মান, প্যাকেট…"
+  ],
+  [
+    "Upload product photo",
+    "ফসলের ছবি আপলোড করুন"
+  ],
+  [
+    "Please choose an image file.",
+    "একটি ছবির ফাইল বেছে নিন।"
+  ],
+  [
+    "The photo could not be opened. Please try another.",
+    "ছবি খোলা যায়নি। অন্য ছবি চেষ্টা করুন।"
+  ],
+  [
+    "Product photo preview",
+    "ফসলের ছবির পূর্বরূপ"
+  ],
+  [
+    "Publish group listing",
+    "যৌথ পোস্ট প্রকাশ করুন"
+  ],
+  [
+    "Publish listing",
+    "পোস্ট প্রকাশ করুন"
+  ],
+  [
+    "kg",
+    "কেজি"
+  ],
+  [
+    "maund",
+    "মণ"
+  ],
+  [
+    "ton",
+    "টন"
+  ],
+  [
+    "piece",
+    "টি"
+  ],
+  [
+    "Jan",
+    "জানুয়ারি"
+  ],
+  [
+    "Feb",
+    "ফেব্রুয়ারি"
+  ],
+  [
+    "Mar",
+    "মার্চ"
+  ],
+  [
+    "Apr",
+    "এপ্রিল"
+  ],
+  [
+    "May",
+    "মে"
+  ],
+  [
+    "Jun",
+    "জুন"
+  ],
+  [
+    "Jul",
+    "জুলাই"
+  ],
+  [
+    "Aug",
+    "আগস্ট"
+  ],
+  [
+    "Sep",
+    "সেপ্টেম্বর"
+  ],
+  [
+    "Oct",
+    "অক্টোবর"
+  ],
+  [
+    "Nov",
+    "নভেম্বর"
+  ],
+  [
+    "Dec",
+    "ডিসেম্বর"
+  ],
+  [
+    "Rahim Uddin",
+    "রহিম উদ্দিন"
+  ],
+  [
+    "Karim Mia",
+    "করিম মিয়া"
+  ],
+  [
+    "Salma Begum",
+    "সালমা বেগম"
+  ],
+  [
+    "Abdul Latif",
+    "আব্দুল লতিফ"
+  ],
+  [
+    "Nasima Akter",
+    "নাসিমা আক্তার"
+  ],
+  [
+    "Jamal Hossain",
+    "জামাল হোসেন"
+  ],
+  [
+    "Dhaka Fresh Mart",
+    "ঢাকা ফ্রেশ মার্ট"
+  ],
+  [
+    "Karwan Bazar Seller",
+    "কারওয়ান বাজার বিক্রেতা"
+  ],
+  [
+    "Juice Co. Ltd",
+    "জুস কোম্পানি লিমিটেড"
+  ],
+  [
+    "Bashundhara Flour Mill",
+    "বসুন্ধরা আটা মিল"
+  ],
+  [
+    "Sumon",
+    "সুমন"
+  ],
+  [
+    "Rafiq",
+    "রফিক"
+  ],
+  [
+    "Red Tomatoes",
+    "লাল টমেটো"
+  ],
+  [
+    "Diamond Potatoes",
+    "ডায়মন্ড আলু"
+  ],
+  [
+    "Miniket Rice",
+    "মিনিকেট চাল"
+  ],
+  [
+    "Himsagar Mango",
+    "হিমসাগর আম"
+  ],
+  [
+    "Winter Cauliflower",
+    "শীতের ফুলকপি"
+  ],
+  [
+    "BARI Gom-33 Wheat",
+    "বারি গম-৩৩"
+  ],
+  [
+    "Bogura Potato Collective",
+    "বগুড়ার যৌথ আলু"
+  ],
+  [
+    "Sweet Ripe Tomatoes",
+    "মিষ্টি পাকা টমেটো"
+  ],
+  [
+    "Aromatic Rice Collective",
+    "যৌথ সুগন্ধি চাল"
+  ],
+  [
+    "Langra Mango",
+    "ল্যাংড়া আম"
+  ],
+  [
+    "Market Fresh Cauliflower",
+    "বাজারের তাজা ফুলকপি"
+  ],
+  [
+    "Golden Milling Wheat",
+    "সোনালি গম"
+  ],
+  [
+    "Fresh-picked, pesticide-free tomatoes. Packed in reusable crates.",
+    "সদ্য তোলা কীটনাশকমুক্ত টমেটো। পুনর্ব্যবহারযোগ্য বাক্সে রাখা।"
+  ],
+  [
+    "Large, clean potatoes. Small quantities welcome; collected fresh from our farm.",
+    "বড় ও পরিষ্কার আলু। অল্প পরিমাণেও কেনা যায়; খামার থেকে সদ্য তোলা।"
+  ],
+  [
+    "Fine grain rice, moisture tested at 13%. Mill-ready sacks.",
+    "সরু চাল, আর্দ্রতা পরীক্ষায় ১৩%। বস্তায় প্রস্তুত।"
+  ],
+  [
+    "Orchard-direct, carbide-free mangoes. Pre-book next season’s harvest.",
+    "বাগানের কার্বাইডমুক্ত আম। পরের মৌসুমের ফসল আগাম বুক করুন।"
+  ],
+  [
+    "Medium-large heads with crisp florets, carefully hand-cut.",
+    "মাঝারি-বড় তাজা ফুলকপি, যত্ন করে হাতে কাটা।"
+  ],
+  [
+    "Golden, sun-dried wheat for flour mills.",
+    "আটা মিলের জন্য রোদে শুকানো সোনালি গম।"
+  ],
+  [
+    "Three farms, one bulk lot. Sorted and packed together for wholesale orders.",
+    "তিন খামারের এক বড় লট। পাইকারির জন্য একসঙ্গে বাছাই ও প্যাক করা।"
+  ],
+  [
+    "Vine-ripened tomatoes, perfect for restaurants and sauce makers.",
+    "গাছে পাকা টমেটো, রেস্তোরাঁ ও সস তৈরির জন্য উপযুক্ত।"
+  ],
+  [
+    "Two neighboring farms pooling a premium aromatic harvest.",
+    "দুই প্রতিবেশী খামারের যৌথ উন্নত সুগন্ধি ফসল।"
+  ],
+  [
+    "Naturally sweet Langra mangoes. Factory and group orders welcome.",
+    "প্রাকৃতিক মিষ্টি ল্যাংড়া আম। কারখানা ও যৌথ অর্ডার নেওয়া হয়।"
+  ],
+  [
+    "Tender winter cauliflower, individually wrapped for local markets.",
+    "শীতের কোমল ফুলকপি, স্থানীয় বাজারের জন্য আলাদা মোড়ানো।"
+  ],
+  [
+    "Clean, uniform grain. Bulk transport can be arranged after approval.",
+    "পরিষ্কার সমান দানা। অনুমোদনের পর বড় পরিবহন করা যায়।"
+  ],
+  [
+    "Can you do 34 Tk/kg for the full lot?",
+    "পুরো লট কেজিপ্রতি ৩৪ টাকায় দেবেন?"
+  ],
+  [
+    "36 is my best for the full lot.",
+    "পুরো লটের সর্বনিম্ন দাম ৩৬ টাকা।"
+  ],
+  [
+    "Please share two heads to check the size and freshness.",
+    "আকার ও সতেজতা দেখতে দুটি ফুলকপি দিন।"
+  ],
+  [
+    "Crop map",
+    "ফসল মানচিত্র"
+  ],
+  [
+    "Back to market",
+    "বাজারে ফিরুন"
+  ],
+  [
+    "Agricultural analysis / Bangladesh",
+    "কৃষি বিশ্লেষণ / বাংলাদেশ"
+  ],
+  [
+    "64 districts · Crop availability and productivity",
+    "৬৪ জেলা · ফসলের প্রাপ্যতা ও উৎপাদনশীলতা"
+  ],
+  [
+    "Demo data · Not real agricultural statistics",
+    "নমুনা তথ্য · বাস্তব কৃষি পরিসংখ্যান নয়"
+  ],
+  [
+    "Paddy",
+    "ধান"
+  ],
+  [
+    "Potato",
+    "আলু"
+  ],
+  [
+    "Jute",
+    "পাট"
+  ],
+  [
+    "Wheat",
+    "গম"
+  ],
+  [
+    "Tomato",
+    "টমেটো"
+  ],
+  [
+    "Cauliflower",
+    "ফুলকপি"
+  ],
+  [
+    "Mango",
+    "আম"
+  ],
+  [
+    "Onion",
+    "পেঁয়াজ"
+  ],
+  [
+    "Maize",
+    "ভুট্টা"
+  ],
+  [
+    "Mustard",
+    "সরিষা"
+  ],
+  [
+    "Eggplant",
+    "বেগুন"
+  ],
+  [
+    "2025 · Demo yield",
+    "২০২৫ · নমুনা ফলন"
+  ],
+  [
+    "Current availability",
+    "বর্তমান প্রাপ্যতা"
+  ],
+  [
+    "Confirmed trades",
+    "নিশ্চিত লেনদেন"
+  ],
+  [
+    "Unit: tons / hectare",
+    "একক: টন / হেক্টর"
+  ],
+  [
+    "Nationwide:",
+    "সারা দেশ:"
+  ],
+  [
+    "Bangladesh",
+    "বাংলাদেশ"
+  ],
+  [
+    "Confirmed trades in this demo",
+    "এই ডেমোর নিশ্চিত লেনদেন"
+  ],
+  [
+    "Remaining quantity in current posts",
+    "বর্তমান পোস্টের অবশিষ্ট পরিমাণ"
+  ],
+  [
+    "Zoom in",
+    "বড় করুন"
+  ],
+  [
+    "Zoom out",
+    "ছোট করুন"
+  ],
+  [
+    "Whole Bangladesh",
+    "পুরো বাংলাদেশ"
+  ],
+  [
+    "Bangladesh district and upazila crop map",
+    "বাংলাদেশের জেলা ও উপজেলার ফসল মানচিত্র"
+  ],
+  [
+    "Bay of Bengal",
+    "বঙ্গোপসাগর"
+  ],
+  [
+    "No data / zero",
+    "তথ্য নেই / শূন্য"
+  ],
+  [
+    "Very low",
+    "অতি কম"
+  ],
+  [
+    "Low",
+    "কম"
+  ],
+  [
+    "Medium",
+    "মাঝারি"
+  ],
+  [
+    "High",
+    "বেশি"
+  ],
+  [
+    "Highest",
+    "সর্বাধিক"
+  ],
+  [
+    "Color: demo tons/hectare; district and upazila comparisons are separate.",
+    "রং: নমুনা টন/হেক্টর; জেলা ও উপজেলা স্তরের তুলনা আলাদা।"
+  ],
+  [
+    "Color: remaining or confirmed tons; crops sold by count are shown separately. White means no posts/data, not no crops on the land.",
+    "রং: অবশিষ্ট বা নিশ্চিত টন; টুকরা হিসেবে বিক্রি হওয়া ফসল আলাদা দেখানো হয়। সাদা মানে পোস্ট/তথ্য নেই, জমিতে ফসল নেই এমন নয়।"
+  ],
+  [
+    "Boundaries: geoBoundaries / BBS / OCHA, 2020 · CC BY 4.0; names: Bangladesh Geocode (MIT). Some urban areas are included in upazila boundaries.",
+    "সীমানা: geoBoundaries / BBS / OCHA, ২০২০ · CC BY 4.0; নাম: Bangladesh Geocode (MIT)। কিছু পৌর/শহর এলাকা উপজেলা সীমানার অন্তর্ভুক্ত।"
+  ],
+  [
+    "Select area",
+    "এলাকা নির্বাচন"
+  ],
+  [
+    "Select district",
+    "জেলা নির্বাচন"
+  ],
+  [
+    "All Bangladesh",
+    "সারা বাংলাদেশ"
+  ],
+  [
+    "Upazila / thana",
+    "উপজেলা / থানা"
+  ],
+  [
+    "Select upazila",
+    "উপজেলা নির্বাচন"
+  ],
+  [
+    "Whole district",
+    "পুরো জেলা"
+  ],
+  [
+    "Union",
+    "ইউনিয়ন"
+  ],
+  [
+    "Select union",
+    "ইউনিয়ন নির্বাচন"
+  ],
+  [
+    "All unions",
+    "সব ইউনিয়ন"
+  ],
+  [
+    "Village",
+    "গ্রাম"
+  ],
+  [
+    "Search village",
+    "গ্রাম অনুসন্ধান"
+  ],
+  [
+    "Village name",
+    "গ্রামের নাম"
+  ],
+  [
+    "Reliable union and village boundaries are unavailable here; posts are filtered by name. Older posts without local names appear at district level only.",
+    "ইউনিয়ন ও গ্রামের নির্ভরযোগ্য সীমানা নেই; নাম অনুযায়ী পোস্ট ছাঁকা হয়। পুরোনো পোস্টে উপজেলা/গ্রাম লেখা না থাকলে শুধু জেলা স্তরে দেখা যায়।"
+  ],
+  [
+    "Currently available",
+    "বর্তমানে উপলব্ধ"
+  ],
+  [
+    "sale posts",
+    "টি বিক্রয় পোস্ট"
+  ],
+  [
+    "2025 yield · Demo",
+    "২০২৫ ফলন · নমুনা"
+  ],
+  [
+    "No data",
+    "তথ্য নেই"
+  ],
+  [
+    "Confirmed trades · Demo",
+    "নিশ্চিত লেনদেন · ডেমো"
+  ],
+  [
+    "Yield and availability by district",
+    "জেলা অনুযায়ী ফলন ও প্রাপ্যতা"
+  ],
+  [
+    "Leading in demo yield",
+    "নমুনা ফলনে এগিয়ে"
+  ],
+  [
+    "Leading by tons",
+    "টন হিসেবে এগিয়ে"
+  ],
+  [
+    "tons/ha",
+    "টন/হে."
+  ],
+  [
+    "No tonnage data for this crop.",
+    "এই ফসলের টন হিসেবে তথ্য নেই।"
+  ],
+  [
+    "Farmer’s decision",
+    "কৃষকের সিদ্ধান্ত"
+  ],
+  [
+    "Sales volume does not prove land productivity or soil suitability. Actual yields require land area and a complete harvest record. Test soil and consult a local agricultural officer before choosing crops.",
+    "বিক্রির পরিমাণ জমির উৎপাদনশীলতা বা মাটির উপযোগিতা প্রমাণ করে না। বাস্তব ফলনের জন্য জমির আয়তন ও সম্পূর্ণ ফসলের হিসাব দরকার। ফসল বাছার আগে মাটি পরীক্ষা ও স্থানীয় কৃষি কর্মকর্তার পরামর্শ নিন।"
+  ],
+  [
+    "Farmers’ sale posts",
+    "কৃষকের বিক্রয় পোস্ট"
+  ],
+  [
+    "posts · Same marketplace data",
+    "টি পোস্ট · একই বাজারের তথ্য"
+  ],
+  [
+    "There are no sale posts for this crop in the selected area.",
+    "নির্বাচিত এলাকায় এই ফসলের বিক্রয় পোস্ট নেই।"
+  ],
+  [
+    "District posts exist, but their upazilas were not provided.",
+    " জেলা স্তরে পোস্ট আছে; সেগুলোর উপজেলা উল্লেখ করা হয়নি।"
+  ],
+  [
+    "View post and make an offer",
+    "পোস্ট দেখুন ও প্রস্তাব দিন"
+  ],
+  [
+    "View post in market",
+    "বাজারে পোস্ট দেখুন"
+  ],
+  [
+    "Post selected from crop map",
+    "ফসল মানচিত্র থেকে নির্বাচিত পোস্ট"
+  ],
+  [
+    "Show all posts",
+    "সব পোস্ট দেখুন"
+  ],
+  [
+    "Upazila (optional)",
+    "উপজেলা (ঐচ্ছিক)"
+  ],
+  [
+    "Union (optional)",
+    "ইউনিয়ন (ঐচ্ছিক)"
+  ],
+  [
+    "Village (optional)",
+    "গ্রাম (ঐচ্ছিক)"
+  ],
+  [
+    "Choose",
+    "নির্বাচন করুন"
+  ],
+  [
+    "Post upazila",
+    "পোস্টের উপজেলা"
+  ],
+  [
+    "Post union",
+    "পোস্টের ইউনিয়ন"
+  ],
+  [
+    "Post village",
+    "পোস্টের গ্রাম"
+  ],
+  [
+    "Shohochori conversation",
+    "সহচরী বার্তালাপ"
+  ],
+  [
+    "Open Shohochori conversation",
+    "সহচরী বার্তালাপ খুলুন"
+  ],
+  [
+    "Close Shohochori conversation",
+    "সহচরী বার্তালাপ বন্ধ করুন"
+  ],
+  [
+    "Speak in Bangla",
+    "বাংলায় বলুন"
+  ],
+  [
+    "service",
+    "সেবা"
+  ],
+  [
+    "Your district",
+    "আপনার জেলা"
+  ],
+  [
+    "Your ID",
+    "আপনার আইডি"
+  ],
+  [
+    "e.g. Bogura",
+    "যেমন: বগুড়া"
+  ],
+  [
+    "Send answer",
+    "উত্তর পাঠান"
+  ],
+  [
+    "Press the microphone to speak, or type your answer.",
+    "বলতে মাইক্রোফোনে চাপুন, অথবা লিখে পাঠান।"
+  ],
+  [
+    "Choose another service",
+    "আবার সেবা বেছে নিন"
+  ],
+  [
+    "You said:",
+    "আপনি বলেছেন:"
+  ],
+  [
+    "District:",
+    "জেলা:"
+  ],
+  [
+    "ID:",
+    "আইডি:"
+  ],
+  [
+    "Listening… press to stop",
+    "শুনছি… থামাতে চাপুন"
+  ],
+  [
+    "Press microphone to speak",
+    "বলতে মাইক্রোফোনে চাপুন"
+  ],
+  [
+    "Voice recognition is unavailable in this browser",
+    "কণ্ঠস্বর এই ব্রাউজারে নেই"
+  ],
+  [
+    "Demo Shohochori · Say or select a number · No information is saved",
+    "ডেমো সহচরী · নম্বর বলুন বা চাপুন · কোনো তথ্য সংরক্ষণ হয় না"
+  ],
+  [
+    "Say the service number or select it below.",
+    "যে সেবাটি চান, সেই নম্বরটি বলুন বা নিচে চাপুন।"
+  ],
+  [
+    "Current crop market prices",
+    "ফসলের বর্তমান বাজারদার"
+  ],
+  [
+    "Where is the driver now",
+    "ড্রাইভার এখন কোথায়"
+  ],
+  [
+    "Last year’s crop analysis",
+    "গত বছরের ফসল বিশ্লেষণ"
+  ],
+  [
+    "Buyer purchase offers",
+    "ক্রেতার ক্রয় প্রস্তাব"
+  ],
+  [
+    "Sample requests",
+    "নমুনার অনুরোধ"
+  ],
+  [
+    "Find your preferred crop",
+    "পছন্দের ফসল খুঁজুন"
+  ],
+  [
+    "Request crop samples",
+    "ফসলের নমুনা চাইুন"
+  ],
+  [
+    "Group buying",
+    "গ্রুপ কেনাকাটা"
+  ],
+  [
+    "New delivery jobs",
+    "নতুন ডেলিভারির কাজ"
+  ],
+  [
+    "Current trip location",
+    "চলমান ট্রিপের অবস্থান"
+  ],
+  [
+    "Propose a fare",
+    "ভাড়ার প্রস্তাব দিন"
+  ],
+  [
+    "Fare approval status",
+    "ভাড়া অনুমোদনের অবস্থা"
+  ],
+  [
+    "Complete delivery",
+    "ডেলিভারি সম্পন্ন করুন"
+  ],
+  [
+    "Welcome! I am Biponi’s Shohochori. Which service would you like?",
+    "স্বাগতম! আমি বিপণির সহচরী। আপনি কোন সেবাটি নিতে চান?"
+  ],
+  [
+    "I couldn’t understand the number. Say one, two, three, four or five.",
+    "দুঃখিত, নম্বরটি বুঝতে পারিনি। এক, দুই, তিন, চার বা পাঁচ বলুন।"
+  ],
+  [
+    "I couldn’t understand the number. Say a number from one to five.",
+    "দুঃখিত, নম্বরটি বুঝতে পারিনি। এক থেকে পাঁচ-এর মধ্যে একটি নম্বর বলুন।"
+  ],
+  [
+    "selected. Please say your district.",
+    "বেছে নিয়েছেন। আপনার জেলা বলুন।"
+  ],
+  [
+    "You selected",
+    "আপনি"
+  ],
+  [
+    "This is a demo. Detailed answers for this service will be added later.",
+    "বেছে নিয়েছেন। এটি এখন একটি ডেমো। এই সেবার বিস্তারিত উত্তর পরে যুক্ত হবে।"
+  ],
+  [
+    "Thank you. Now say your ID.",
+    "ধন্যবাদ। এখন আপনার আইডি বলুন।"
+  ],
+  [
+    "Thank you. Your district",
+    "ধন্যবাদ। আপনার জেলা"
+  ],
+  [
+    "has been noted.",
+    "নোট করা হয়েছে।"
+  ],
+  [
+    "will be available in a later step.",
+    "সেবাটি পরবর্তী ধাপে চালু হবে।"
+  ],
+  [
+    "Thank you. District",
+    "ধন্যবাদ। জেলা"
+  ],
+  [
+    "Driver location tracking will be available in a later step.",
+    "ড্রাইভারের অবস্থান দেখার সেবাটি পরবর্তী ধাপে চালু হবে।"
+  ],
+  [
+    "Voice recognition is unavailable in this browser. Use the numbers or text field below.",
+    "এই ব্রাউজারে কণ্ঠস্বর শনাক্ত করা যায় না। নিচের নম্বর বা লেখার ঘর ব্যবহার করুন।"
+  ],
+  [
+    "We had trouble hearing you. Try again or use the numbers below.",
+    "আপনার কথা শুনতে সমস্যা হয়েছে। আবার চেষ্টা করুন বা নিচের নম্বর ব্যবহার করুন।"
+  ],
+  [
+    "The microphone could not start. Allow access and try again.",
+    "মাইক্রোফোন চালু করা যায়নি। অনুমতি দিয়ে আবার চেষ্টা করুন।"
+  ],
+  [
+    "Page not found",
+    "পাতা পাওয়া যায়নি"
+  ],
+  [
+    "The page you're looking for doesn't exist or has been moved.",
+    "আপনি যে পাতাটি খুঁজছেন সেটি নেই অথবা সরানো হয়েছে।"
+  ],
+  [
+    "Go home",
+    "মূল পাতায় ফিরুন"
+  ],
+  [
+    "This page didn't load",
+    "পাতাটি খোলা যায়নি"
+  ],
+  [
+    "Something went wrong on our end. You can try refreshing or head back home.",
+    "সমস্যা হয়েছে। রিফ্রেশ করুন অথবা মূল পাতায় ফিরুন।"
+  ],
+  [
+    "Try again",
+    "আবার চেষ্টা করুন"
+  ],
+  [
+    "Terrain",
+    "ভূপ্রকৃতি"
+  ],
+  [
+    "Crop heat",
+    "ফসলের তাপচিত্র"
+  ],
+  [
+    "Illustrative relief · Not measured elevation",
+    "কাল্পনিক ভূপ্রকৃতি · মাপা উচ্চতা নয়"
+  ],
+  [
+    "Local places · Demo",
+    "স্থানীয় এলাকা · নমুনা"
+  ],
+  [
+    "Village / para",
+    "গ্রাম / পাড়া"
+  ],
+  [
+    "Municipality / market",
+    "পৌরসভা / বাজার"
+  ],
+  [
+    "Illustrative locations, not verified village coordinates or boundaries.",
+    "কাল্পনিক অবস্থান, যাচাইকৃত গ্রামের স্থানাঙ্ক বা সীমানা নয়।"
+  ],
+  [
+    "North village",
+    "উত্তর গ্রাম"
+  ],
+  [
+    "South village",
+    "দক্ষিণ গ্রাম"
+  ],
+  [
+    "Market centre",
+    "বাজার কেন্দ্র"
+  ],
+  [
+    "Demo harvest · Sorted and packed locally. Quantities and trades are illustrative.",
+    "নমুনা ফসল · স্থানীয়ভাবে বাছাই ও প্যাক করা। পরিমাণ ও লেনদেন কাল্পনিক।"
+  ],
+  [
+    "Paddy harvest",
+    "ধানের ফসল"
+  ],
+  [
+    "Potato harvest",
+    "আলুর ফসল"
+  ],
+  [
+    "Jute harvest",
+    "পাটের ফসল"
+  ],
+  [
+    "Wheat harvest",
+    "গমের ফসল"
+  ],
+  [
+    "Tomato harvest",
+    "টমেটোর ফসল"
+  ],
+  [
+    "Cauliflower harvest",
+    "ফুলকপির ফসল"
+  ],
+  [
+    "Mango harvest",
+    "আমের ফসল"
+  ],
+  [
+    "Onion harvest",
+    "পেঁয়াজের ফসল"
+  ],
+  [
+    "Maize harvest",
+    "ভুট্টার ফসল"
+  ],
+  [
+    "Mustard harvest",
+    "সরিষার ফসল"
+  ],
+  [
+    "Eggplant harvest",
+    "বেগুনের ফসল"
+  ],
+  [
+    "Load more posts",
+    "আরও পোস্ট দেখুন"
+  ],
+  [
+    "Showing",
+    "দেখানো হচ্ছে"
+  ],
+  [
+    "of",
+    "এর মধ্যে"
+  ]
+]
