@@ -1,4 +1,4 @@
-import { useLanguage, LanguageSelect } from "./language-context";
+import { useLanguage  } from "./language-context";
 import { useState, type ReactNode, type FormEvent } from "react";
 import {
   CalendarDays,
@@ -37,7 +37,7 @@ export const dateText = (date: string) =>
 export const money = (n: number) => `৳${n.toLocaleString("en-BD")}`;
 
 export function Status({ children, good = false }: { children: ReactNode; good?: boolean }) {
-  const { t, language } = useLanguage();
+  
   return (
     <span
       className={`inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium ${good ? "bg-secondary text-secondary-foreground" : "bg-accent text-accent-foreground"}`}
@@ -49,7 +49,7 @@ export function Status({ children, good = false }: { children: ReactNode; good?:
 }
 
 export function CropCard({ listing: l, children }: { listing: Listing; children: ReactNode }) {
-  const { t, language } = useLanguage();
+  const { t} = useLanguage();
   const remaining = availableQty(l);
   return (
     <article className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-card">
@@ -58,7 +58,7 @@ export function CropCard({ listing: l, children }: { listing: Listing; children:
           src={l.image}
           alt={t(l.crop)}
           loading="lazy"
-          className="aspect-[16/10] w-full object-cover"
+          className="aspect-16/10 w-full object-cover"
         />
         <span className="absolute left-3 top-3 rounded bg-card px-2.5 py-1 text-xs font-medium">
           {t(l.category)}
@@ -134,7 +134,7 @@ export function Thread({
   me: Person;
   update: UpdateFn;
 }) {
-  const { t, language } = useLanguage();
+  const { t} = useLanguage();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   function send(e: FormEvent) {
@@ -206,7 +206,7 @@ export function GroupFields({
   setMembers: (members: Member[]) => void;
   unit: string;
 }) {
-  const { t, language } = useLanguage();
+  const { t} = useLanguage();
   const selected = members.map((m) => m.id);
   return (
     <fieldset className="space-y-2 border-t pt-3">
@@ -293,7 +293,7 @@ export function ApprovalButtons({
   disabled?: boolean;
   acceptText?: string;
 }) {
-  const { t, language } = useLanguage();
+  const { t} = useLanguage();
   return (
     <div className="flex flex-wrap gap-2">
       <Button size="sm" disabled={disabled} onClick={onAccept}>
@@ -309,7 +309,7 @@ export function ApprovalButtons({
 }
 
 export function PostCrop({ me, add }: { me: Person; add: (l: Listing) => void }) {
-  const { t, language } = useLanguage();
+  const { t} = useLanguage();
   const [form, setForm] = useState({
     crop: "",
     category: "Vegetable",
@@ -599,7 +599,7 @@ export function PostCrop({ me, add }: { me: Person; add: (l: Listing) => void })
           <img
             src={image}
             alt={t("Product photo preview")}
-            className="mt-3 aspect-[16/10] w-full rounded object-cover"
+            className="mt-3 aspect-16/10 w-full rounded object-cover"
           />
         )}
       </label>
