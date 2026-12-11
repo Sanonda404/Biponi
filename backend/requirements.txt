@@ -1,0 +1,10 @@
+fastapi[standard]
+uvicorn[standard]
+pydantic
+pydantic-settings
+python-dotenv
+python-multipart
+supabase
+sqlalchemy
+asyncpg
+httpx
