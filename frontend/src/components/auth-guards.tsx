@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Navigate, Outlet, useLocation } from "react-router-dom";
+import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import { AlertTriangle, Loader2, LogOut, RefreshCw, Sprout } from "lucide-react";
 import { Button } from "./ui/button";
 import { useLanguage } from "./language-context";
-import { MarketProvider } from "./market-context";
+import { MarketProvider, useMarket } from "./market-context";
 import { useAuth } from "../hooks/use-auth";
 import { isMarketRole, personFromAccount } from "../lib/account";
 import { decideRoute, safeReturnPath, LOGIN_PATH, type RouteArea } from "../lib/auth-routing";
@@ -161,4 +161,29 @@ export function MarketplaceAccess() {
       <MarketplaceShell />
     </AreaGuard>
   );
+}
+
+/**
+ * Buyer-only pages. Uses the signed-in account's role from the backend (never the demo
+ * identity); the backend enforces the same rule on every buyer API.
+ */
+export function BuyerOnly() {
+  const { t } = useLanguage();
+  const { account } = useMarket();
+  if (account.role !== "buyer") {
+    return (
+      <StatusShell>
+        <h1 className="font-display text-2xl font-semibold">{t("Buyer accounts only")}</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {t("This page is only available to buyer accounts.")}
+        </p>
+        <div className="mt-6 flex justify-center">
+          <Button asChild>
+            <Link to="/">{t("Go to your dashboard")}</Link>
+          </Button>
+        </div>
+      </StatusShell>
+    );
+  }
+  return <Outlet />;
 }

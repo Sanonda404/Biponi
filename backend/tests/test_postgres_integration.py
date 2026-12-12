@@ -20,28 +20,17 @@ What it adds over the SQLite suite:
 Firebase is still mocked (fake_verifier): real ID tokens need a real phone sign-in.
 """
 
-import os
-import re
 import threading
-from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import ARRAY, Text, create_engine, inspect, select, text
-from sqlalchemy.engine import make_url
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy import inspect, select, text
 
-from src.core.database import Base, engine_options, get_db
-from src.main import app
-from src.models.models import FarmerProfile, User
+from src.core.database import Base
+from src.models.models import User
 from tests.conftest import LEGACY_PHONE, NEW_PHONE, bearer
+from tests.pg_support import build_database, requires_postgres
 
-PG_URL = os.environ.get("BIPONI_PG_TEST_URL", "").strip()
-MIGRATIONS = Path(__file__).resolve().parents[1] / "migrations"
-INITIAL_SCHEMA = MIGRATIONS / "000_initial_schema.sql"
-MIGRATION = MIGRATIONS / "001_add_firebase_uid_to_users.sql"
-
-pytestmark = pytest.mark.skipif(not PG_URL, reason="BIPONI_PG_TEST_URL not set")
+pytestmark = requires_postgres
 
 # Rows the auth tests need: a union (with its parent geography) and a user that existed
 # before Firebase sign-in (no firebase_uid yet).
@@ -54,69 +43,10 @@ INSERT INTO users (phone, full_name, role) VALUES ('+8801611000005', 'Legacy Far
 """
 
 
-def _initial_schema_sql(conn) -> str:
-    sql = INITIAL_SCHEMA.read_text(encoding="utf-8")
-    has_postgis = conn.execute(
-        "SELECT 1 FROM pg_available_extensions WHERE name = 'postgis'"
-    ).fetchone()
-    if not has_postgis:
-        sql = sql.replace("CREATE EXTENSION IF NOT EXISTS postgis WITH SCHEMA extensions;", "")
-        sql = re.sub(r"\bgeo(?:metry|graphy)\(\w+,4326\)", "bytea", sql)
-    return sql
-
-
-def _assert_throwaway(url: str) -> None:
-    parsed = make_url(url)
-    if parsed.host not in {"127.0.0.1", "localhost", "::1"}:
-        pytest.fail("BIPONI_PG_TEST_URL must point at a local server; this test drops tables.")
-    if not (parsed.database or "").endswith(("_test", "_it")):
-        pytest.fail("BIPONI_PG_TEST_URL database name must end in _test or _it; this test drops tables.")
-
-
-@pytest.fixture(scope="module")
-def pg_engine():
-    _assert_throwaway(PG_URL)
-    engine = create_engine(PG_URL, **engine_options(PG_URL))
-    # conftest stores main_crops as JSON for SQLite; use the real column type here.
-    column = FarmerProfile.__table__.c.main_crops
-    sqlite_type, column.type = column.type, ARRAY(Text)
-    try:
-        yield engine
-    finally:
-        column.type = sqlite_type
-        engine.dispose()
-
-
 @pytest.fixture
-def pg(pg_engine, fake_verifier):
-    raw = pg_engine.raw_connection()
-    try:
-        conn = raw.driver_connection
-        conn.autocommit = True
-        # Throwaway database only (checked in pg_engine): start from an empty schema.
-        conn.execute("DROP SCHEMA public CASCADE; CREATE SCHEMA public;")
-        conn.execute(_initial_schema_sql(conn))
-        conn.execute(SEED)
-        migration = MIGRATION.read_text(encoding="utf-8")
-        conn.execute(migration)
-        conn.execute(migration)  # must be safe to re-run
-    finally:
-        raw.close()
-
-    Session = sessionmaker(bind=pg_engine, autoflush=False, autocommit=False)
-
-    def override_get_db():
-        session = Session()
-        try:
-            yield session
-        finally:
-            session.close()
-
-    app.dependency_overrides[get_db] = override_get_db
-    try:
-        yield TestClient(app), Session
-    finally:
-        app.dependency_overrides.pop(get_db, None)
+def pg(pg_engine, pg_client_factory):
+    build_database(pg_engine, SEED, rerun_firebase_migration=True)
+    return pg_client_factory(pg_engine)
 
 
 def _register(client, token="new-token", **overrides):

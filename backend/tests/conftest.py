@@ -156,3 +156,51 @@ def client(db_session, fake_verifier):
 
 def bearer(token: str) -> dict:
     return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture(scope="module")
+def pg_engine():
+    """Engine for the opt-in PostgreSQL tests (see tests/pg_support.py)."""
+    from sqlalchemy import ARRAY, Text
+
+    from src.core.database import engine_options
+    from tests.pg_support import PG_URL, assert_throwaway
+
+    if not PG_URL:
+        pytest.skip("BIPONI_PG_TEST_URL not set")
+    assert_throwaway(PG_URL)
+    pg = create_engine(PG_URL, **engine_options(PG_URL))
+    # This module stores main_crops as JSON for SQLite; use the real column type here.
+    column = FarmerProfile.__table__.c.main_crops
+    sqlite_type, column.type = column.type, ARRAY(Text)
+    try:
+        yield pg
+    finally:
+        column.type = sqlite_type
+        pg.dispose()
+
+
+@pytest.fixture
+def pg_client_factory(fake_verifier):
+    """Route get_db to a PostgreSQL engine; returns (TestClient, sessionmaker)."""
+    overrides = []
+
+    def make(pg):
+        Session = sessionmaker(bind=pg, autoflush=False, autocommit=False)
+
+        def override_get_db():
+            session = Session()
+            try:
+                yield session
+            finally:
+                session.close()
+
+        app.dependency_overrides[get_db] = override_get_db
+        overrides.append(True)
+        return TestClient(app), Session
+
+    try:
+        yield make
+    finally:
+        if overrides:
+            app.dependency_overrides.pop(get_db, None)
