@@ -8,3 +8,6 @@ supabase
 sqlalchemy
 asyncpg
 httpx
+psycopg2-binary
+geoalchemy2[shapely]
+psycopg[binary]

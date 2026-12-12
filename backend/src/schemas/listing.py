@@ -21,12 +21,9 @@ class ListingCreate(BaseModel):
     quantity_kg: Decimal = Field(max_digits=10, decimal_places=2, gt=0)
     available_qty_kg: Decimal | None = Field(None, max_digits=10, decimal_places=2, ge=0)
     asking_price_per_kg: Decimal = Field(max_digits=10, decimal_places=2, ge=0)
-    grade: ListingGrade | None = None
     harvest_date: date | None = None
     available_from: datetime | None = None
     expires_at: datetime | None = None
-    location: GeoPoint | None = None
-    created_via: ListingCreatedVia | None = None
     status: ListingStatus | None = ListingStatus.ACTIVE
 
 class Listing(BaseModel):
@@ -34,17 +31,13 @@ class Listing(BaseModel):
     listing_id: UUID
     farmer_id: UUID
     crop_id: int
-    union_id: int | None = None
     collection_point_id: UUID | None = None
     quantity_kg: Decimal
     available_qty_kg: Decimal
     asking_price_per_kg: Decimal
-    grade: ListingGrade | None = None
     harvest_date: date | None = None
     available_from: datetime | None = None
     expires_at: datetime | None = None
-    location: Any | None = None
-    created_via: ListingCreatedVia | None = None
     status: ListingStatus | None = None
     created_at: datetime | None = None
 

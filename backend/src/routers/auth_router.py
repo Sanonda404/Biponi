@@ -8,5 +8,5 @@ from src.services.user_services import create_new_user
 router = APIRouter(tags=["auth"], prefix="/api/auth")
 
 @router.post("/signup")
-async def farmer_signup(payload: UserCreate, db: Session = Depends(get_db)):
-    return await create_new_user(db, payload)
+def farmer_signup(payload: UserCreate, db: Session = Depends(get_db)):
+    return create_new_user(db, payload)

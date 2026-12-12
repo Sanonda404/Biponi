@@ -3,6 +3,7 @@ import { LanguageProvider } from "./components/language-context";
 import { MarketProvider } from "./components/market-context";
 import { MarketplacePage } from "./pages/MarketPlacePage";
 import { CropMapPage } from "./pages/CropMapPage";
+import { AuthPage } from "./pages/AuthPage";
 
 function NotFoundPage() {
   return (
@@ -36,6 +37,7 @@ export default function App() {
           <Route path="/" element={<MarketplacePage />} />
           <Route path="/crop-map" element={<CropMapPage />} />
           <Route path="*" element={<NotFoundPage />} />
+          <Route path="/auth" element={<AuthPage />} />
         </Routes>
       </MarketProvider>
     </LanguageProvider>
