@@ -8,3 +8,10 @@ supabase
 sqlalchemy
 asyncpg
 httpx
+# Firebase Admin SDK: verifies Firebase ID tokens from phone sign-in.
+firebase-admin
+# Required by src/models/models.py (Geometry / Geography columns).
+geoalchemy2
+# Driver for the synchronous SQLAlchemy engine used by src/core/database.py.
+# SQLAlchemy 2.1 maps DATABASE_URL=postgresql://... to psycopg (v3) by default.
+psycopg[binary]

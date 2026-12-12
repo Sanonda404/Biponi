@@ -1,5 +1,5 @@
 export type Role = "farmer" | "buyer" | "driver";
-export type Person = { id: string; name: string; role: Role; location: string };
+export type Person = { id: string; name: string; role: Role; location: string; phone?: string };
 export type Member = { id: string; qty: number };
 export type Message = { from: string; role: Role; text: string; price?: number };
 export type Fare = { id: string; driverId: string; price: number; status: "pending" | "accepted" | "rejected" };
@@ -22,7 +22,21 @@ export const people: Person[] = [
   { id: "D001", name: "Sumon · DM-11-2045", role: "driver", location: "Bogura" },
   { id: "D002", name: "Rafiq · DM-14-3072", role: "driver", location: "Dhaka" },
 ];
+/**
+ * Add or refresh a participant in the in-memory directory (used for the signed-in
+ * account). The marketplace listings are still client-side demo data: the checks in
+ * this file only keep that demo consistent and are NOT security. Real authorisation
+ * happens in the backend (require_roles / ownership checks).
+ */
+export function rememberPerson(person: Person) {
+  const index = people.findIndex((p) => p.id === person.id);
+  if (index === -1) people.push(person);
+  else people[index] = person;
+}
 export const personName = (id: string) => people.find((p) => p.id === id)?.name ?? id;
+/** Short label for account IDs: mock IDs (F001) as-is, UUIDs as #3F2A1C. */
+export const displayId = (id: string) =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(id) ? `#${id.slice(0, 6).toUpperCase()}` : id;
 export const ownsListing = (listing: Listing, id: string) => listing.farmerId === id || listing.members.some((m) => m.id === id);
 export const ownsOffer = (offer: Offer, id: string) => offer.buyerId === id || offer.members.some((m) => m.id === id);
 export const availableQty = (listing: Listing) => listing.qty - listing.offers.filter((o) => o.status === "accepted").reduce((sum, o) => sum + o.qty, 0);

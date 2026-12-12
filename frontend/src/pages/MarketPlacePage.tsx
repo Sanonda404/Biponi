@@ -8,27 +8,18 @@ import { DriverView } from "../components/marketplace/DriverView";
 import { FarmerView } from "../components/marketplace/FarmerView";
 import { MarketplaceHeader } from "../components/marketplace/MarketPlaceHeader";
 import { MarketplaceHero } from "../components/marketplace/MarketPlaceHero";
-import { people } from "../lib/market";
 
 export function MarketplacePage() {
   const { t } = useLanguage();
-  const { role, setRole, identity, setIdentity, listings, setListings } =
-    useMarket();
-  const me = people.find((p) => p.id === identity);
+  // `me` is the signed-in account (or, in demo mode, the chosen demo identity).
+  const { me, role, listings, setListings } = useMarket();
 
   const update: UpdateFn = (id, fn) =>
     setListings((ls) => ls.map((l) => (l.id === id ? fn(l) : l)));
 
-  if (!me) return null;
-
   return (
     <div className="min-h-screen bg-background">
-      <MarketplaceHeader
-        role={role}
-        setRole={setRole}
-        identity={identity}
-        setIdentity={setIdentity}
-      />
+      <MarketplaceHeader />
 
       <MarketplaceHero role={role} me={me} />
 

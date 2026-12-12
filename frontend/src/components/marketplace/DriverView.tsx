@@ -4,6 +4,7 @@ import { useLanguage } from "../language-context";
 import { Status, field, money, type UpdateFn } from "../market-ui";
 import { Button } from "../ui/button";
 import {
+  displayId,
   people,
   personName,
   proposeFare,
@@ -101,7 +102,7 @@ export function DriverView({ listings, me, update }: DriverViewProps) {
                   {t("Buyer: ")}
                   {t(personName(o.buyerId))}
                   {t("· ")}
-                  {o.buyerId}
+                  {displayId(o.buyerId)}
                 </p>
               </div>
 

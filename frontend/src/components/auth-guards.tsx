@@ -1,0 +1,164 @@
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
+import { AlertTriangle, Loader2, LogOut, RefreshCw, Sprout } from "lucide-react";
+import { Button } from "./ui/button";
+import { useLanguage } from "./language-context";
+import { MarketProvider } from "./market-context";
+import { useAuth } from "../hooks/use-auth";
+import { isMarketRole, personFromAccount } from "../lib/account";
+import { decideRoute, safeReturnPath, LOGIN_PATH, type RouteArea } from "../lib/auth-routing";
+
+function StatusShell({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-secondary/40 px-4">
+      <div className="w-full max-w-sm text-center">
+        <span className="mx-auto mb-4 flex size-12 items-center justify-center rounded-md bg-primary text-primary-foreground">
+          <Sprout className="size-7" />
+        </span>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function AuthLoadingScreen() {
+  const { t } = useLanguage();
+  return (
+    <StatusShell>
+      <p role="status" className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+        <Loader2 className="size-4 animate-spin text-primary" />
+        {t("Checking your account…")}
+      </p>
+    </StatusShell>
+  );
+}
+
+function SignOutButton() {
+  const { t } = useLanguage();
+  const { logout } = useAuth();
+  const [busy, setBusy] = useState(false);
+  return (
+    <Button
+      variant="outline"
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        try {
+          await logout();
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <LogOut />
+      {t("Logout")}
+    </Button>
+  );
+}
+
+export function AuthErrorScreen({ message }: { message: string }) {
+  const { t } = useLanguage();
+  const { retry } = useAuth();
+  return (
+    <StatusShell>
+      <h1 className="font-display text-2xl font-semibold">{t("Something went wrong")}</h1>
+      <p role="alert" className="mt-2 flex items-start justify-center gap-2 text-sm text-destructive">
+        <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+        {t(message)}
+      </p>
+      <div className="mt-6 flex justify-center gap-2">
+        <Button onClick={retry}>
+          <RefreshCw />
+          {t("Try again")}
+        </Button>
+        <SignOutButton />
+      </div>
+    </StatusShell>
+  );
+}
+
+/** Renders the route only when the auth status belongs to `area`; otherwise redirects. */
+function AreaGuard({ area, children }: { area: RouteArea; children: ReactNode }) {
+  const { state } = useAuth();
+  const location = useLocation();
+  const decision = decideRoute(state.status, area);
+
+  if (decision.kind === "wait") return <AuthLoadingScreen />;
+  if (decision.kind === "error" && state.status === "error") return <AuthErrorScreen message={state.message} />;
+  if (decision.kind === "redirect") {
+    if (decision.to === LOGIN_PATH) {
+      // Remember where the person was going, to return there after sign-in.
+      return <Navigate to={LOGIN_PATH} replace state={{ from: `${location.pathname}${location.search}` }} />;
+    }
+    if (state.status === "authenticated") {
+      const from = (location.state as { from?: unknown } | null)?.from;
+      return <Navigate to={safeReturnPath(from)} replace />;
+    }
+    return <Navigate to={decision.to} replace />;
+  }
+  return <>{children}</>;
+}
+
+/** /login: only for signed-out visitors. */
+export function GuestOnly() {
+  return (
+    <AreaGuard area="guest">
+      <Outlet />
+    </AreaGuard>
+  );
+}
+
+/** /register: only for verified phones without a Biponi account yet. */
+export function RegistrationOnly() {
+  return (
+    <AreaGuard area="registration">
+      <Outlet />
+    </AreaGuard>
+  );
+}
+
+function MarketplaceShell() {
+  const { t, setLanguage } = useLanguage();
+  const { state } = useAuth();
+  const user = state.status === "authenticated" ? state.user : null;
+  const account = useMemo(
+    () => (user && isMarketRole(user.role) ? personFromAccount({ ...user, role: user.role }) : null),
+    [user],
+  );
+
+  // Start in the language the person chose at registration; they can still switch.
+  const preferred = user?.preferred_language;
+  const userId = user?.user_id;
+  useEffect(() => {
+    if (preferred) setLanguage(preferred);
+  }, [userId, preferred, setLanguage]);
+
+  if (!user) return null;
+  if (!account) {
+    return (
+      <StatusShell>
+        <h1 className="font-display text-2xl font-semibold">{user.full_name}</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {t("This account type is not available in the marketplace app.")}
+        </p>
+        <div className="mt-6 flex justify-center">
+          <SignOutButton />
+        </div>
+      </StatusShell>
+    );
+  }
+  return (
+    <MarketProvider account={account}>
+      <Outlet />
+    </MarketProvider>
+  );
+}
+
+/** Marketplace routes: signed in AND registered as farmer, buyer or driver. */
+export function MarketplaceAccess() {
+  return (
+    <AreaGuard area="app">
+      <MarketplaceShell />
+    </AreaGuard>
+  );
+}
