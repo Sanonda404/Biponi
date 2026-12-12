@@ -1,0 +1,256 @@
+/**
+ * Buyer marketplace: URL state, API parameters and display formatting.
+ *
+ * Pure functions (no React, no Firebase) so they can be unit-tested with node --test.
+ * Search, filters, sort and page live in the URL query string, so they survive
+ * reloads, the back button and the trip to a listing's details page and back.
+ */
+import type {
+  CropCategory,
+  CropSummary,
+  ListingGrade,
+  ListingLocation,
+  ListingSort,
+  Place,
+} from "./marketplace-types";
+
+export type Language = "en" | "bn";
+
+export const PAGE_SIZE = 12;
+export const MAX_SEARCH_LENGTH = 80;
+
+/** Labels are English keys for translate(); values are the backend's crops.category values. */
+export const CATEGORIES: readonly { value: CropCategory; label: string }[] = [
+  { value: "vegetable", label: "Vegetables" },
+  { value: "fruit", label: "Fruits" },
+  { value: "grain", label: "Grains" },
+  { value: "pulse", label: "Pulses" },
+  { value: "spice", label: "Spices" },
+  { value: "other", label: "Other" },
+];
+
+export const SORTS: readonly { value: ListingSort; label: string }[] = [
+  { value: "newest", label: "Newest listings" },
+  { value: "price_asc", label: "Price: Low to High" },
+  { value: "price_desc", label: "Price: High to Low" },
+];
+
+export interface MarketQuery {
+  q: string;
+  category: CropCategory | null;
+  districtId: number | null;
+  upazilaId: number | null;
+  unionId: number | null;
+  sort: ListingSort;
+  page: number;
+}
+
+export const DEFAULT_QUERY: MarketQuery = Object.freeze({
+  q: "",
+  category: null,
+  districtId: null,
+  upazilaId: null,
+  unionId: null,
+  sort: "newest",
+  page: 1,
+});
+
+const CATEGORY_VALUES = new Set<string>(CATEGORIES.map((c) => c.value));
+const SORT_VALUES = new Set<string>(SORTS.map((s) => s.value));
+
+/** Collapse whitespace and cap the length the API accepts. */
+export function normalizeSearch(text: string | null | undefined): string {
+  return (text ?? "").split(/\s+/).filter(Boolean).join(" ").slice(0, MAX_SEARCH_LENGTH);
+}
+
+function positiveInt(value: string | null, max = 2_147_483_647): number | null {
+  if (!value || !/^\d+$/.test(value)) return null;
+  const n = Number(value);
+  return n >= 1 && n <= max ? n : null;
+}
+
+/** Read the marketplace state from the URL; anything invalid falls back to the default. */
+export function parseMarketQuery(params: URLSearchParams): MarketQuery {
+  const category = params.get("category");
+  const sort = params.get("sort");
+  const districtId = positiveInt(params.get("district"));
+  const upazilaId = positiveInt(params.get("upazila"));
+  return {
+    q: normalizeSearch(params.get("q")),
+    category: category && CATEGORY_VALUES.has(category) ? (category as CropCategory) : null,
+    districtId,
+    upazilaId,
+    unionId: positiveInt(params.get("union")),
+    sort: sort && SORT_VALUES.has(sort) ? (sort as ListingSort) : DEFAULT_QUERY.sort,
+    page: positiveInt(params.get("page"), 10_000) ?? 1,
+  };
+}
+
+/** The URL form of the state; defaults are left out to keep links short. */
+export function toSearchParams(query: MarketQuery): URLSearchParams {
+  const params = new URLSearchParams();
+  if (query.q) params.set("q", query.q);
+  if (query.category) params.set("category", query.category);
+  if (query.districtId) params.set("district", String(query.districtId));
+  if (query.upazilaId) params.set("upazila", String(query.upazilaId));
+  if (query.unionId) params.set("union", String(query.unionId));
+  if (query.sort !== DEFAULT_QUERY.sort) params.set("sort", query.sort);
+  if (query.page > 1) params.set("page", String(query.page));
+  return params;
+}
+
+/** Query string for GET /api/listings. */
+export function toApiParams(query: MarketQuery, pageSize = PAGE_SIZE): URLSearchParams {
+  const params = new URLSearchParams();
+  if (query.q) params.set("q", query.q);
+  if (query.category) params.set("category", query.category);
+  if (query.districtId) params.set("district_id", String(query.districtId));
+  if (query.upazilaId) params.set("upazila_id", String(query.upazilaId));
+  if (query.unionId) params.set("union_id", String(query.unionId));
+  params.set("sort", query.sort);
+  params.set("page", String(query.page));
+  params.set("page_size", String(pageSize));
+  return params;
+}
+
+/**
+ * Apply a change. Any change other than the page itself goes back to page 1, and a
+ * new district/upazila clears the narrower levels below it.
+ */
+export function updateQuery(query: MarketQuery, patch: Partial<MarketQuery>): MarketQuery {
+  const next: MarketQuery = { ...query, ...patch };
+  if ("q" in patch) next.q = normalizeSearch(patch.q);
+  if ("districtId" in patch && patch.districtId !== query.districtId) {
+    if (!("upazilaId" in patch)) next.upazilaId = null;
+    if (!("unionId" in patch)) next.unionId = null;
+  }
+  if ("upazilaId" in patch && patch.upazilaId !== query.upazilaId && !("unionId" in patch)) {
+    next.unionId = null;
+  }
+  if (!("page" in patch)) next.page = 1;
+  return next;
+}
+
+/** Route of a listing's details page. */
+export const listingPath = (listingId: string) => `/listings/${encodeURIComponent(listingId)}`;
+
+/** Listing IDs are UUIDs; anything else is rejected before calling the API. */
+const LISTING_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isListingId(value: string | undefined): value is string {
+  return typeof value === "string" && LISTING_ID.test(value);
+}
+
+/** Router state carried to the details page: where "Back to marketplace" returns to. */
+export interface ReturnState {
+  from: string;
+}
+
+/** Only an internal marketplace URL is accepted as the way back (never an external link). */
+export function backToMarketplace(state: unknown): string {
+  const from = (state as { from?: unknown } | null)?.from;
+  return typeof from === "string" && /^\/(\?[^\s]*)?$/.test(from) ? from : "/";
+}
+
+export function hasActiveFilters(query: MarketQuery): boolean {
+  return Boolean(query.q || query.category || query.districtId || query.upazilaId || query.unionId);
+}
+
+export function clearFilters(query: MarketQuery): MarketQuery {
+  return { ...DEFAULT_QUERY, sort: query.sort };
+}
+
+// ---------------------------------------------------------------------------
+// display
+// ---------------------------------------------------------------------------
+export function cropName(crop: Pick<CropSummary, "name_en" | "name_bn">, language: Language): string {
+  return (language === "bn" ? crop.name_bn : crop.name_en) || crop.name_en || crop.name_bn;
+}
+
+export function placeName(place: Place | null | undefined, language: Language): string {
+  if (!place) return "";
+  return (language === "bn" ? place.name_bn : place.name_en) || place.name_en || place.name_bn;
+}
+
+/** "Sherpur, Bogura": the two most specific known levels. */
+export function locationLabel(location: ListingLocation | null | undefined, language: Language): string {
+  if (!location) return "";
+  const parts = [location.union, location.upazila, location.district]
+    .map((place) => placeName(place, language))
+    .filter(Boolean);
+  return parts.slice(-2).join(", ");
+}
+
+export function categoryLabel(category: CropCategory | null | undefined): string {
+  return CATEGORIES.find((c) => c.value === category)?.label ?? "Other";
+}
+
+export function gradeLabel(grade: ListingGrade | null | undefined): string | null {
+  if (!grade) return null;
+  return grade === "ungraded" ? "Ungraded" : `Grade ${grade}`;
+}
+
+function toNumber(value: string | number | null | undefined): number | null {
+  if (value == null || value === "") return null;
+  const n = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+function grouped(n: number): string {
+  return n.toLocaleString("en-IN", { maximumFractionDigits: 2, minimumFractionDigits: Number.isInteger(n) ? 0 : 2 });
+}
+
+/** "৳1,250" or "৳25.50" (lakh grouping, as used in Bangladesh). */
+export function formatTaka(value: string | number | null | undefined): string {
+  const n = toNumber(value);
+  return n == null ? "" : `৳${grouped(n)}`;
+}
+
+/** "1,500 kg". */
+export function formatKg(value: string | number | null | undefined): string {
+  const n = toNumber(value);
+  return n == null ? "" : `${grouped(n)} kg`;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** A date-only value ("2026-12-12") is a calendar day in local time, not UTC midnight. */
+function parseDate(value: string, time = "00:00:00"): Date {
+  return new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T${time}` : value);
+}
+
+/** "12 Dec 2026" (local date). Month names are fixed so every one has a Bangla translation. */
+export function formatDate(value: string | null | undefined): string {
+  if (!value) return "";
+  const date = parseDate(value, "12:00:00");
+  if (Number.isNaN(date.getTime())) return "";
+  return `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
+}
+
+/** True when the farmer set a future 'available from' date (upcoming harvest). */
+export function isUpcoming(availableFrom: string | null | undefined, now = new Date()): boolean {
+  if (!availableFrom) return false;
+  const date = parseDate(availableFrom);
+  return !Number.isNaN(date.getTime()) && date.getTime() > now.getTime();
+}
+
+/** Page buttons to show: first, last, and a window around the current page. */
+export function pageWindow(page: number, pages: number, radius = 1): (number | "gap")[] {
+  if (pages <= 1) return pages === 1 ? [1] : [];
+  const wanted = new Set([1, pages]);
+  for (let p = page - radius; p <= page + radius; p++) if (p >= 1 && p <= pages) wanted.add(p);
+  const sorted = [...wanted].sort((a, b) => a - b);
+  const result: (number | "gap")[] = [];
+  sorted.forEach((p, i) => {
+    if (i > 0 && p - sorted[i - 1] > 1) result.push("gap");
+    result.push(p);
+  });
+  return result;
+}
+
+/** "Showing 13–24 of 40". */
+export function rangeLabel(page: number, pageSize: number, total: number): { from: number; to: number } {
+  if (total === 0) return { from: 0, to: 0 };
+  const from = (page - 1) * pageSize + 1;
+  return { from: Math.min(from, total), to: Math.min(page * pageSize, total) };
+}

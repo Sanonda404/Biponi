@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
-import { Loader2, LogOut, MapPin, Sprout, UserRound } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
+import { Loader2, LogOut, MapPin, Settings, ShoppingBasket, Sprout, UserRound } from "lucide-react";
 import { Button } from "../ui/button";
 import { people, type Role } from "../../lib/market";
 import { roleInfo } from "../marketplace/constants";
@@ -14,6 +14,9 @@ export function MarketplaceHeader() {
   const { account, me, role, demoMode, actAs } = useMarket();
   const [signingOut, setSigningOut] = useState(false);
   const Icon = roleInfo[role].icon;
+  // Live buyer pages exist only for a real buyer account (not a demo identity).
+  const liveBuyer = account.role === "buyer" && me.id === account.id;
+  const { pathname } = useLocation();
 
   async function handleLogout() {
     if (signingOut) return;
@@ -40,6 +43,21 @@ export function MarketplaceHeader() {
         </Link>
 
         <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {liveBuyer && (
+            <nav aria-label={t("Buyer menu")} className="flex items-center gap-1">
+              {[
+                { to: "/", label: "Marketplace", icon: <ShoppingBasket /> },
+                { to: "/account", label: "Account", icon: <Settings /> },
+              ].map((item) => (
+                <Button key={item.to} variant={pathname === item.to ? "secondary" : "ghost"} asChild>
+                  <Link to={item.to} aria-current={pathname === item.to ? "page" : undefined}>
+                    {item.icon}
+                    {t(item.label)}
+                  </Link>
+                </Button>
+              ))}
+            </nav>
+          )}
           {role !== "driver" && (
             <Button variant="outline" asChild>
               <Link to="/crop-map">

@@ -1,10 +1,12 @@
 import { Routes, Route, Link } from "react-router-dom";
 import { LanguageProvider } from "./components/language-context";
-import { GuestOnly, MarketplaceAccess, RegistrationOnly } from "./components/auth-guards";
+import { BuyerOnly, GuestOnly, MarketplaceAccess, RegistrationOnly } from "./components/auth-guards";
 import { MarketplacePage } from "./pages/MarketPlacePage";
 import { CropMapPage } from "./pages/CropMapPage";
 import { LoginPage } from "./pages/LoginPage";
 import { RegisterPage } from "./pages/RegisterPage";
+import { ListingDetailPage } from "./pages/ListingDetailPage";
+import { AccountSettingsPage } from "./pages/AccountSettingsPage";
 
 function NotFoundPage() {
   return (
@@ -46,6 +48,11 @@ export default function App() {
         <Route element={<MarketplaceAccess />}>
           <Route path="/" element={<MarketplacePage />} />
           <Route path="/crop-map" element={<CropMapPage />} />
+          {/* Buyer accounts only (the backend enforces the same rule) */}
+          <Route element={<BuyerOnly />}>
+            <Route path="/listings/:listingId" element={<ListingDetailPage />} />
+            <Route path="/account" element={<AccountSettingsPage />} />
+          </Route>
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Routes>

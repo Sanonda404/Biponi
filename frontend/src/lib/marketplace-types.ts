@@ -1,0 +1,99 @@
+// Types mirroring backend/src/schemas/marketplace.py (buyer marketplace, read-only).
+// Decimals arrive as strings to keep their precision ("25.00").
+
+export type CropCategory = "vegetable" | "fruit" | "grain" | "pulse" | "spice" | "other";
+export type CropUnit = "kg" | "maund" | "piece";
+export type ListingGrade = "A" | "B" | "C" | "ungraded";
+export type ListingStatus = "active" | "reserved" | "sold" | "expired" | "cancelled";
+export type ListingSort = "newest" | "price_asc" | "price_desc";
+export type MediaType = "photo" | "video";
+
+export interface Place {
+  id: number;
+  name_en: string;
+  name_bn: string;
+}
+
+export interface ListingLocation {
+  union: Place | null;
+  upazila: Place | null;
+  district: Place | null;
+}
+
+export interface Coordinates {
+  lat: number;
+  lng: number;
+}
+
+export interface CropSummary {
+  crop_id: number;
+  name_en: string;
+  name_bn: string;
+  category: CropCategory | null;
+  default_unit: CropUnit | null;
+}
+
+/** The farmer's public profile only: the API never returns phone numbers or IDs. */
+export interface FarmerPublic {
+  full_name: string;
+  is_verified: boolean;
+  avg_rating: string | null;
+}
+
+export interface FarmerPublicDetail extends FarmerPublic {
+  member_since: string | null;
+  active_listings: number;
+}
+
+export interface ListingCard {
+  listing_id: string;
+  crop: CropSummary;
+  asking_price_per_kg: string;
+  available_qty_kg: string;
+  quantity_kg: string;
+  grade: ListingGrade | null;
+  harvest_date: string | null;
+  available_from: string | null;
+  expires_at: string | null;
+  created_at: string | null;
+  status: ListingStatus | null;
+  farmer: FarmerPublic;
+  location: ListingLocation | null;
+  photo_url: string | null;
+}
+
+export interface ListingPage {
+  items: ListingCard[];
+  total: number;
+  page: number;
+  page_size: number;
+  pages: number;
+}
+
+export interface ListingPhoto {
+  media_id: string;
+  url: string;
+  media_type: MediaType | null;
+}
+
+export interface CollectionPoint {
+  point_id: string;
+  name: string;
+  is_active: boolean | null;
+  union: Place | null;
+  coordinates: Coordinates | null;
+}
+
+export interface ListingDetail extends Omit<ListingCard, "farmer"> {
+  farmer: FarmerPublicDetail;
+  photos: ListingPhoto[];
+  collection_point: CollectionPoint | null;
+  coordinates: Coordinates | null;
+}
+
+export interface LocationOptions {
+  districts: Place[];
+  upazilas: Place[];
+  unions: Place[];
+  home: ListingLocation | null;
+}

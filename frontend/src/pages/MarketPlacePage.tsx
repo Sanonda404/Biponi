@@ -3,6 +3,8 @@ import { useLanguage } from "../components/language-context";
 import { useMarket } from "../components/market-context";
 import type { UpdateFn } from "../components/market-ui";
 import { VoiceAssistant } from "../components/voice-assistant";
+import { BuyerShell } from "../components/buyer/BuyerShell";
+import { BuyerDashboard } from "../components/buyer/BuyerDashboard";
 import { BuyerView } from "../components/marketplace/BuyerView";
 import { DriverView } from "../components/marketplace/DriverView";
 import { FarmerView } from "../components/marketplace/FarmerView";
@@ -12,10 +14,20 @@ import { MarketplaceHero } from "../components/marketplace/MarketPlaceHero";
 export function MarketplacePage() {
   const { t } = useLanguage();
   // `me` is the signed-in account (or, in demo mode, the chosen demo identity).
-  const { me, role, listings, setListings } = useMarket();
+  const { account, me, role, listings, setListings } = useMarket();
 
   const update: UpdateFn = (id, fn) =>
     setListings((ls) => ls.map((l) => (l.id === id ? fn(l) : l)));
+
+  // A signed-in buyer gets the live marketplace. Demo identities (VITE_DEMO_MODE) keep the mock views.
+  if (role === "buyer" && me.id === account.id) {
+    return (
+      <BuyerShell>
+        <BuyerDashboard />
+        <VoiceAssistant key={role} role={role} />
+      </BuyerShell>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">
