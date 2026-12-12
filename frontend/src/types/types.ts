@@ -1,24 +1,9 @@
-export type UserRole = "farmer" | "buyer" | "driver";
-export type Language = "bn" | "en";
-
 export type MarketRole = "farmer" | "buyer" | "driver";
 /** agent and admin exist in the backend but cannot be chosen at registration. */
 export type AccountRole = MarketRole | "agent" | "admin";
 export type PreferredLanguage = "bn" | "en";
-export type BuyerType =
-  | "retailer"
-  | "restaurant"
-  | "chain"
-  | "wholesaler"
-  | "other";
+export type BuyerType = "retailer" | "restaurant" | "chain" | "wholesaler" | "other";
 export type VehicleType = "pickup" | "mini_truck" | "truck" | "van";
-
-export interface UserUpdateRequest {
-  full_name?: string;
-  preferred_language?: PreferredLanguage;
-  has_smartphone?: boolean;
-  union_id?: number | null;
-}
 
 export interface ApiUser {
   user_id: string;
@@ -66,18 +51,8 @@ export interface AuthUserResponse {
 }
 
 export type SessionResponse =
-  | {
-      status: "registered";
-      phone: string;
-      user: ApiUser;
-      profile: ApiProfile | null;
-    }
-  | {
-      status: "needs_registration";
-      phone: string;
-      user: null;
-      profile: null;
-    };
+  | { status: "registered"; phone: string; user: ApiUser; profile: ApiProfile | null }
+  | { status: "needs_registration"; phone: string; user: null; profile: null };
 
 export interface FarmerProfileInput {
   land_size_decimal?: number | null;
@@ -120,10 +95,7 @@ export interface UserUpdateRequest {
   union_id?: number | null;
 }
 
-export type ProfileInput =
-  | FarmerProfileInput
-  | BuyerProfileInput
-  | DriverProfileInput;
+export type ProfileInput = FarmerProfileInput | BuyerProfileInput | DriverProfileInput;
 
 // ---------------------------------------------------------------------------
 // Errors
