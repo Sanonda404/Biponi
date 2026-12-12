@@ -1,4 +1,13 @@
 .venv
+.venv*/
 **/__pycache__/**
 **/.env
 **/.vscode
+.pytest_cache/
+
+# Firebase / Google service-account keys must never be committed
+*firebase-adminsdk*.json
+*service-account*.json
+*serviceAccount*.json
+*.pem
+*.p12

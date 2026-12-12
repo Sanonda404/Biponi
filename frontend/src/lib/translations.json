@@ -1402,5 +1402,397 @@
   [
     "D",
     "ডি"
+  ],
+  [
+    "Login",
+    "লগইন"
+  ],
+  [
+    "Logout",
+    "লগআউট"
+  ],
+  [
+    "Sign in to Biponi",
+    "বিপণিতে সাইন ইন করুন"
+  ],
+  [
+    "Phone number",
+    "ফোন নম্বর"
+  ],
+  [
+    "Enter your mobile number. We will send a 6-digit code by SMS.",
+    "আপনার মোবাইল নম্বর লিখুন। আমরা এসএমএসে ৬ সংখ্যার একটি কোড পাঠাব।"
+  ],
+  [
+    "Send OTP",
+    "ওটিপি পাঠান"
+  ],
+  [
+    "Sending OTP…",
+    "ওটিপি পাঠানো হচ্ছে…"
+  ],
+  [
+    "Verify OTP",
+    "ওটিপি যাচাই করুন"
+  ],
+  [
+    "Verifying…",
+    "যাচাই করা হচ্ছে…"
+  ],
+  [
+    "Resend OTP",
+    "আবার ওটিপি পাঠান"
+  ],
+  [
+    "Resend OTP in",
+    "আবার ওটিপি পাঠাতে অপেক্ষা করুন:"
+  ],
+  [
+    "seconds",
+    "সেকেন্ড"
+  ],
+  [
+    "Change number",
+    "নম্বর পরিবর্তন করুন"
+  ],
+  [
+    "Enter the 6-digit code sent to",
+    "এই নম্বরে পাঠানো ৬ সংখ্যার কোডটি লিখুন:"
+  ],
+  [
+    "One-time code",
+    "এককালীন কোড"
+  ],
+  [
+    "Farmers, buyers and drivers sign in with their mobile number.",
+    "কৃষক, ক্রেতা ও ড্রাইভাররা মোবাইল নম্বর দিয়ে সাইন ইন করেন।"
+  ],
+  [
+    "Registration",
+    "নিবন্ধন"
+  ],
+  [
+    "Complete your registration",
+    "আপনার নিবন্ধন সম্পন্ন করুন"
+  ],
+  [
+    "Tell us who you are to start using Biponi.",
+    "বিপণি ব্যবহার শুরু করতে আপনার পরিচয় দিন।"
+  ],
+  [
+    "Verified number",
+    "যাচাইকৃত নম্বর"
+  ],
+  [
+    "I am a",
+    "আমি একজন"
+  ],
+  [
+    "Sell your harvest directly to buyers",
+    "সরাসরি ক্রেতার কাছে ফসল বিক্রি করুন"
+  ],
+  [
+    "Buy fresh produce straight from farms",
+    "সরাসরি খামার থেকে তাজা পণ্য কিনুন"
+  ],
+  [
+    "Deliver harvests and earn fares",
+    "ফসল পৌঁছে দিয়ে ভাড়া আয় করুন"
+  ],
+  [
+    "Full name",
+    "পূর্ণ নাম"
+  ],
+  [
+    "Preferred language",
+    "পছন্দের ভাষা"
+  ],
+  [
+    "Location (optional)",
+    "অবস্থান (ঐচ্ছিক)"
+  ],
+  [
+    "Upazila",
+    "উপজেলা"
+  ],
+  [
+    "Farm details",
+    "খামারের তথ্য"
+  ],
+  [
+    "Land size (decimal)",
+    "জমির পরিমাণ (শতাংশ)"
+  ],
+  [
+    "Main crops",
+    "প্রধান ফসল"
+  ],
+  [
+    "Separate crops with commas",
+    "কমা দিয়ে ফসলের নাম আলাদা করুন"
+  ],
+  [
+    "I use informal credit (dadon / mohajon)",
+    "আমি অনানুষ্ঠানিক ঋণ (দাদন / মহাজন) নিই"
+  ],
+  [
+    "Business details",
+    "ব্যবসার তথ্য"
+  ],
+  [
+    "Business name",
+    "ব্যবসার নাম"
+  ],
+  [
+    "Buyer type",
+    "ক্রেতার ধরন"
+  ],
+  [
+    "Retailer",
+    "খুচরা বিক্রেতা"
+  ],
+  [
+    "Restaurant",
+    "রেস্তোরাঁ"
+  ],
+  [
+    "Chain store",
+    "চেইন শপ"
+  ],
+  [
+    "Wholesaler",
+    "পাইকারি বিক্রেতা"
+  ],
+  [
+    "Trade license number",
+    "ট্রেড লাইসেন্স নম্বর"
+  ],
+  [
+    "Delivery address",
+    "ডেলিভারি ঠিকানা"
+  ],
+  [
+    "Vehicle details",
+    "গাড়ির তথ্য"
+  ],
+  [
+    "Driving licence number",
+    "ড্রাইভিং লাইসেন্স নম্বর"
+  ],
+  [
+    "Vehicle type",
+    "গাড়ির ধরন"
+  ],
+  [
+    "Pickup",
+    "পিকআপ"
+  ],
+  [
+    "Mini truck",
+    "মিনি ট্রাক"
+  ],
+  [
+    "Truck",
+    "ট্রাক"
+  ],
+  [
+    "Van",
+    "ভ্যান"
+  ],
+  [
+    "Vehicle registration number",
+    "গাড়ির নিবন্ধন নম্বর"
+  ],
+  [
+    "Capacity (kg)",
+    "ধারণক্ষমতা (কেজি)"
+  ],
+  [
+    "Create account",
+    "অ্যাকাউন্ট তৈরি করুন"
+  ],
+  [
+    "Creating account…",
+    "অ্যাকাউন্ট তৈরি হচ্ছে…"
+  ],
+  [
+    "Use a different number",
+    "অন্য নম্বর ব্যবহার করুন"
+  ],
+  [
+    "Enter your full name.",
+    "আপনার পূর্ণ নাম লিখুন।"
+  ],
+  [
+    "Choose whether you are a farmer, buyer or driver.",
+    "আপনি কৃষক, ক্রেতা নাকি ড্রাইভার তা বেছে নিন।"
+  ],
+  [
+    "Enter a valid land size.",
+    "জমির সঠিক পরিমাণ লিখুন।"
+  ],
+  [
+    "Enter a valid capacity.",
+    "সঠিক ধারণক্ষমতা লিখুন।"
+  ],
+  [
+    "Loading",
+    "লোড হচ্ছে"
+  ],
+  [
+    "Checking your account…",
+    "আপনার অ্যাকাউন্ট যাচাই করা হচ্ছে…"
+  ],
+  [
+    "Something went wrong",
+    "কিছু একটা সমস্যা হয়েছে"
+  ],
+  [
+    "Something went wrong. Please try again.",
+    "কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।"
+  ],
+  [
+    "This account type is not available in the marketplace app.",
+    "এই ধরনের অ্যাকাউন্ট মার্কেটপ্লেস অ্যাপে ব্যবহার করা যায় না।"
+  ],
+  [
+    "Signed in as",
+    "সাইন ইন করেছেন"
+  ],
+  [
+    "My account",
+    "আমার অ্যাকাউন্ট"
+  ],
+  [
+    "Enter a valid Bangladeshi mobile number (01XXXXXXXXX).",
+    "সঠিক বাংলাদেশি মোবাইল নম্বর লিখুন (01XXXXXXXXX)।"
+  ],
+  [
+    "Too many attempts. Please wait a while and try again.",
+    "অনেকবার চেষ্টা করা হয়েছে। কিছুক্ষণ অপেক্ষা করে আবার চেষ্টা করুন।"
+  ],
+  [
+    "The SMS limit has been reached. Please try again later.",
+    "এসএমএসের সীমা পূর্ণ হয়েছে। পরে আবার চেষ্টা করুন।"
+  ],
+  [
+    "The code is incorrect. Please check the SMS and try again.",
+    "কোডটি সঠিক নয়। এসএমএসটি দেখে আবার চেষ্টা করুন।"
+  ],
+  [
+    "Enter the 6-digit code.",
+    "৬ সংখ্যার কোডটি লিখুন।"
+  ],
+  [
+    "The code has expired. Please request a new one.",
+    "কোডটির মেয়াদ শেষ। নতুন কোড চেয়ে নিন।"
+  ],
+  [
+    "Network error. Check your internet connection and try again.",
+    "নেটওয়ার্ক সমস্যা। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।"
+  ],
+  [
+    "Security check failed. Please try again.",
+    "নিরাপত্তা যাচাই ব্যর্থ হয়েছে। আবার চেষ্টা করুন।"
+  ],
+  [
+    "This account has been disabled.",
+    "এই অ্যাকাউন্টটি নিষ্ক্রিয় করা হয়েছে।"
+  ],
+  [
+    "Phone sign-in is not enabled for Biponi yet.",
+    "বিপণিতে এখনো ফোন দিয়ে সাইন ইন চালু হয়নি।"
+  ],
+  [
+    "Sign-in is not allowed from this website address.",
+    "এই ওয়েবসাইট ঠিকানা থেকে সাইন ইন করা যাবে না।"
+  ],
+  [
+    "Sign-in is not configured correctly.",
+    "সাইন ইন সঠিকভাবে কনফিগার করা হয়নি।"
+  ],
+  [
+    "Sign-in failed. Please try again.",
+    "সাইন ইন ব্যর্থ হয়েছে। আবার চেষ্টা করুন।"
+  ],
+  [
+    "The Biponi server address is not configured.",
+    "বিপণি সার্ভারের ঠিকানা কনফিগার করা হয়নি।"
+  ],
+  [
+    "Cannot reach the Biponi server. Check your internet connection and try again.",
+    "বিপণি সার্ভারে পৌঁছানো যাচ্ছে না। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।"
+  ],
+  [
+    "Please sign in to continue.",
+    "চালিয়ে যেতে সাইন ইন করুন।"
+  ],
+  [
+    "You do not have permission to perform this action.",
+    "এই কাজটি করার অনুমতি আপনার নেই।"
+  ],
+  [
+    "Please check your details and try again.",
+    "আপনার তথ্য যাচাই করে আবার চেষ্টা করুন।"
+  ],
+  [
+    "Not authenticated.",
+    "সাইন ইন করা নেই।"
+  ],
+  [
+    "Invalid authentication token.",
+    "সাইন ইন তথ্য সঠিক নয়। আবার সাইন ইন করুন।"
+  ],
+  [
+    "Your session has expired. Please sign in again.",
+    "আপনার সেশনের মেয়াদ শেষ। আবার সাইন ইন করুন।"
+  ],
+  [
+    "Your session has been revoked. Please sign in again.",
+    "আপনার সেশন বাতিল করা হয়েছে। আবার সাইন ইন করুন।"
+  ],
+  [
+    "Phone number sign-in is required.",
+    "ফোন নম্বর দিয়ে সাইন ইন করতে হবে।"
+  ],
+  [
+    "Only Bangladeshi mobile numbers can use Biponi.",
+    "শুধু বাংলাদেশি মোবাইল নম্বর দিয়ে বিপণি ব্যবহার করা যায়।"
+  ],
+  [
+    "Authentication service is temporarily unavailable. Please try again.",
+    "সাইন ইন সেবা সাময়িকভাবে বন্ধ। আবার চেষ্টা করুন।"
+  ],
+  [
+    "Registration required.",
+    "নিবন্ধন করা প্রয়োজন।"
+  ],
+  [
+    "This account is already registered.",
+    "এই অ্যাকাউন্টটি আগেই নিবন্ধিত।"
+  ],
+  [
+    "This phone number is already linked to another sign-in. Please contact Biponi support.",
+    "এই ফোন নম্বরটি অন্য একটি সাইন ইনের সাথে যুক্ত। বিপণি সহায়তায় যোগাযোগ করুন।"
+  ],
+  [
+    "This phone number belongs to another Biponi account.",
+    "এই ফোন নম্বরটি অন্য একটি বিপণি অ্যাকাউন্টের।"
+  ],
+  [
+    "Some of these details are already registered to another account.",
+    "এই তথ্যের কিছু অংশ অন্য একটি অ্যাকাউন্টে নিবন্ধিত।"
+  ],
+  [
+    "Unknown union. Please choose your location again.",
+    "ইউনিয়নটি পাওয়া যায়নি। আবার অবস্থান বেছে নিন।"
+  ],
+  [
+    "This driving licence number is already registered.",
+    "এই ড্রাইভিং লাইসেন্স নম্বরটি আগেই নিবন্ধিত।"
+  ],
+  [
+    "This vehicle registration number is already registered.",
+    "এই গাড়ির নিবন্ধন নম্বরটি আগেই নিবন্ধিত।"
   ]
 ]

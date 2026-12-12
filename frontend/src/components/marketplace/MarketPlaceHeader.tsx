@@ -1,25 +1,29 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { MapPin, Sprout } from "lucide-react";
+import { Loader2, LogOut, MapPin, Sprout, UserRound } from "lucide-react";
 import { Button } from "../ui/button";
 import { people, type Role } from "../../lib/market";
 import { roleInfo } from "../marketplace/constants";
 import { LanguageSelect, useLanguage } from '../language-context';
+import { useMarket } from "../market-context";
+import { useAuth } from "../../hooks/use-auth";
 
-interface MarketplaceHeaderProps {
-  role: Role;
-  setRole: (role: Role) => void;
-  identity: string;
-  setIdentity: (id: string) => void;
-}
-
-export function MarketplaceHeader({
-  role,
-  setRole,
-  identity,
-  setIdentity,
-}: MarketplaceHeaderProps) {
+export function MarketplaceHeader() {
   const { t } = useLanguage();
+  const { logout } = useAuth();
+  const { account, me, role, demoMode, actAs } = useMarket();
+  const [signingOut, setSigningOut] = useState(false);
   const Icon = roleInfo[role].icon;
+
+  async function handleLogout() {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await logout();
+    } finally {
+      setSigningOut(false);
+    }
+  }
 
   return (
     <header className="sticky top-0 z-20 border-b bg-card/95 backdrop-blur">
@@ -45,44 +49,72 @@ export function MarketplaceHeader({
             </Button>
           )}
           <LanguageSelect />
-          <span className="hidden rounded bg-muted px-2 py-1 text-xs text-muted-foreground sm:inline">
-            {t("Demo workspace")}
-          </span>
-          <label className="flex items-center gap-2 rounded-md border bg-background px-2.5 py-2 text-sm">
-            <Icon className="size-4 text-primary" />
-            <select
-              aria-label={t("Choose your role")}
-              value={role}
-              onChange={(e) => {
-                const value = e.target.value as Role;
-                setRole(value);
-                setIdentity(roleInfo[value].id);
-              }}
-              className="min-w-0 bg-transparent font-medium outline-none"
+
+          {demoMode && (
+            <>
+              <span className="hidden rounded bg-muted px-2 py-1 text-xs text-muted-foreground sm:inline">
+                {t("Demo workspace")}
+              </span>
+              <label className="flex items-center gap-2 rounded-md border bg-background px-2.5 py-2 text-sm">
+                <Icon className="size-4 text-primary" />
+                <select
+                  aria-label={t("Choose your role")}
+                  value={role}
+                  onChange={(e) => {
+                    const value = e.target.value as Role;
+                    actAs(value === account.role ? account.id : roleInfo[value].id);
+                  }}
+                  className="min-w-0 bg-transparent font-medium outline-none"
+                >
+                  {Object.entries(roleInfo).map(([value, info]) => (
+                    <option key={value} value={value}>
+                      {t(info.label)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <select
+                aria-label={t("Choose demo account")}
+                value={me.id}
+                onChange={(e) => actAs(e.target.value)}
+                className="max-w-52 rounded-md border bg-background px-2.5 py-2 text-xs outline-none"
+              >
+                {people
+                  .filter((p) => p.role === role)
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.id === account.id ? t("My account") : p.id}
+                      {t("· ")}
+                      {t(p.name)}
+                    </option>
+                  ))}
+              </select>
+              {me.id !== account.id && (
+                <Button variant="ghost" size="sm" onClick={() => actAs(null)}>
+                  <UserRound />
+                  {t("My account")}
+                </Button>
+              )}
+            </>
+          )}
+
+          {!demoMode && (
+            <span
+              className="flex min-w-0 items-center gap-2 rounded-md border bg-background px-2.5 py-2 text-sm"
+              title={t("Signed in as")}
             >
-              {Object.entries(roleInfo).map(([value, info]) => (
-                <option key={value} value={value}>
-                  {t(info.label)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <select
-            aria-label={t("Choose demo account")}
-            value={identity}
-            onChange={(e) => setIdentity(e.target.value)}
-            className="max-w-52 rounded-md border bg-background px-2.5 py-2 text-xs outline-none"
-          >
-            {people
-              .filter((p) => p.role === role)
-              .map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.id}
-                  {t("· ")}
-                  {t(p.name)}
-                </option>
-              ))}
-          </select>
+              <Icon className="size-4 shrink-0 text-primary" />
+              <span className="max-w-40 truncate font-medium">{me.name}</span>
+              <span className="hidden text-xs text-muted-foreground sm:inline">
+                {t(roleInfo[role].label)}
+              </span>
+            </span>
+          )}
+
+          <Button variant="outline" onClick={handleLogout} disabled={signingOut}>
+            {signingOut ? <Loader2 className="animate-spin" /> : <LogOut />}
+            {t("Logout")}
+          </Button>
         </div>
       </div>
     </header>

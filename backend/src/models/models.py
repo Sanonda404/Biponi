@@ -11,8 +11,9 @@ from sqlalchemy import (
     Identity, Integer, Numeric, SmallInteger, String, Text, UniqueConstraint, func, text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from src.core.database import Base
 from src.schemas.enums import (
     BuyerProfileBuyerType,
     BuyerSubscriptionStatus,
@@ -61,10 +62,6 @@ from src.schemas.enums import (
     VoiceSessionChannel,
     VoiceSessionStatus,
 )
-
-
-class Base(DeclarativeBase):
-    pass
 
 
 def pg_enum(enum_cls):
@@ -135,6 +132,9 @@ class User(Base):
 
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
     phone: Mapped[str] = mapped_column(String(15), unique=True)
+    # Firebase Authentication UID. NULL for SMS/voice-only users who never signed in with
+    # the app. Added by migrations/001_add_firebase_uid_to_users.sql.
+    firebase_uid: Mapped[Optional[str]] = mapped_column(String(128), unique=True, index=True)
     full_name: Mapped[str] = mapped_column(String(120))
     role: Mapped[UserRole] = mapped_column(pg_enum(UserRole))
     preferred_language: Mapped[Optional[Language]] = mapped_column(pg_enum(Language), server_default=text("'bn'"))

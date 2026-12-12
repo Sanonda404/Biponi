@@ -1,16 +1,39 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { initialListings } from "./mock-data";
-import type { Listing, Role } from "../lib/market";
+import { people, rememberPerson, type Listing, type Person } from "../lib/market";
+import { DEMO_MODE } from "../lib/account";
 
-function useMarketState() {
-  const [role, setRole] = useState<Role>("buyer");
-  const [identity, setIdentity] = useState("B001");
+/**
+ * Marketplace state for the signed-in account.
+ *
+ * `account` is the authenticated backend user. `me` is the participant the UI acts as:
+ * always the account itself, except in VITE_DEMO_MODE where the header can switch to
+ * the mock demo identities. Listings remain in-memory demo data.
+ */
+function useMarketState(account: Person) {
+  // Make the real account known to the demo helpers (names, group members, offers).
+  useMemo(() => rememberPerson(account), [account]);
+
+  const [actingAs, setActingAs] = useState<string | null>(null);
   const [listings, setListings] = useState<Listing[]>(initialListings);
-  return { role, setRole, identity, setIdentity, listings, setListings };
+
+  const me =
+    (DEMO_MODE && actingAs ? people.find((p) => p.id === actingAs) : undefined) ?? account;
+
+  return {
+    account,
+    me,
+    role: me.role,
+    demoMode: DEMO_MODE,
+    /** Demo mode only: act as a mock identity (null returns to your own account). */
+    actAs: (id: string | null) => setActingAs(DEMO_MODE && id !== account.id ? id : null),
+    listings,
+    setListings,
+  };
 }
 const MarketContext = createContext<ReturnType<typeof useMarketState> | null>(null);
-export function MarketProvider({ children }: { children: ReactNode }) {
-  const value = useMarketState();
+export function MarketProvider({ account, children }: { account: Person; children: ReactNode }) {
+  const value = useMarketState(account);
   return <MarketContext.Provider value={value}>{children}</MarketContext.Provider>;
 }
 export function useMarket() {

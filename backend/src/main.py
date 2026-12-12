@@ -1,8 +1,41 @@
+import logging
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, APIRouter
+from fastapi.middleware.cors import CORSMiddleware
+
+from src.core.config import get_config
+from src.core.firebase import FirebaseConfigurationError, get_firebase_app
 from src.routers.auth_router import router as auth_router
+
+logger = logging.getLogger(__name__)
+config = get_config()
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    try:
+        get_firebase_app()
+    except FirebaseConfigurationError as exc:
+        # Keep the API up (health checks, public routes); authenticated routes answer 503.
+        logger.error("Firebase Admin is not configured; authentication is disabled: %s", exc)
+    yield
+
 
 app = FastAPI(
     title="Biponi Backend API",
+    lifespan=lifespan,
+)
+
+# Bearer tokens travel in the Authorization header, not cookies, so credentials are
+# not needed; origins are always an explicit list.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=config.CORS_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
+    max_age=600,
 )
 
 router = APIRouter()

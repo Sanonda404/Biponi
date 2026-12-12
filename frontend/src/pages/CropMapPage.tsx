@@ -33,7 +33,7 @@ function amountText(totals: Record<string, number>) {
 }
 
 export function CropMapPage() {
-  const { listings, role } = useMarket();
+  const { listings, role } = useMarket();  // role of the signed-in account
   const geography = useMemo(() => getCropMapGeography(), []);
   const crops = useMemo(() => getCropOptions(), []);
 
