@@ -1,40 +1,300 @@
+
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
-from typing import List
-from src.schemas.user import FarmerProfileCreate, FarmerProfile
-from src.models.models import FarmerProfile as FarmerProfileModel, Listing as ListingModel
+from sqlalchemy import select, func, and_, cast, String, inspect
+from typing import List, Optional
+from src.models.models import FarmerProfile, Listing as ListingModel
 from src.schemas.listing import ListingCreate, Listing
-
-def create_farmer_profile(payload: FarmerProfileCreate, db : Session)->FarmerProfile:
-    # check existing profile
-    existing = db.get(FarmerProfileModel, payload.user_id)
-    # update
-    if existing:
-        # 2. Extract only the fields provided in the request
-        update_data = payload.model_dump(exclude_unset=True)
-
-        # 3. Update the SQLAlchemy model attributes dynamically
-        for key, value in update_data.items():
-            setattr(existing, key, value)
-
-        # 4. Commit and refresh to get updated DB state
-        db.commit()
-        db.refresh(existing)
-        return FarmerProfile.model_validate(existing)
+from src.schemas.farmer_dashboard import (
+    DashboardSummary,
+    MarketPriceSnapshot,
+    ActiveListingItem,
+    RecentOrderItem,
+    FarmerDashboardResponse,
     
-    #create new profile
-    new_profile = FarmerProfileModel(
-        **payload.model_dump()
+)
+from src.models.models import (
+    District,
+    Upazila,
+    Union,
+    FarmerProfile,
+    Crop,
+    NegotiationThread,
+    ThreadParticipant,
+    Offer,
+    Order,
+    Notification,
+    MarketPrice,
+    PriceForecast,
+    User
+)
+from decimal import Decimal
+from uuid import UUID
+
+ZERO = Decimal("0.00")
+
+def _enum_val(v) -> Optional[str]:
+    if v is None:
+        return None
+    return v.value if hasattr(v, "value") else str(v)
+
+def get_dashboard_summary(farmer_id: UUID, current_user: User, db: Session) -> FarmerDashboardResponse:
+# 1. Farmer profile + district lookup via User -> Union -> Upazila -> District
+    farmer_profile = db.scalar(
+        select(FarmerProfile).where(FarmerProfile.user_id == farmer_id)
     )
-        
-    db.add(new_profile)
-    db.commit()
-    db.refresh(new_profile)
-        
-    return FarmerProfile.model_validate(new_profile)
+    district_row = db.execute(
+        select(District.district_id, District.name_en)
+        .select_from(District)
+        .join(Upazila, Upazila.district_id == District.district_id)
+        .join(Union, Union.upazila_id == Union.upazila_id)
+        .where(Union.union_id == current_user.union_id)
+    ).first()
+    district_id: Optional[int] = district_row.district_id if district_row else None
+    district_name_en: str = district_row.name_en if district_row else ""
+
+    # 2. Active listings count & available kg
+    active_listing_stats = db.execute(
+        select(
+            func.count(ListingModel.listing_id).label("cnt"),
+            func.coalesce(func.sum(ListingModel.available_qty_kg), ZERO).label("avail_kg"),
+        ).where(
+            ListingModel.farmer_id == farmer_id,
+            cast(ListingModel.status, String) == "active",
+        )
+    ).one()
+
+    recent_listings_rows = db.execute(
+        select(
+            ListingModel.listing_id,
+            ListingModel.crop_id,
+            Crop.name_en.label("crop_name_en"),
+            Crop.name_bn.label("crop_name_bn"),
+            ListingModel.quantity_kg,
+            ListingModel.available_qty_kg,
+            ListingModel.asking_price_per_kg,
+            ListingModel.status,
+            ListingModel.harvest_date,
+            ListingModel.expires_at,
+        )
+        .join(Crop, ListingModel.crop_id == Crop.crop_id)
+        .where(ListingModel.farmer_id == farmer_id)
+        .order_by(ListingModel.created_at.desc())
+        .limit(5)
+    ).all()
+
+    # 3. Open negotiations & pending offers involving this farmer
+    open_negotiations_count = (
+        db.scalar(
+            select(func.count(NegotiationThread.thread_id))
+            .join(
+                ThreadParticipant,
+                ThreadParticipant.thread_id == NegotiationThread.thread_id,
+            )
+            .where(
+                ThreadParticipant.user_id == farmer_id,
+                cast(NegotiationThread.status, String) == "open",
+            )
+        )
+        or 0
+    )
+
+    pending_offers_count = (
+        db.scalar(
+            select(func.count(Offer.offer_id))
+            .join(NegotiationThread, Offer.thread_id == NegotiationThread.thread_id)
+            .join(
+                ThreadParticipant,
+                and_(
+                    ThreadParticipant.thread_id == NegotiationThread.thread_id,
+                    ThreadParticipant.user_id == farmer_id,
+                ),
+            )
+            .where(
+                Offer.proposed_by != farmer_id,
+                cast(Offer.status, String) == "pending",
+            )
+        )
+        or 0
+    )
+
+    # 4. Orders summary & recent orders
+    completed_statuses = ("completed", "delivered")
+    cancelled_statuses = ("cancelled", "rejected", "refunded")
+
+    active_orders_count = (
+        db.scalar(
+            select(func.count(Order.order_id)).where(
+                Order.farmer_id == farmer_id,
+                cast(Order.status, String).notin_(completed_statuses + cancelled_statuses),
+            )
+        )
+        or 0
+    )
+
+    completed_orders_stats = db.execute(
+        select(
+            func.count(Order.order_id).label("cnt"),
+            func.coalesce(func.sum(Order.total_amount), ZERO).label("total_bdt"),
+        ).where(
+            Order.farmer_id == farmer_id,
+            cast(Order.status, String).in_(completed_statuses),
+        )
+    ).one()
+
+    BuyerUser = inspect(User).local_table.alias("buyer_user")
+    recent_orders_rows = db.execute(
+        select(
+            Order.order_id,
+            Order.listing_id,
+            Crop.name_en.label("crop_name_en"),
+            Crop.name_bn.label("crop_name_bn"),
+            Order.buyer_id,
+            BuyerUser.c.full_name.label("buyer_name"),
+            Order.quantity_kg,
+            Order.price_per_kg,
+            Order.total_amount,
+            Order.status,
+            Order.confirmed_at,
+        )
+        .join(ListingModel, Order.listing_id == ListingModel.listing_id)
+        .join(Crop, ListingModel.crop_id == Crop.crop_id)
+        .join(BuyerUser, Order.buyer_id == BuyerUser.c.user_id)
+        .where(Order.farmer_id == farmer_id)
+        .order_by(Order.confirmed_at.desc())
+        .limit(5)
+    ).all()
+
+    # 5. Unread notifications
+    unread_notifications_count = (
+        db.scalar(
+            select(func.count(Notification.notification_id)).where(
+                Notification.user_id == farmer_id,
+                Notification.read_at.is_(None),
+            )
+        )
+        or 0
+    )
+
+    # 6. Market price & latest forecast snapshots for farmer's district (if known)
+    market_prices: list[MarketPriceSnapshot] = []
+    if district_id is not None:
+        latest_price_subq = (
+            select(
+                MarketPrice.crop_id,
+                func.max(MarketPrice.price_id).label("max_price_id"),
+            )
+            .where(MarketPrice.district_id == district_id)
+            .group_by(MarketPrice.crop_id)
+            .subquery()
+        )
+
+        latest_forecast_subq = (
+            select(
+                PriceForecast.crop_id,
+                func.max(PriceForecast.forecast_id).label("max_forecast_id"),
+            )
+            .where(PriceForecast.district_id == district_id)
+            .group_by(PriceForecast.crop_id)
+            .subquery()
+        )
+
+        price_rows = db.execute(
+            select(
+                Crop.crop_id,
+                Crop.name_en.label("crop_name_en"),
+                Crop.name_bn.label("crop_name_bn"),
+                MarketPrice.price_per_kg,
+                MarketPrice.recorded_on,
+                PriceForecast.predicted_price.label("latest_forecast_price"),
+                PriceForecast.forecast_date,
+            )
+            .select_from(latest_price_subq)
+            .join(MarketPrice, MarketPrice.price_id == latest_price_subq.c.max_price_id)
+            .join(Crop, Crop.crop_id == latest_price_subq.c.crop_id)
+            .outerjoin(
+                latest_forecast_subq,
+                latest_forecast_subq.c.crop_id == latest_price_subq.c.crop_id,
+            )
+            .outerjoin(
+                PriceForecast,
+                PriceForecast.forecast_id == latest_forecast_subq.c.max_forecast_id,
+            )
+            .order_by(MarketPrice.recorded_on.desc().nullslast())
+            .limit(8)
+        ).all()
+
+        market_prices = [
+            MarketPriceSnapshot(
+                crop_id=row.crop_id,
+                crop_name_en=row.crop_name_en,
+                crop_name_bn=row.crop_name_bn,
+                district_id=district_id,
+                district_name_en=district_name_en,
+                price_per_kg=row.price_per_kg,
+                recorded_on=row.recorded_on,
+                latest_forecast_price=row.latest_forecast_price,
+                forecast_date=row.forecast_date,
+            )
+            for row in price_rows
+        ]
+
+    return FarmerDashboardResponse(
+        user_id=current_user.user_id,
+        full_name=current_user.full_name,
+        union_id=current_user.union_id,
+        district_id=district_id,
+        land_size_decimal=farmer_profile.land_size_decimal if farmer_profile else None,
+        main_crops=(farmer_profile.main_crops or []) if farmer_profile else [],
+        summary=DashboardSummary(
+            active_listings_count=active_listing_stats.cnt or 0,
+            total_available_kg=active_listing_stats.avail_kg or ZERO,
+            open_negotiations_count=open_negotiations_count,
+            pending_offers_count=pending_offers_count,
+            active_orders_count=active_orders_count,
+            completed_orders_count=completed_orders_stats.cnt or 0,
+            total_sales_amount_bdt=completed_orders_stats.total_bdt or ZERO,
+            unread_notifications_count=unread_notifications_count,
+            avg_rating=current_user.avg_rating,
+        ),
+        recent_listings=[
+            ActiveListingItem(
+                listing_id=r.listing_id,
+                crop_id=r.crop_id,
+                crop_name_en=r.crop_name_en,
+                crop_name_bn=r.crop_name_bn,
+                quantity_kg=r.quantity_kg,
+                available_qty_kg=r.available_qty_kg,
+                asking_price_per_kg=r.asking_price_per_kg,
+                status=_enum_val(r.status),
+                harvest_date=r.harvest_date,
+                expires_at=r.expires_at,
+            )
+            for r in recent_listings_rows
+        ],
+        recent_orders=[
+            RecentOrderItem(
+                order_id=r.order_id,
+                listing_id=r.listing_id,
+                crop_name_en=r.crop_name_en,
+                crop_name_bn=r.crop_name_bn,
+                buyer_id=r.buyer_id,
+                buyer_name=r.buyer_name,
+                quantity_kg=r.quantity_kg,
+                price_per_kg=r.price_per_kg,
+                total_amount=r.total_amount,
+                status=_enum_val(r.status),
+                confirmed_at=r.confirmed_at,
+            )
+            for r in recent_orders_rows
+        ],
+        market_prices=market_prices,
+    )
+
 
 
 def create_new_listing(payload: ListingCreate, db : Session)->Listing:
+    
     #create new listing
     new_listing = ListingModel(
         **payload.model_dump()

@@ -12,6 +12,7 @@ import {
 import { Button } from "../ui/button";
 import {
   availableQty,
+  displayId,
   ownsListing,
   personName,
   respondPurchase,
@@ -160,7 +161,7 @@ export function FarmerView({ listings, me, update, add }: FarmerViewProps) {
                 <p className="text-sm">
                   {t(personName(s.buyerId))}
                   {t("(")}
-                  {s.buyerId}
+                  {displayId(s.buyerId)}
                   {t(") · ")}
                   {t(s.qty)} {t(l.unit)}
                 </p>

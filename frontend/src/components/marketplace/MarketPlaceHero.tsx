@@ -2,7 +2,9 @@ import { Link } from "react-router-dom";
 import { ArrowRight, Leaf, MapPin, Tractor } from "lucide-react";
 import { useLanguage } from "../language-context";
 import { Button } from "../ui/button";
-import type { Person, Role } from "../../lib/market";
+import { displayId, type Person, type Role } from "../../lib/market";
+import { formatBangladeshPhone } from "../../lib/phone";
+import { roleInfo } from "./constants";
 
 interface MarketplaceHeroProps {
   role: Role;
@@ -31,8 +33,19 @@ export function MarketplaceHero({ role, me }: MarketplaceHeroProps) {
             {t("Fair farm prices, zero middlemen")}
           </h1>
           <p className="mt-3 text-sm text-muted-foreground">
-            {t(me.name)} <span className="mx-1">{t("/")}</span> {me.id}{" "}
-            <span className="mx-1">{t("/")}</span> {t(me.location)}
+            {[
+              t(me.name),
+              t(roleInfo[me.role].label),
+              me.phone ? t(formatBangladeshPhone(me.phone)) : displayId(me.id),
+              me.location ? t(me.location) : null,
+            ]
+              .filter(Boolean)
+              .map((part, index) => (
+                <span key={index}>
+                  {index > 0 && <span className="mx-1">{t("/")}</span>}
+                  {part}
+                </span>
+              ))}
           </p>
         </div>
 

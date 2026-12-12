@@ -25,3 +25,7 @@ dist-ssr
 
 #env
 .env
+
+# Firebase and environment secrets
+.env.local
+.env.*.local

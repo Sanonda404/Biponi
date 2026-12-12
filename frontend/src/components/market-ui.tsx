@@ -14,6 +14,7 @@ import {
 import { Button } from "./ui/button";
 import {
   availableQty,
+  displayId,
   people,
   personName,
   validMembers,
@@ -78,7 +79,7 @@ export function CropCard({ listing: l, children }: { listing: Listing; children:
             <Sprout className="size-3.5 shrink-0" />
             {t(personName(l.farmerId))}
             {t("· ")}
-            {l.farmerId}
+            {displayId(l.farmerId)}
           </p>
         </div>
         <div className="flex items-center justify-between gap-2">
@@ -110,7 +111,7 @@ export function CropCard({ listing: l, children }: { listing: Listing; children:
             {l.members.map((m) => (
               <p key={m.id} className="flex justify-between gap-2">
                 <span>
-                  {t(personName(m.id))} <span className="text-muted-foreground">{m.id}</span>
+                  {t(personName(m.id))} <span className="text-muted-foreground">{displayId(m.id)}</span>
                 </span>
                 <b className="shrink-0">
                   {t(m.qty.toLocaleString())} {t(l.unit)}
@@ -238,7 +239,7 @@ export function GroupFields({
                 <span>
                   {t(p.name)}
                   <span className="block text-muted-foreground">
-                    {p.id}
+                    {displayId(p.id)}
                     {t(p.id === me.id ? " · You" : "")}
                   </span>
                 </span>

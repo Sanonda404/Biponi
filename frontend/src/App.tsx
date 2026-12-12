@@ -1,9 +1,16 @@
 import { Routes, Route, Link } from "react-router-dom";
 import { LanguageProvider } from "./components/language-context";
-import { MarketProvider } from "./components/market-context";
+import {
+  GuestOnly,
+  MarketplaceAccess,
+  RegistrationOnly,
+} from "./components/guard/auth-guards";
 import { MarketplacePage } from "./pages/MarketPlacePage";
 import { CropMapPage } from "./pages/CropMapPage";
-import { AuthPage } from "./pages/AuthPage";
+import { LoginPage } from "./pages/LoginPage";
+import { RegisterPage } from "./pages/RegisterPage";
+import { FarmerDashboardPage } from "./pages/FarmerDashboardPage";
+import { FarmersOnly } from "./components/guard/FarmersOnly";
 
 function NotFoundPage() {
   return (
@@ -32,14 +39,30 @@ function NotFoundPage() {
 export default function App() {
   return (
     <LanguageProvider>
-      <MarketProvider>
-        <Routes>
+      <Routes>
+        {/* Signed-out visitors only */}
+        <Route element={<GuestOnly />}>
+          <Route path="/login" element={<LoginPage />} />
+        </Route>
+        {/* Verified phone, no Biponi account yet */}
+        <Route element={<RegistrationOnly />}>
+          <Route path="/register" element={<RegisterPage />} />
+        </Route>
+        {/* Registered farmers, buyers and drivers; provides the marketplace state */}
+        <Route element={<MarketplaceAccess />}>
           <Route path="/" element={<MarketplacePage />} />
           <Route path="/crop-map" element={<CropMapPage />} />
-          <Route path="*" element={<NotFoundPage />} />
-          <Route path="/auth" element={<AuthPage />} />
-        </Routes>
-      </MarketProvider>
+        </Route>
+        <Route
+          path="/farmer/dashboard"
+          element={
+            <FarmersOnly>
+              <FarmerDashboardPage />
+            </FarmersOnly>
+          }
+        />
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
     </LanguageProvider>
   );
 }

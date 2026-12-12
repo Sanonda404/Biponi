@@ -11,3 +11,5 @@ httpx
 psycopg2-binary
 geoalchemy2[shapely]
 psycopg[binary]
+firebase-admin
+geoalchemy2
