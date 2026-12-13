@@ -37,8 +37,9 @@
   --radius-2xl: calc(var(--radius) + 8px);
   --radius-3xl: calc(var(--radius) + 12px);
   --radius-4xl: calc(var(--radius) + 16px);
-  --font-display: "Fraunces", serif;
-  --font-sans: "DM Sans", sans-serif;
+  --font-display: "Fraunces", "Noto Sans Bengali", serif;
+  /* DM Sans has no Bangla letters: the browser takes them from Noto Sans Bengali. */
+  --font-sans: "DM Sans", "Noto Sans Bengali", sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -111,39 +112,40 @@
 }
 
 .dark {
+  /* Milestone 6: deep field green with warm highlights (was the default slate palette). */
   color-scheme: dark;
-  --background: oklch(0.129 0.042 264.695);
-  --foreground: oklch(0.984 0.003 247.858);
-  --card: oklch(0.208 0.042 265.755);
-  --card-foreground: oklch(0.984 0.003 247.858);
-  --popover: oklch(0.208 0.042 265.755);
-  --popover-foreground: oklch(0.984 0.003 247.858);
-  --primary: oklch(0.929 0.013 255.508);
-  --primary-foreground: oklch(0.208 0.042 265.755);
-  --secondary: oklch(0.279 0.041 260.031);
-  --secondary-foreground: oklch(0.984 0.003 247.858);
-  --muted: oklch(0.279 0.041 260.031);
-  --muted-foreground: oklch(0.704 0.04 256.788);
-  --accent: oklch(0.279 0.041 260.031);
-  --accent-foreground: oklch(0.984 0.003 247.858);
+  --background: oklch(0.17 0.02 155);
+  --foreground: oklch(0.95 0.012 110);
+  --card: oklch(0.215 0.025 155);
+  --card-foreground: oklch(0.95 0.012 110);
+  --popover: oklch(0.225 0.027 155);
+  --popover-foreground: oklch(0.95 0.012 110);
+  --primary: oklch(0.74 0.15 145);
+  --primary-foreground: oklch(0.18 0.035 150);
+  --secondary: oklch(0.285 0.04 150);
+  --secondary-foreground: oklch(0.94 0.02 115);
+  --muted: oklch(0.255 0.022 155);
+  --muted-foreground: oklch(0.74 0.03 125);
+  --accent: oklch(0.37 0.07 75);
+  --accent-foreground: oklch(0.95 0.04 85);
   --destructive: oklch(0.704 0.191 22.216);
   --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.551 0.027 264.364);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.208 0.042 265.755);
-  --sidebar-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-accent: oklch(0.279 0.041 260.031);
-  --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.551 0.027 264.364);
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 17%);
+  --ring: oklch(0.62 0.13 145);
+  --chart-1: oklch(0.72 0.17 145);
+  --chart-2: oklch(0.78 0.14 80);
+  --chart-3: oklch(0.7 0.12 200);
+  --chart-4: oklch(0.68 0.19 30);
+  --chart-5: oklch(0.75 0.1 300);
+  --sidebar: oklch(0.2 0.024 155);
+  --sidebar-foreground: oklch(0.95 0.012 110);
+  --sidebar-primary: oklch(0.74 0.15 145);
+  --sidebar-primary-foreground: oklch(0.18 0.035 150);
+  --sidebar-accent: oklch(0.285 0.04 150);
+  --sidebar-accent-foreground: oklch(0.95 0.012 110);
+  --sidebar-border: oklch(1 0 0 / 12%);
+  --sidebar-ring: oklch(0.62 0.13 145);
 }
 
 @layer base {
@@ -176,6 +178,30 @@ progress::-moz-progress-bar { background: var(--primary); }
   --heat-five: oklch(0.52 0.20 27);
 }
 @theme inline { --color-map-water: var(--map-water); }
+.dark {
+  --map-water: oklch(0.27 0.03 225);
+  --map-outline: oklch(0.8 0.04 140);
+}
+
+/* Milestone 6: smooth, calm motion; Bangla text that is never clipped; maps in both themes. */
+html { scroll-behavior: smooth; }
+:lang(bn) body { line-height: 1.65; }
+body { transition: background-color .2s ease, color .2s ease; }
+.geo-map { background: var(--map-water); }
+.geo-map.leaflet-container { font: inherit; }
+.geo-map .leaflet-tooltip { background: var(--popover); color: var(--popover-foreground); border-color: var(--border); box-shadow: 0 4px 16px oklch(0 0 0 / 18%); border-radius: calc(var(--radius) - 2px); }
+.geo-map .leaflet-tooltip-top::before { border-top-color: var(--popover); }
+.dark .leaflet-bar a, .dark .leaflet-bar a:hover { background: var(--card); color: var(--foreground); border-color: var(--border); }
+.dark .leaflet-control-attribution { background: oklch(0.2 0.02 155 / 80%); color: var(--muted-foreground); }
+.dark .leaflet-control-attribution a { color: var(--primary); }
+.dark .geo-map-admin path.leaflet-interactive { filter: brightness(.88); }
+.fade-up { animation: fade-up .35s ease both; }
+@keyframes fade-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  body { transition: none; }
+  .fade-up { animation: none; }
+}
 .crop-analysis { font-family: "Noto Sans Bengali", var(--font-sans); }
 .map-surface { height: 660px; }
 .map-viewport, .map-content { width: 100% !important; height: 100% !important; }

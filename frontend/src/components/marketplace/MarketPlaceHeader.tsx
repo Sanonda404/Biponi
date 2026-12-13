@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { FlaskConical, Handshake, LayoutDashboard, Loader2, LogOut, MapPin, MessagesSquare, Settings, ShoppingBasket, Sprout, Truck, UserRound } from "lucide-react";
+import { ThemeToggle } from "../theme-provider";
 import { Button } from "../ui/button";
 import { people, type Role } from "../../lib/market";
 import { roleInfo } from "../marketplace/constants";
@@ -92,16 +93,20 @@ export function MarketplaceHeader() {
               ))}
             </nav>
           )}
-          {role !== "driver" && (
-            <Button variant="outline" asChild>
-              <Link to="/crop-map">
-                <MapPin />
-                {t("ফসল মানচিত্র")}
-              </Link>
-            </Button>
-          )}
+          {/* Milestone 6: agricultural intelligence (maps, analysis, local listings) for every role */}
+          <Button variant={isActive("/agricultural-intelligence") ? "secondary" : "outline"} asChild>
+            <Link
+              to="/agricultural-intelligence"
+              aria-current={isActive("/agricultural-intelligence") ? "page" : undefined}
+            >
+              <MapPin />
+              <span className="hidden sm:inline">{t("Crop intelligence")}</span>
+              <span className="sr-only sm:hidden">{t("Crop intelligence")}</span>
+            </Link>
+          </Button>
           {live && <NotificationBell />}
           <LanguageSelect />
+          <ThemeToggle />
 
           {demoMode && (
             <>

@@ -2,9 +2,18 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { Languages } from 'lucide-react';
 import { translate, type Language } from '../lib/language';
 const LanguageContext = createContext<{ language: Language; setLanguage: (language: Language) => void }>({ language: 'en', setLanguage: () => {} });
+// Milestone 6: the chosen language is remembered on this device (storage may be blocked: ignore).
+const LANGUAGE_KEY = 'biponi-language';
+function storedLanguage(): Language {
+  try { return typeof window !== 'undefined' && window.localStorage.getItem(LANGUAGE_KEY) === 'bn' ? 'bn' : 'en'; } catch { return 'en'; }
+}
 export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [language, setLanguage] = useState<Language>('en');
+  const [language, setLanguageState] = useState<Language>(storedLanguage);
   useEffect(() => { document.documentElement.lang = language; }, [language]);
+  const setLanguage = (next: Language) => {
+    try { window.localStorage.setItem(LANGUAGE_KEY, next); } catch { /* not remembered */ }
+    setLanguageState(next);
+  };
   return <LanguageContext.Provider value={{ language, setLanguage }}>{children}</LanguageContext.Provider>;
 }
 export function useLanguage() {

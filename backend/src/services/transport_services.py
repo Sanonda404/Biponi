@@ -49,6 +49,7 @@ from src.schemas.transport import (
     TransportRequestIn,
     TransportSummaryOut,
 )
+from src.services import tracking_services
 from src.services.notification_services import notify
 from src.services.trade_common import (
     E_ORDER,
@@ -521,6 +522,7 @@ def cancel_job(db: Session, me: UserModel, job_id: UUID, body: CancelTransportIn
         )
         if done.rowcount != 1:
             raise conflict(E_JOB_NOT_CANCELLABLE)
+        tracking_services.end_for_job(db, job_id, "cancelled")  # Milestone 6: stop live tracking
         waiting = db.execute(
             update(TransportOffer)
             .where(TransportOffer.job_id == job_id, TransportOffer.status == TransportOfferStatus.PENDING)
@@ -559,6 +561,7 @@ def cancel_for_order(db: Session, order_id: UUID, actor: UUID, reason: str | Non
                     cancelled_by=actor, cancellation_reason="The order was cancelled.")
             .execution_options(synchronize_session=False)
         )
+        tracking_services.end_for_job(db, job.job_id, "cancelled")  # Milestone 6: stop live tracking
         waiting = db.execute(
             update(TransportOffer)
             .where(TransportOffer.job_id == job.job_id, TransportOffer.status == TransportOfferStatus.PENDING)

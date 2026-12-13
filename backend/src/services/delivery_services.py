@@ -18,6 +18,7 @@ from src.models.models import DeliveryProgress, DriverProfile, Order, TransportJ
 from src.models.models import User as UserModel
 from src.schemas.enums import NotificationType, OrderStatus, TransportJobStatus
 from src.schemas.transport import PROGRESS_LABELS, ProgressIn, TransportJobDetail, next_progress
+from src.services import tracking_services
 from src.services.notification_services import notify
 from src.services.trade_common import conflict, forbidden, not_found, write_transaction
 from src.services.transport_common import (
@@ -126,6 +127,7 @@ def report_progress(db: Session, me: UserModel, job_id: UUID, body: ProgressIn) 
             )
             if done.rowcount != 1:
                 raise conflict(E_MILESTONE_RECORDED)
+            tracking_services.end_for_job(db, job_id, "delivered")  # Milestone 6: stop live tracking
             db.execute(
                 update(Order)
                 .where(Order.order_id.in_(order_ids),

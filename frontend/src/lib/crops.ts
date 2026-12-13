@@ -7,10 +7,17 @@ import { tradeApi } from "./trade-api";
 
 /**
  * Search text in the same form the API uses: Unicode NFC (Bangla য় / ড় / ঢ় typed either
- * way match the stored names), single spaces, lower case.
+ * way match the stored names), no zero-width joiners (some Bangla keyboards insert them),
+ * single spaces, lower case.
  */
 export function normalizeCropText(value: string | null | undefined): string {
-  return (value ?? "").normalize("NFC").split(/\s+/).filter(Boolean).join(" ").toLowerCase();
+  return (value ?? "")
+    .normalize("NFC")
+    .replace(/[\u200c\u200d]/g, "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
 }
 
 /** Crops whose English or Bangla name contains `query`, optionally in one category. Keeps the API's order. */

@@ -14,6 +14,8 @@ from src.routers.crop_router import router as crop_router
 from src.routers.me_router import router as me_router
 from src.routers.trade_router import router as trade_router
 from src.routers.transport_router import router as transport_router
+from src.routers.intelligence_router import router as intelligence_router
+from src.routers.tracking_router import router as tracking_router
 
 logger = logging.getLogger(__name__)
 config = get_config()
@@ -64,9 +66,14 @@ app.include_router(listing_router)
 #   me_router              /api/me/location
 #   transport_router       /api/driver/..., /api/transport/..., /api/orders/{id}/transport,
 #                          /api/notifications... (Milestone 5)
+#   intelligence_router    /api/intelligence/... (Milestone 6, read-only aggregations)
+#   tracking_router        /api/transport/jobs/{id}/tracking..., /api/orders/{id}/delivery-location
+#                          (Milestone 6 live tracking and delivery point)
 app.include_router(farmer_router)
 app.include_router(crop_router)
 app.include_router(trade_router)
 app.include_router(farmer_listing_router)
 app.include_router(me_router)
 app.include_router(transport_router)
+app.include_router(intelligence_router)
+app.include_router(tracking_router)

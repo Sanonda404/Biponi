@@ -63,6 +63,7 @@ class ListingFilters:
     sort: ListingSort = ListingSort.NEWEST
     page: int = 1
     page_size: int = DEFAULT_PAGE_SIZE
+    crop_id: int | None = None  # Milestone 6: local product discovery under the crop map
 
 
 def normalize_search(q: str | None) -> str | None:
@@ -202,6 +203,8 @@ def _with_filters(stmt: Select, filters: ListingFilters) -> Select:
         stmt = stmt.where(or_(Crop.name_en.ilike(pattern, escape="\\"), Crop.name_bn.ilike(pattern, escape="\\")))
     if filters.category is not None:
         stmt = stmt.where(Crop.category == filters.category)
+    if filters.crop_id is not None:
+        stmt = stmt.where(Listing.crop_id == filters.crop_id)
     if filters.district_id is not None:
         stmt = stmt.where(District.district_id == filters.district_id)
     if filters.upazila_id is not None:

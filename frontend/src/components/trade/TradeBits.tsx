@@ -94,7 +94,7 @@ export function ExpiryIndicator({ expiresAt, now }: { expiresAt: string | null; 
     <span
       className={cn(
         "inline-flex items-center gap-1 text-xs",
-        left.expired ? "text-muted-foreground" : left.urgent ? "font-semibold text-amber-700" : "text-muted-foreground",
+        left.expired ? "text-muted-foreground" : left.urgent ? "font-semibold text-amber-700 dark:text-amber-300" : "text-muted-foreground",
       )}
     >
       <Clock className="size-3.5" />

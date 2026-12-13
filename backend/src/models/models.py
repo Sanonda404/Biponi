@@ -7,7 +7,7 @@ from typing import Any, Optional
 
 from geoalchemy2 import Geography, Geometry
 from sqlalchemy import (
-    ARRAY, BigInteger, Boolean, CheckConstraint, Date, DateTime, Enum, ForeignKey,
+    ARRAY, CHAR, BigInteger, Boolean, CheckConstraint, Date, DateTime, Enum, ForeignKey,
     Identity, Index, Integer, Numeric, SmallInteger, String, Text, UniqueConstraint, func, text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
@@ -1027,3 +1027,109 @@ class PriceAlert(Base):
     user: Mapped["User"] = relationship(foreign_keys="PriceAlert.user_id", lazy="raise", back_populates="price_alerts")
     crop: Mapped["Crop"] = relationship(foreign_keys="PriceAlert.crop_id", lazy="raise")
     district: Mapped[Optional["District"]] = relationship(foreign_keys="PriceAlert.district_id", lazy="raise")
+
+
+# ==========================================================================
+# M. Milestone 6: historical agricultural statistics and live driver tracking
+#    (migration 005_agricultural_intelligence_and_tracking.sql)
+# ==========================================================================
+class AgriDataSource(Base):
+    """One published dataset (e.g. a BBS yearbook table) imported by
+    scripts/import_historical_production.py. Never filled by the application itself."""
+    __tablename__ = "agri_data_sources"
+
+    __table_args__ = (
+        UniqueConstraint("source_key", name="uq_agri_data_sources_key"),
+        CheckConstraint("publication_year BETWEEN 1970 AND 2100", name="ck_agri_data_sources_year"),
+        CheckConstraint("reference_period ~ '^[0-9]{4}(-[0-9]{2})?$'", name="ck_agri_data_sources_period"),
+        CheckConstraint("geographic_level IN ('district')", name="ck_agri_data_sources_level"),
+        CheckConstraint("file_sha256 ~ '^[0-9a-f]{64}$'", name="ck_agri_data_sources_sha"),
+    )
+
+    source_id: Mapped[int] = mapped_column(Integer, Identity(always=True), primary_key=True)
+    source_key: Mapped[str] = mapped_column(String(80), nullable=False)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    publisher: Mapped[str] = mapped_column(String(200), nullable=False)
+    publication_year: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    reference_period: Mapped[str] = mapped_column(String(20), nullable=False)
+    geographic_level: Mapped[str] = mapped_column(String(20), nullable=False)
+    url: Mapped[Optional[str]] = mapped_column(Text)
+    methodology: Mapped[Optional[str]] = mapped_column(Text)
+    license: Mapped[Optional[str]] = mapped_column(Text)
+    file_sha256: Mapped[str] = mapped_column(CHAR(64), nullable=False)
+    imported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class HistoricalCropProduction(Base):
+    """District-level production from a verified source, in tonnes (never marketplace stock)."""
+    __tablename__ = "historical_crop_production"
+
+    __table_args__ = (
+        UniqueConstraint("source_id", "crop_id", "district_id", "reference_period", "season",
+                         name="uq_historical_crop_production"),
+        CheckConstraint("area_hectares IS NULL OR area_hectares >= 0", name="ck_historical_crop_production_area"),
+        CheckConstraint("production_tonnes >= 0", name="ck_historical_crop_production_tonnes"),
+        CheckConstraint("reference_period ~ '^[0-9]{4}(-[0-9]{2})?$'", name="ck_historical_crop_production_period"),
+        CheckConstraint("season ~ '^[a-z_]{1,40}$'", name="ck_historical_crop_production_season"),
+        Index("ix_historical_crop_production_crop_period", "crop_id", "reference_period"),
+    )
+
+    record_id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    source_id: Mapped[int] = mapped_column(Integer, ForeignKey("agri_data_sources.source_id", ondelete="CASCADE"), nullable=False)
+    crop_id: Mapped[int] = mapped_column(Integer, ForeignKey("crops.crop_id", ondelete="RESTRICT"), nullable=False)
+    district_id: Mapped[int] = mapped_column(Integer, ForeignKey("districts.district_id", ondelete="RESTRICT"), nullable=False)
+    reference_period: Mapped[str] = mapped_column(String(20), nullable=False)
+    season: Mapped[str] = mapped_column(String(40), server_default=text("'all'"), nullable=False)
+    area_hectares: Mapped[Optional[Decimal]] = mapped_column(Numeric(14, 2))
+    production_tonnes: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+
+
+class DeliveryTracking(Base):
+    """Live location sharing for one delivery, by its assigned driver, with consent."""
+    __tablename__ = "delivery_tracking"
+
+    __table_args__ = (
+        CheckConstraint("status IN ('active', 'paused', 'stopped')", name="ck_delivery_tracking_status"),
+        CheckConstraint("stop_reason IS NULL OR stop_reason IN ('driver', 'delivered', 'cancelled')",
+                        name="ck_delivery_tracking_stop_reason"),
+        CheckConstraint("(status = 'stopped') = (stopped_at IS NOT NULL)", name="ck_delivery_tracking_stopped"),
+        CheckConstraint(
+            "(last_lat IS NULL) = (last_lng IS NULL) AND (last_lat IS NULL) = (last_reported_at IS NULL)"
+            " AND (last_lat IS NULL OR last_lat BETWEEN -90 AND 90)"
+            " AND (last_lng IS NULL OR last_lng BETWEEN -180 AND 180)"
+            " AND (last_accuracy_m IS NULL OR last_accuracy_m >= 0)",
+            name="ck_delivery_tracking_last_location"),
+    )
+
+    job_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("transport_jobs.job_id", ondelete="CASCADE"), primary_key=True)
+    driver_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    consent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    paused_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    stopped_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    stop_reason: Mapped[Optional[str]] = mapped_column(String(20))
+    last_lat: Mapped[Optional[Decimal]] = mapped_column(Numeric(9, 6))
+    last_lng: Mapped[Optional[Decimal]] = mapped_column(Numeric(9, 6))
+    last_accuracy_m: Mapped[Optional[Decimal]] = mapped_column(Numeric(8, 1))
+    last_reported_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class DriverLocationPing(Base):
+    """A short movement trail for an active delivery; deleted when sharing ends."""
+    __tablename__ = "driver_location_pings"
+
+    __table_args__ = (
+        CheckConstraint("lat BETWEEN -90 AND 90 AND lng BETWEEN -180 AND 180 AND (accuracy_m IS NULL OR accuracy_m >= 0)",
+                        name="ck_driver_location_pings_position"),
+        Index("ix_driver_location_pings_job_recorded", "job_id", text("recorded_at DESC")),
+    )
+
+    ping_id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    job_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("transport_jobs.job_id", ondelete="CASCADE"), nullable=False)
+    driver_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"), nullable=False)
+    lat: Mapped[Decimal] = mapped_column(Numeric(9, 6), nullable=False)
+    lng: Mapped[Decimal] = mapped_column(Numeric(9, 6), nullable=False)
+    accuracy_m: Mapped[Optional[Decimal]] = mapped_column(Numeric(8, 1))
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)

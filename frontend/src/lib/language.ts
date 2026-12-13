@@ -5,6 +5,8 @@ import tradePairs from './translations-trade.json';
 import farmerPairs from './translations-farmer.json';
 // Milestone 5: driver, transport and delivery strings (driver dashboard, deliveries, notifications).
 import transportPairs from './translations-transport.json';
+// Milestone 6: agricultural intelligence, maps, live tracking and theme strings.
+import intelligencePairs from './translations-intelligence.json';
 import geography from '../data/bangladesh-map.json';
 export type Language = 'en' | 'bn';
 const pairs: string[][] = [
@@ -12,6 +14,7 @@ const pairs: string[][] = [
   ...(tradePairs as string[][]),
   ...(farmerPairs as string[][]),
   ...(transportPairs as string[][]),
+  ...(intelligencePairs as string[][]),
 ];
 const entries: [string, string][] = pairs.map(p => [p[0] ?? '', p[1] ?? '']);
 for (const place of [...geography.districts, ...geography.upazilas]) entries.push([place.name, place.bn]);
