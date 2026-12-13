@@ -1,14 +1,11 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { useLanguage } from "../language-context";
-import { useAuth } from "../../hooks/use-auth";
 import { cn } from "../../lib/utils";
 import { BuyerShell } from "../buyer/BuyerShell";
-import { DashboardNavbar } from "../farmer/dashboard/DashboardNavbar";
-import { CreateListingModal } from "../farmer/dashboard/CreateListingModal";
 
-/** Header, footer and page width shared by the trade pages (both roles). */
+/** Title, back link and page width shared by the trade pages; navigation comes from BuyerShell (role-aware). */
 export function TradePageFrame({
   title,
   back,
@@ -21,16 +18,8 @@ export function TradePageFrame({
   children: ReactNode;
 }) {
   const { t } = useLanguage();
-  const { state: authState } = useAuth();
-  const [createOpen, setCreateOpen] = useState(false);
-
-  const isFarmer =
-    authState.status === "authenticated" && authState.user.role === "farmer";
-  const defaultUnionId =
-    authState.status === "authenticated" ? authState.user.union_id : null;
-
   const mainContent = (
-    <main className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6">
+    <main className="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6 sm:py-6">
       {back && (
         <Link
           to={back.to}
@@ -41,27 +30,12 @@ export function TradePageFrame({
         </Link>
       )}
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="font-display text-3xl font-bold">{t(title)}</h1>
+        <h1 className="font-display text-2xl font-bold sm:text-3xl">{t(title)}</h1>
         {actions}
       </div>
       {children}
     </main>
   );
-
-  if (isFarmer) {
-    return (
-      <div className="min-h-screen bg-background">
-        <DashboardNavbar onOpenNewListing={() => setCreateOpen(true)} />
-        {mainContent}
-        <CreateListingModal
-          open={createOpen}
-          onOpenChange={setCreateOpen}
-          defaultUnionId={defaultUnionId}
-          onCreated={() => {}}
-        />
-      </div>
-    );
-  }
 
   return <BuyerShell>{mainContent}</BuyerShell>;
 }

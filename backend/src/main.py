@@ -5,6 +5,7 @@ from fastapi import FastAPI, APIRouter
 from fastapi.middleware.cors import CORSMiddleware
 
 from src.core.config import get_config
+from src.core.errors import UnhandledErrorMiddleware
 from src.core.firebase import FirebaseConfigurationError, get_firebase_app
 from src.routers.auth_router import router as auth_router
 from src.routers.listing_router import router as listing_router
@@ -34,6 +35,10 @@ app = FastAPI(
     title="Biponi Backend API",
     lifespan=lifespan,
 )
+
+# Added first, so it runs INSIDE CORSMiddleware (the last one added is the outermost):
+# an unexpected error still reaches the browser as a readable 500 with CORS headers.
+app.add_middleware(UnhandledErrorMiddleware)
 
 # Bearer tokens travel in the Authorization header, not cookies, so credentials are
 # not needed; origins are always an explicit list.

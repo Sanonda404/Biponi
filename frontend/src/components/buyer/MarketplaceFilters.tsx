@@ -63,7 +63,11 @@ export function SearchForm({ value, onSearch }: { value: string; onSearch: (q: s
 export function CategoryChips({ value, onChange }: { value: MarketQuery["category"]; onChange: Change }) {
   const { t } = useLanguage();
   return (
-    <div className="flex flex-wrap gap-2" role="group" aria-label={t("Crop categories")}>
+    <div
+      className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&>button]:shrink-0"
+      role="group"
+      aria-label={t("Crop categories")}
+    >
       <Button
         size="sm"
         variant={value === null ? "default" : "outline"}

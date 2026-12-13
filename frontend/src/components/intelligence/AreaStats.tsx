@@ -238,7 +238,7 @@ export function AreaList({
           {t("Available")} ({t(unitLabel)}) · {t("Trades")}
         </span>
       </div>
-      <ul className="max-h-80 divide-y overflow-y-auto">
+      <ul className="max-h-80 divide-y overflow-y-auto xl:max-h-[calc(100vh-17rem)]">
         {rows.map((row) => (
           <li key={row.key}>
             <button

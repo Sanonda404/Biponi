@@ -48,7 +48,7 @@ function SummaryTiles({ summary }: { summary: TransportSummary }) {
 /** Confirmed orders with no transport yet: one click away from a request. */
 function OrdersNeedingTransport() {
   const { t, language } = useLanguage();
-  const orders = useLiveResource("deliveries-confirmed-orders", (signal) => tradeApi.orders({ status: "confirmed", page_size: 50 }, signal), {
+  const orders = useLiveResource("deliveries-confirmed-orders", (signal) => tradeApi.orders({ status: "confirmed", page_size: 48 }, signal), {
     pollMs: 60_000,
   });
   if (orders.state.status !== "success" || orders.state.data.items.length === 0) return null;

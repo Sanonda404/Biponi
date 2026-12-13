@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Ban, Loader2, MapPin, Navigation, PlayCircle } from "lucide-react";
 import { useLanguage } from "../language-context";
 import { Button } from "../ui/button";
@@ -16,11 +16,14 @@ function DriverProgress({ job, onChange }: { job: TransportJobDetail; onChange: 
   const { busy, error, run, setError } = useJobAction(onChange);
   const [note, setNote] = useState("");
   const [shareLocation, setShareLocation] = useState(true);
+  // Finding the position can take seconds; the form stays locked meanwhile (no second report).
+  const [locating, setLocating] = useState(false);
+  const locatingRef = useRef(false);
   const next = job.permissions.next_progress_pct;
 
   async function report(event: FormEvent) {
     event.preventDefault();
-    if (next === null) return;
+    if (next === null || busy || locatingRef.current) return;
     const checked = validateProgressNote(note);
     if (!checked.ok) {
       setError(checked.error);
@@ -28,11 +31,16 @@ function DriverProgress({ job, onChange }: { job: TransportJobDetail; onChange: 
     }
     let position: LatLng | null = null;
     if (shareLocation) {
+      locatingRef.current = true;
+      setLocating(true);
       try {
         position = await currentPosition();
       } catch (err) {
         setError(err instanceof Error ? err.message : "Location is not available.");
         return;
+      } finally {
+        locatingRef.current = false;
+        setLocating(false);
       }
     }
     if (await run(() => transportApi.reportProgress(job.job_id, { progress_pct: next, note: checked.value, ...(position ?? {}) }))) {
@@ -64,8 +72,8 @@ function DriverProgress({ job, onChange }: { job: TransportJobDetail; onChange: 
         <Navigation className="size-4 text-primary" />
         {t("Share my current location with this update")}
       </label>
-      <Button type="submit" disabled={busy}>
-        {busy ? <Loader2 className="animate-spin" /> : <MapPin />}
+      <Button type="submit" disabled={busy || locating}>
+        {busy || locating ? <Loader2 className="animate-spin" /> : <MapPin />}
         {t(nextStepAction(next) ?? "")}
       </Button>
       <ActionError message={error} />

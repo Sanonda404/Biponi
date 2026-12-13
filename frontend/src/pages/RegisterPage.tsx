@@ -15,7 +15,7 @@ import {
   type RegisterRequest,
   type VehicleType,
 } from "../lib/api";
-import { MARKET_ROLES } from "../lib/account";
+import { MARKET_ROLES, capacityError } from "../lib/account";
 import { formatBangladeshPhone } from "../lib/phone";
 
 const ROLE_DESCRIPTIONS: Record<MarketRole, string> = {
@@ -104,8 +104,9 @@ export function RegisterPage() {
         },
       };
     }
+    const invalidCapacity = capacityError(driver.capacity);
+    if (invalidCapacity) return invalidCapacity;
     const capacity = optionalNumber(driver.capacity);
-    if (capacity !== null && (!Number.isFinite(capacity) || capacity < 0)) return "Enter a valid capacity.";
     return {
       ...base,
       role,

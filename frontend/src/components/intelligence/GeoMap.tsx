@@ -19,6 +19,9 @@ export interface MapArea {
 
 type L = typeof LeafletNamespace;
 
+/** Static on purpose: never derive it from props (see the render below). */
+const LEAFLET_ELEMENT_CLASS = "geo-map-canvas h-full w-full";
+
 const STROKE = { admin: "#3f5346", selected: "#0f3d24", satellite: "#fde68a", satelliteSelected: "#ffffff" };
 
 /**
@@ -203,12 +206,14 @@ export function GeoMap({
 
   return (
     <div className="relative">
+      {/* React owns this wrapper's classes (they change with the mode). Leaflet owns the inner
+          element: it adds leaflet-container and friends to it, and a changing React className
+          there would wipe them on every mode switch (satellite tiles then stop showing). */}
       <div
-        ref={el}
-        role="region"
-        aria-label={label}
-        className={`geo-map ${mode === "admin" ? "geo-map-admin" : ""} h-[26rem] w-full overflow-hidden rounded-lg border sm:h-[32rem] lg:h-[36rem]`}
-      />
+        className={`geo-map ${mode === "admin" ? "geo-map-admin" : "geo-map-satellite"} h-[min(62vh,34rem)] min-h-[20rem] w-full overflow-hidden rounded-lg border lg:h-[calc(100vh-12rem)] lg:min-h-[28rem] lg:max-h-[46rem]`}
+      >
+        <div ref={el} role="region" aria-label={label} className={LEAFLET_ELEMENT_CLASS} />
+      </div>
       {!ready && !failed && (
         <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-muted/60 text-sm text-muted-foreground">
           {t("Loading map…")}

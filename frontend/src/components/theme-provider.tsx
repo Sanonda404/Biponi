@@ -63,15 +63,15 @@ export function ThemedToaster() {
 
 const ICONS: Record<ThemeChoice, typeof Sun> = { light: Sun, dark: Moon, system: Monitor };
 
-/** Three-way switch: light, dark, follow the device. */
-export function ThemeToggle({ className = "" }: { className?: string }) {
+/** Three-way switch: light, dark, follow the device. `labelled` shows the words next to the icons. */
+export function ThemeToggle({ className = "", labelled = false }: { className?: string; labelled?: boolean }) {
   const { t } = useLanguage();
   const { choice, setChoice } = useTheme();
   return (
     <div
       role="radiogroup"
       aria-label={t("Colour theme")}
-      className={`inline-flex shrink-0 items-center rounded-md border bg-background p-0.5 ${className}`}
+      className={`${labelled ? "grid grid-cols-3" : "inline-flex"} shrink-0 items-center rounded-md border bg-background p-0.5 ${className}`}
     >
       {THEME_CHOICES.map((option) => {
         const Icon = ICONS[option.value];
@@ -84,12 +84,12 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
             aria-checked={checked}
             title={t(option.label)}
             onClick={() => setChoice(option.value)}
-            className={`flex size-8 items-center justify-center rounded transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            className={`flex ${labelled ? "h-8 gap-1.5 px-2 text-sm font-medium" : "size-8"} items-center justify-center rounded transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
               checked ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"
             }`}
           >
             <Icon className="size-4" aria-hidden />
-            <span className="sr-only">{t(option.label)}</span>
+            <span className={labelled ? "" : "sr-only"}>{t(option.label)}</span>
           </button>
         );
       })}

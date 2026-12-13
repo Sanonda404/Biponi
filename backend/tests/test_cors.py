@@ -8,6 +8,7 @@ import pytest
 from fastapi.middleware.cors import CORSMiddleware
 
 from src.core.config import DEFAULT_CORS_ORIGINS, Config
+from src.core.errors import UnhandledErrorMiddleware
 from src.main import app
 from tests.conftest import bearer
 
@@ -118,9 +119,11 @@ def test_defaults_keep_production_and_add_local_dev_origins():
     assert all(o.startswith(("http://localhost:", "http://127.0.0.1:", "https://")) for o in DEFAULT_CORS_ORIGINS)
 
 
-def test_cors_middleware_is_the_only_middleware_and_never_wildcard():
+def test_cors_middleware_is_outermost_and_never_wildcard():
+    # user_middleware runs outermost first: CORS wraps everything, including the handler that
+    # turns unexpected errors into readable 500s (so those keep their CORS headers too).
+    assert [m.cls for m in app.user_middleware] == [CORSMiddleware, UnhandledErrorMiddleware]
     cors = [m for m in app.user_middleware if m.cls is CORSMiddleware]
-    assert len(app.user_middleware) == 1 and len(cors) == 1
     options = cors[0].kwargs
     assert "*" not in options["allow_origins"]
     assert options["allow_credentials"] is False

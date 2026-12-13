@@ -143,9 +143,32 @@ const DEFAULT_MESSAGES: Record<ApiErrorKind, string> = {
   forbidden: "You do not have permission to perform this action.",
   conflict: "Some of these details are already registered to another account.",
   validation: "Please check your details and try again.",
-  unavailable: "Authentication service is temporarily unavailable. Please try again.",
+  // Every API call uses this client, not just sign-in: say what is actually unavailable.
+  unavailable: "The Biponi server is temporarily unavailable. Please try again in a moment.",
   server: "Something went wrong. Please try again.",
 };
+
+// Readable names for the fields a validation error (422) can point at; others are de-snaked.
+const FIELD_LABELS: Record<string, string> = {
+  full_name: "Full name",
+  preferred_language: "Preferred language",
+  union_id: "Union",
+  license_no: "Driving licence number",
+  vehicle_type: "Vehicle type",
+  vehicle_reg_no: "Vehicle registration number",
+  capacity_kg: "Capacity (kg)",
+  business_name: "Business name",
+  buyer_type: "Buyer type",
+  trade_license_no: "Trade licence",
+  delivery_address: "Delivery address",
+  land_size_decimal: "Land size (decimal)",
+  main_crops: "Main crops",
+};
+
+/** "vehicle_reg_no" -> "Vehicle registration number"; unknown names lose their underscores. */
+export function fieldLabel(name: string): string {
+  return FIELD_LABELS[name] ?? name.replace(/_/g, " ");
+}
 
 /** FastAPI sends {detail: string} or, for validation errors, {detail: [{loc, msg}]}. */
 function messageFromPayload(payload: unknown, kind: ApiErrorKind): string {
@@ -154,7 +177,7 @@ function messageFromPayload(payload: unknown, kind: ApiErrorKind): string {
   if (Array.isArray(detail) && detail.length > 0) {
     const first = detail[0] as { loc?: unknown; msg?: unknown };
     const field = Array.isArray(first.loc) ? first.loc.filter((part) => typeof part === "string" && part !== "body").at(-1) : undefined;
-    if (typeof first.msg === "string") return field ? `${String(field).replace(/_/g, " ")}: ${first.msg}` : first.msg;
+    if (typeof first.msg === "string") return field ? `${fieldLabel(String(field))}: ${first.msg}` : first.msg;
   }
   return DEFAULT_MESSAGES[kind];
 }

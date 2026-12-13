@@ -341,6 +341,8 @@ test("the driver dashboard shows database counts, earnings and what blocks work"
     }),
   );
   assert.match(summary, /৳11,200/);
-  assert.match(summary, /1 \/ 0/);
+  // Earnings come only from completed deliveries; the work counts moved onto the list tabs.
+  assert.match(summary, /From completed deliveries only/);
+  assert.match(summary, /৳2,800/);
   assert.match(render(h(DemoDriverNotice)), /Delivery work is live only/);
 });
