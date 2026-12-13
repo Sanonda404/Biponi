@@ -13,7 +13,8 @@ from sqlalchemy import event, select
 from src.models.models import BuyerProfile, Listing, User
 from src.schemas.enums import ListingStatus, UserRole
 from tests.conftest import BUYER_PHONE, DRIVER_PHONE, FARMER_PHONE, NEW_PHONE, bearer
-from tests.pg_support import build_database, point_sql, requires_postgres
+from tests.pg_support import area_sql, build_database, point_sql, requires_postgres
+from tests.test_geometry import multipolygon, polygon, square
 
 pytestmark = requires_postgres
 
@@ -51,8 +52,13 @@ INSERT INTO unions (union_id, upazila_id, name_en, name_bn) VALUES
 """
 
 
+# Kusumbi's area: a square whose centre is 24.85 N, 89.37 E (the listing's map position).
+KUSUMBI_AREA = multipolygon(polygon(square(89.30, 24.78, 0.14)))
+
+
 def marketplace_seed(postgis: bool) -> str:
     return GEOGRAPHY + f"""
+UPDATE unions SET geom = {area_sql(KUSUMBI_AREA, postgis)} WHERE union_id = 1001;
 INSERT INTO crops (crop_id, name_en, name_bn, category, default_unit) OVERRIDING SYSTEM VALUE VALUES
     (1, 'Potato', 'আলু', 'vegetable', 'kg'), (2, 'Mango', 'আম', 'fruit', 'kg'),
     (3, 'Rice', 'ধান', 'grain', 'kg'), (4, 'Green Chili', 'কাঁচা মরিচ', 'spice', 'kg'),
@@ -308,7 +314,7 @@ def test_listing_detail(market):
     ]  # javascript: URL dropped
     assert [p["media_type"] for p in detail["photos"]] == ["photo", "video"]
     assert detail["photo_url"] == "https://cdn.example.com/potato-1.jpg"
-    assert detail["coordinates"] == pytest.approx({"lat": 24.85, "lng": 89.37})
+    assert detail["coordinates"] == pytest.approx({"lat": 24.85, "lng": 89.37})  # inside its union, Kusumbi
     point = detail["collection_point"]
     assert (point["name"], point["is_active"], point["union"]["name_en"]) == ("Sherpur Hub", True, "Kusumbi")
     assert point["coordinates"] == pytest.approx({"lat": 24.66, "lng": 89.40})
@@ -323,7 +329,9 @@ def test_listing_detail_without_optional_data(market):
     client, _ = market
     detail = client.get(f"/api/listings/{L_RICE}", headers=bearer("buyer-token")).json()
     assert detail["photos"] == [] and detail["collection_point"] is None
-    assert detail["coordinates"] is None and detail["location"] is None
+    assert detail["coordinates"] is None and detail["location"] is None  # not the farmer's home union
+    mango = client.get(f"/api/listings/{L_MANGO}", headers=bearer("buyer-token")).json()
+    assert mango["location"]["union"]["id"] == 2001 and mango["coordinates"] is None  # union without an area
 
 
 @pytest.mark.parametrize("reason", sorted(UNAVAILABLE))

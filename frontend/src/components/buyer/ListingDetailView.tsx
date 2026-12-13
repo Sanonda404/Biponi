@@ -1,8 +1,7 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import {
   BadgeCheck,
   ExternalLink,
-  Info,
   MapPin,
   Package,
   Sprout,
@@ -11,19 +10,20 @@ import {
 } from "lucide-react";
 import { useLanguage } from "../language-context";
 import { Skeleton } from "../ui/skeleton";
-import { cn } from "../../lib/utils";
 import {
   categoryLabel,
   cropName,
   formatDate,
-  formatKg,
   formatTaka,
   gradeLabel,
   isUpcoming,
   placeName,
 } from "../../lib/marketplace-query";
-import type { Coordinates, ListingDetail, ListingPhoto as Photo } from "../../lib/marketplace-types";
-import { ListingPhoto } from "./ListingPhoto";
+import type { Coordinates, ListingDetail } from "../../lib/marketplace-types";
+import { formatQuantity, perUnitLabel, unitOf } from "../../lib/units";
+import { ListingDescription } from "../listing/ListingDescription";
+import { ListingImageGallery } from "../listing/ListingImageGallery";
+import { ListingStatusBadge } from "../listing/ListingStatusBadge";
 
 const mapUrl = ({ lat, lng }: Coordinates) =>
   `https://www.google.com/maps/search/?api=1&query=${lat.toFixed(6)},${lng.toFixed(6)}`;
@@ -55,54 +55,6 @@ function Panel({ title, icon, children }: { title: string; icon: ReactNode; chil
   );
 }
 
-function Gallery({ photos, alt, listing }: { photos: Photo[]; alt: string; listing: ListingDetail }) {
-  const { t } = useLanguage();
-  const [index, setIndex] = useState(0);
-  const current = photos[index] ?? null;
-
-  return (
-    <div className="space-y-3">
-      <div className="overflow-hidden rounded-lg border bg-card">
-        {current?.media_type === "video" ? (
-          <video src={current.url} controls preload="metadata" className="aspect-4/3 w-full bg-black object-contain">
-            <track kind="captions" />
-          </video>
-        ) : (
-          <ListingPhoto
-            url={current?.url ?? null}
-            alt={alt}
-            category={listing.crop.category}
-            className="aspect-4/3 w-full"
-          />
-        )}
-      </div>
-      {photos.length > 1 && (
-        <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label={t("Listing photos")}>
-          {photos.map((photo, i) => (
-            <button
-              key={photo.media_id}
-              type="button"
-              onClick={() => setIndex(i)}
-              aria-label={t(`Show photo ${i + 1}`)}
-              aria-pressed={i === index}
-              className={cn(
-                "size-16 shrink-0 overflow-hidden rounded-md border-2",
-                i === index ? "border-primary" : "border-transparent",
-              )}
-            >
-              {photo.media_type === "video" ? (
-                <span className="flex size-full items-center justify-center bg-muted text-xs">{t("Video")}</span>
-              ) : (
-                <ListingPhoto url={photo.url} alt="" category={listing.crop.category} className="size-full [&_svg]:size-6" />
-              )}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
 function Fact({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="min-w-0">
@@ -112,8 +64,11 @@ function Fact({ label, value }: { label: string; value: ReactNode }) {
   );
 }
 
-/** Full listing information for buyers (presentational: data comes from GET /api/listings/{id}). */
-export function ListingDetailView({ listing }: { listing: ListingDetail }) {
+/**
+ * Full listing information for buyers (presentational: data comes from GET /api/listings/{id}).
+ * `actions` is the buying panel (offer, sample, history), supplied by the page.
+ */
+export function ListingDetailView({ listing, actions }: { listing: ListingDetail; actions?: ReactNode }) {
   const { t, language } = useLanguage();
   const name = cropName(listing.crop, language);
   const otherName = language === "bn" ? listing.crop.name_en : listing.crop.name_bn;
@@ -121,10 +76,11 @@ export function ListingDetailView({ listing }: { listing: ListingDetail }) {
   const place = listing.location;
   const point = listing.collection_point;
   const rating = listing.farmer.avg_rating ? Number(listing.farmer.avg_rating) : null;
+  const unit = unitOf(listing);
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-      <Gallery photos={listing.photos} alt={name} listing={listing} />
+      <ListingImageGallery photos={listing.photos} alt={name} category={listing.crop.category} />
 
       <div className="min-w-0 space-y-5">
         <div>
@@ -132,6 +88,7 @@ export function ListingDetailView({ listing }: { listing: ListingDetail }) {
             <span className="rounded bg-secondary px-2.5 py-1 text-secondary-foreground">
               {t(categoryLabel(listing.crop.category))}
             </span>
+            {listing.status && listing.status !== "active" && <ListingStatusBadge status={listing.status} />}
             {grade && <span className="rounded bg-primary px-2.5 py-1 text-primary-foreground">{t(grade)}</span>}
             {isUpcoming(listing.available_from) && (
               <span className="rounded bg-accent px-2.5 py-1 text-accent-foreground">
@@ -143,13 +100,21 @@ export function ListingDetailView({ listing }: { listing: ListingDetail }) {
           {otherName && otherName !== name && <p className="text-sm text-muted-foreground">{otherName}</p>}
           <p className="mt-3 text-3xl font-semibold text-primary">
             {t(formatTaka(listing.asking_price_per_kg))}
-            <span className="text-sm font-normal text-muted-foreground"> {t("per kg")}</span>
+            <span className="text-sm font-normal text-muted-foreground"> {t(perUnitLabel(unit))}</span>
           </p>
         </div>
 
+        {listing.description && (
+          <section aria-label={t("Description")} className="rounded-lg border bg-card p-4">
+            <h2 className="mb-1 text-sm font-semibold">{t("About this harvest")}</h2>
+            <ListingDescription text={listing.description} />
+          </section>
+        )}
+
         <dl className="grid grid-cols-2 gap-4 rounded-lg border bg-card p-4">
-          <Fact label={t("Available now")} value={t(formatKg(listing.available_qty_kg))} />
-          <Fact label={t("Total harvest")} value={t(formatKg(listing.quantity_kg))} />
+          <Fact label={t("Available now")} value={t(formatQuantity(listing.available_qty_kg, unit))} />
+          <Fact label={t("Total harvest")} value={t(formatQuantity(listing.quantity_kg, unit))} />
+          <Fact label={t("Selling unit")} value={t(unit === "piece" ? "By the piece" : "By the kg")} />
           <Fact label={t("Harvest date")} value={listing.harvest_date ? t(formatDate(listing.harvest_date)) : t("Not specified")} />
           <Fact label={t("Quality grade")} value={grade ? t(grade) : t("Not specified")} />
           {listing.available_from && (
@@ -213,10 +178,7 @@ export function ListingDetailView({ listing }: { listing: ListingDetail }) {
           </Panel>
         )}
 
-        <p className="flex items-start gap-2 rounded-lg bg-muted p-3 text-sm text-muted-foreground">
-          <Info className="mt-0.5 size-4 shrink-0" />
-          {t("Ordering and price negotiation are coming soon. For now, use these details to compare harvests.")}
-        </p>
+        {actions}
       </div>
     </div>
   );

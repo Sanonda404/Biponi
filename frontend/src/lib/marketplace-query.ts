@@ -58,9 +58,9 @@ export const DEFAULT_QUERY: MarketQuery = Object.freeze({
 const CATEGORY_VALUES = new Set<string>(CATEGORIES.map((c) => c.value));
 const SORT_VALUES = new Set<string>(SORTS.map((s) => s.value));
 
-/** Collapse whitespace and cap the length the API accepts. */
+/** Unicode NFC (Bangla য়/ড়/ঢ় typed either way), collapsed whitespace, capped at the API's length. */
 export function normalizeSearch(text: string | null | undefined): string {
-  return (text ?? "").split(/\s+/).filter(Boolean).join(" ").slice(0, MAX_SEARCH_LENGTH);
+  return (text ?? "").normalize("NFC").split(/\s+/).filter(Boolean).join(" ").slice(0, MAX_SEARCH_LENGTH);
 }
 
 function positiveInt(value: string | null, max = 2_147_483_647): number | null {

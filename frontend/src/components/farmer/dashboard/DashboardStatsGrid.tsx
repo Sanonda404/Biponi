@@ -9,6 +9,7 @@ import {
   Truck,
 } from "lucide-react";
 import { useLanguage } from "../../language-context";
+import { stockParts } from "../../../lib/farmer-listings";
 import type { DashboardSummary } from "../../../types/types";
 
 interface DashboardStatsGridProps {
@@ -20,16 +21,19 @@ export function DashboardStatsGrid({ summary }: DashboardStatsGridProps) {
   const locale = language === "bn" ? "bn-BD" : "en-BD";
 
   const formatBdt = (amount: number): string =>
-    `৳${amount.toLocaleString(locale, { maximumFractionDigits: 2 })}`;
+    `৳${Number(amount).toLocaleString(locale, { maximumFractionDigits: 2 })}`;
 
-  const formatKg = (kg: number): string =>
-    `${kg.toLocaleString(locale, { maximumFractionDigits: 2 })} ${t("kg")}`;
+  // kg and piece stock are shown side by side, never added together.
+  const stock = stockParts(summary.total_available_kg, summary.total_available_pieces)
+    .map((part) => t(part))
+    .join(" · ");
+  const rating = summary.avg_rating === null ? null : Number(summary.avg_rating);
 
   const cards = [
     {
       label: t("Active Listings"),
       value: summary.active_listings_count.toLocaleString(locale),
-      subtext: `${formatKg(summary.total_available_kg)} ${t("available")}`,
+      subtext: `${stock} ${t("available")}`,
       icon: Package,
     },
     {
@@ -52,7 +56,7 @@ export function DashboardStatsGrid({ summary }: DashboardStatsGridProps) {
     },
     {
       label: t("Available Stock"),
-      value: formatKg(summary.total_available_kg),
+      value: stock,
       subtext: t("Across active harvests"),
       icon: Scale,
     },
@@ -71,8 +75,8 @@ export function DashboardStatsGrid({ summary }: DashboardStatsGridProps) {
     {
       label: t("Average Rating"),
       value:
-        summary.avg_rating !== null
-          ? `${summary.avg_rating.toFixed(1)} / 5.0`
+        rating !== null && Number.isFinite(rating)
+          ? `${rating.toFixed(1)} / 5.0`
           : t("No ratings yet"),
       subtext: t("Buyer feedback score"),
       icon: Star,

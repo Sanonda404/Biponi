@@ -5,7 +5,7 @@ Set BIPONI_PG_TEST_URL to a throwaway LOCAL database whose name ends in _test or
     BIPONI_PG_TEST_URL=postgresql://postgres@127.0.0.1:54329/biponi_it
 
 build_database() DROPS the public schema of that database and rebuilds it from the real
-migrations (000 then 001), so the URL is checked before anything runs. Supabase is
+migrations (000, 001, 002, then 003), so the URL is checked before anything runs. Supabase is
 never touched.
 
 Without PostGIS on the test server, geometry/geography columns become bytea holding
@@ -28,6 +28,10 @@ PG_URL = os.environ.get("BIPONI_PG_TEST_URL", "").strip()
 MIGRATIONS = Path(__file__).resolve().parents[1] / "migrations"
 INITIAL_SCHEMA = MIGRATIONS / "000_initial_schema.sql"
 FIREBASE_UID_MIGRATION = MIGRATIONS / "001_add_firebase_uid_to_users.sql"
+TRADE_MIGRATION = MIGRATIONS / "002_trade_transactions.sql"
+TRADE_ROLLBACK = MIGRATIONS / "002_trade_transactions_rollback.sql"
+LISTING_MIGRATION = MIGRATIONS / "003_listing_details_and_media.sql"
+LISTING_ROLLBACK = MIGRATIONS / "003_listing_details_and_media_rollback.sql"
 
 requires_postgres = pytest.mark.skipif(not PG_URL, reason="BIPONI_PG_TEST_URL not set")
 
@@ -73,11 +77,26 @@ def point_sql(lng: float, lat: float, postgis: bool) -> str:
     return f"decode('{wkb}', 'hex')"
 
 
+def area_sql(wkb: bytes, postgis: bool) -> str:
+    """SQL literal for a geography table's MULTIPOLYGON (unions.geom ...) given as WKB, in either mode."""
+    if postgis:
+        return f"ST_GeomFromWKB(decode('{wkb.hex()}', 'hex'), 4326)"
+    return f"decode('{wkb.hex()}', 'hex')"
+
+
 Seed = str | Callable[[bool], str]
 
 
-def build_database(engine: Engine, seed: Seed, *, rerun_firebase_migration: bool = False) -> None:
-    """Fresh schema: 000 initial schema, seed rows, then 001 (firebase_uid)."""
+def build_database(
+    engine: Engine,
+    seed: Seed,
+    *,
+    rerun_firebase_migration: bool = False,
+    apply_trade_migration: bool = True,
+    apply_listing_migration: bool | None = None,
+) -> None:
+    """Fresh schema: 000 initial schema, seed rows, then 001 (firebase_uid), 002 (trade) and
+    003 (listing description, selling unit, photo metadata). 003 follows 002 unless told otherwise."""
     assert_throwaway(engine.url.render_as_string(hide_password=False))
     raw = engine.raw_connection()
     try:
@@ -93,5 +112,36 @@ def build_database(engine: Engine, seed: Seed, *, rerun_firebase_migration: bool
         conn.execute(migration)
         if rerun_firebase_migration:
             conn.execute(migration)  # must be safe to re-run
+        if apply_trade_migration:
+            conn.execute(TRADE_MIGRATION.read_text(encoding="utf-8"))
+        if apply_trade_migration if apply_listing_migration is None else apply_listing_migration:
+            conn.execute(LISTING_MIGRATION.read_text(encoding="utf-8"))
     finally:
-        raw.close()
+        _release(raw)
+
+
+def run_sql_file(engine: Engine, path: Path) -> None:
+    """Run a migration script as written (it manages its own transaction)."""
+    assert_throwaway(engine.url.render_as_string(hide_password=False))
+    raw = engine.raw_connection()
+    try:
+        conn = raw.driver_connection
+        conn.autocommit = True
+        conn.execute(path.read_text(encoding="utf-8"))
+    finally:
+        _release(raw)
+
+
+def _release(raw) -> None:
+    """Return a raw connection to the pool in its normal state.
+
+    Never hand it on in autocommit mode (later sessions would commit every statement and
+    release row locks at once) or inside a failed script's aborted transaction.
+    """
+    from psycopg.pq import TransactionStatus
+
+    conn = raw.driver_connection
+    if conn.info.transaction_status != TransactionStatus.IDLE:
+        conn.execute("ROLLBACK")
+    conn.autocommit = False
+    raw.close()

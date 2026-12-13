@@ -9,7 +9,7 @@ never touched.
 from __future__ import annotations
 
 import math
-import struct
+import unicodedata
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlparse
@@ -30,6 +30,7 @@ from src.models.models import (
     User as UserModel,
 )
 from src.schemas.enums import CropCategory, ListingMediaMediaType, ListingStatus
+from src.services.geometry import geometry_position
 from src.schemas.marketplace import (
     DEFAULT_PAGE_SIZE,
     CollectionPointOut,
@@ -65,10 +66,14 @@ class ListingFilters:
 
 
 def normalize_search(q: str | None) -> str | None:
-    """Trim and collapse whitespace; an empty search means 'no search'."""
+    """Trim and collapse whitespace; an empty search means 'no search'.
+
+    Unicode NFC as well: Bangla য় / ড় / ঢ় can be typed as one code point or as a
+    letter plus nukta, and NFC turns both into the form the crop names are stored in.
+    """
     if q is None:
         return None
-    cleaned = " ".join(q.split())
+    cleaned = " ".join(unicodedata.normalize("NFC", q).split())
     return cleaned or None
 
 
@@ -101,28 +106,23 @@ def safe_media_url(url: str | None) -> str | None:
     return url
 
 
-def point_coordinates(value: Any) -> Coordinates | None:
-    """Decode a WKB/EWKB POINT (as returned for geography columns) into lat/lng."""
-    if value is None:
+def _coordinates(position: tuple[float, float] | None) -> Coordinates | None:
+    if position is None:
         return None
-    data = getattr(value, "data", value)
-    try:
-        if isinstance(data, str):
-            data = bytes.fromhex(data)
-        data = bytes(data)
-        order = "<" if data[0] == 1 else ">"
-        (geometry_type,) = struct.unpack_from(order + "I", data, 1)
-        offset = 5
-        if geometry_type & 0x20000000:  # EWKB: SRID follows the type
-            offset += 4
-        if (geometry_type & 0x0FFFFFFF) % 1000 != 1:  # not a POINT
-            return None
-        lng, lat = struct.unpack_from(order + "dd", data, offset)
-    except (IndexError, ValueError, TypeError, struct.error):
-        return None
+    lng, lat = position
     if math.isnan(lat) or math.isnan(lng) or not (-90 <= lat <= 90 and -180 <= lng <= 180):
         return None
     return Coordinates(lat=lat, lng=lng)
+
+
+def point_coordinates(value: Any) -> Coordinates | None:
+    """Decode a WKB/EWKB POINT (as returned for geography columns) into lat/lng; anything else is None."""
+    return _coordinates(geometry_position(value, points_only=True))
+
+
+def area_coordinates(value: Any) -> Coordinates | None:
+    """A position inside a WKB/EWKB area (a union's MULTIPOLYGON), or the point itself; see geometry.py."""
+    return _coordinates(geometry_position(value))
 
 
 def _place(place_id: int | None, name_en: str | None, name_bn: str | None) -> Place | None:
@@ -139,18 +139,16 @@ def _location(row: Any) -> ListingLocation | None:
     )
     return location if (location.union or location.upazila or location.district) else None
 
-def _get_location(farmer_id : UUID, db: Session):
-    if farmer_id is None:
-        return None
 
-    farmer = db.get(UserModel, farmer_id)
-    if farmer is None:
-        return None
+def _union_coordinates(db: Session, union_id: int | None) -> Coordinates | None:
+    """Map position of a listing: a point inside its union's area (never the farm's exact spot).
 
-    union : UnionModel | None = db.get(UnionModel, farmer.union_id)
-    if union is None:
+    Only the listing's own union is used, the same union its Location panel shows, so a listing
+    without a location never gets a map link. None when the union has no stored area.
+    """
+    if union_id is None:
         return None
-    return union.geom
+    return area_coordinates(db.scalar(select(UnionModel.geom).where(UnionModel.union_id == union_id)))
 
 
 _CARD_COLUMNS = (
@@ -158,6 +156,9 @@ _CARD_COLUMNS = (
     Listing.asking_price_per_kg,
     Listing.available_qty_kg,
     Listing.quantity_kg,
+    Listing.selling_unit,
+    Listing.description,
+    Listing.grade,
     Listing.harvest_date,
     Listing.available_from,
     Listing.expires_at,
@@ -220,13 +221,13 @@ def _ordering(sort: ListingSort) -> tuple:
 
 
 def _media_for(db: Session, listing_ids: list[UUID]) -> dict[UUID, list[ListingPhoto]]:
-    """All safe media for these listings, in one query."""
+    """All safe media for these listings, in one query, in display order (first = cover)."""
     if not listing_ids:
         return {}
     rows = db.execute(
         select(ListingMedia.listing_id, ListingMedia.media_id, ListingMedia.storage_url, ListingMedia.media_type)
         .where(ListingMedia.listing_id.in_(listing_ids))
-        .order_by(ListingMedia.listing_id, ListingMedia.media_id)
+        .order_by(ListingMedia.listing_id, ListingMedia.position, ListingMedia.created_at, ListingMedia.media_id)
     ).all()
     media: dict[UUID, list[ListingPhoto]] = {}
     for row in rows:
@@ -258,6 +259,9 @@ def _card_fields(row: Any) -> dict[str, Any]:
         "asking_price_per_kg": row.asking_price_per_kg,
         "available_qty_kg": row.available_qty_kg,
         "quantity_kg": row.quantity_kg,
+        "selling_unit": row.selling_unit,
+        "description": row.description,
+        "grade": row.grade,
         "harvest_date": row.harvest_date,
         "available_from": row.available_from,
         "expires_at": row.expires_at,
@@ -311,7 +315,6 @@ def get_listing_detail(db: Session, listing_id: UUID) -> ListingDetail:
         _with_joins(
             select(
                 *_CARD_COLUMNS,
-                Listing.farmer_id.label("farmer_id"),
                 UserModel.created_at.label("farmer_since"),
                 farmer_active.label("farmer_active"),
                 CollectionPoint.point_id,
@@ -353,7 +356,7 @@ def get_listing_detail(db: Session, listing_id: UUID) -> ListingDetail:
         photo_url=_cover_photo(media),
         photos=media,
         collection_point=collection_point,
-        coordinates=point_coordinates(_get_location(row.farmer_id, db))
+        coordinates=_union_coordinates(db, row.union_id),
     )
 
 

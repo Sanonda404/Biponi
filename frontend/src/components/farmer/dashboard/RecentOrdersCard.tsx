@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { ArrowUpRight, ShoppingBag } from "lucide-react";
 import { useLanguage } from "../../language-context";
 import { Button } from "../../ui/button";
+import { perUnitText, quantityText } from "../../../lib/farmer-listings";
 import type { RecentOrderItem } from "../../../types/types";
 
 interface RecentOrdersCardProps {
@@ -71,10 +72,10 @@ export function RecentOrdersCard({
                     {t("Buyer")}:{" "}
                     <span className="text-foreground">{order.buyer_name}</span>
                     {order.quantity_kg !== null
-                      ? ` · ${order.quantity_kg.toLocaleString(locale)} ${t("kg")}`
+                      ? ` · ${t(quantityText(order.quantity_kg, order))}`
                       : ""}
                     {order.price_per_kg !== null
-                      ? ` @ ৳${order.price_per_kg.toLocaleString(locale)}/${t("kg")}`
+                      ? ` @ ৳${Number(order.price_per_kg).toLocaleString(locale)} ${t(perUnitText(order))}`
                       : ""}
                   </p>
                 </div>

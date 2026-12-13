@@ -8,7 +8,7 @@ from typing import Any, Optional
 from geoalchemy2 import Geography, Geometry
 from sqlalchemy import (
     ARRAY, BigInteger, Boolean, CheckConstraint, Date, DateTime, Enum, ForeignKey,
-    Identity, Integer, Numeric, SmallInteger, String, Text, UniqueConstraint, func, text,
+    Identity, Index, Integer, Numeric, SmallInteger, String, Text, UniqueConstraint, func, text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -38,6 +38,7 @@ from src.schemas.enums import (
     ListingMediaMediaType,
     ListingStatus,
     MarketPriceSource,
+    SellingUnit,
     NegotiationThreadStatus,
     NegotiationThreadThreadType,
     NotificationChannel,
@@ -259,10 +260,14 @@ class Listing(Base):
     __tablename__ = "listings"
 
     __table_args__ = (
+        Index("ix_listings_farmer", "farmer_id"),  # migration 002
         CheckConstraint("quantity_kg > 0", name="ck_listings_quantity_kg"),
         CheckConstraint("available_qty_kg >= 0", name="ck_listings_available_qty_kg"),
         CheckConstraint("asking_price_per_kg >= 0", name="ck_listings_asking_price_per_kg"),
         CheckConstraint("available_qty_kg IS NULL OR available_qty_kg <= quantity_kg", name="ck_listings_available_le_quantity"),
+        # migration 003 (it also adds ck_listings_piece_whole_numbers, PostgreSQL only)
+        CheckConstraint("description IS NULL OR char_length(description) BETWEEN 1 AND 2000", name="ck_listings_description_length"),
+        CheckConstraint("selling_unit IN ('kg', 'piece')", name="ck_listings_selling_unit"),
     )
 
     listing_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
@@ -273,11 +278,18 @@ class Listing(Base):
     quantity_kg: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     available_qty_kg: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     asking_price_per_kg: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    grade: Mapped[Optional[ListingGrade]] = mapped_column(pg_enum(ListingGrade))
     harvest_date: Mapped[Optional[date]] = mapped_column(Date)
     available_from: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    # Kept for the schema; the app no longer writes or shows it (map positions come from the union's area).
+    location: Mapped[Optional[Any]] = mapped_column(Geography(geometry_type='POINT', srid=4326, spatial_index=False))
+    created_via: Mapped[Optional[ListingCreatedVia]] = mapped_column(pg_enum(ListingCreatedVia))
     status: Mapped[Optional[ListingStatus]] = mapped_column(pg_enum(ListingStatus), server_default=text("'active'"))
     created_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # migration 003. The *_kg amount columns hold amounts in this unit; it never changes.
+    description: Mapped[Optional[str]] = mapped_column(Text)
+    selling_unit: Mapped[SellingUnit] = mapped_column(pg_enum(SellingUnit), server_default=text("'kg'"), default=SellingUnit.KG)
 
     # relationships
     farmer: Mapped["User"] = relationship(foreign_keys="Listing.farmer_id", lazy="raise")
@@ -290,10 +302,28 @@ class Listing(Base):
 class ListingMedia(Base):
     __tablename__ = "listing_media"
 
+    __table_args__ = (  # migration 003
+        CheckConstraint("content_type IS NULL OR content_type IN ('image/jpeg', 'image/png', 'image/webp')", name="ck_listing_media_content_type"),
+        CheckConstraint("byte_size IS NULL OR byte_size BETWEEN 1 AND 5242880", name="ck_listing_media_byte_size"),
+        CheckConstraint("position BETWEEN 0 AND 99", name="ck_listing_media_position"),
+        Index("ux_listing_media_storage_path", "storage_path", unique=True,
+              postgresql_where=text("storage_path IS NOT NULL"), sqlite_where=text("storage_path IS NOT NULL")),
+        Index("ux_listing_media_listing_sha256", "listing_id", "content_sha256", unique=True,
+              postgresql_where=text("content_sha256 IS NOT NULL"), sqlite_where=text("content_sha256 IS NOT NULL")),
+        Index("ix_listing_media_listing_position", "listing_id", "position", "created_at"),
+    )
+
     media_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
     listing_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("listings.listing_id", ondelete="CASCADE"))
     storage_url: Mapped[str] = mapped_column(Text)
     media_type: Mapped[Optional[ListingMediaMediaType]] = mapped_column(pg_enum(ListingMediaMediaType))
+    # migration 003: where the file is in Supabase Storage and what it is (NULL on older rows)
+    storage_path: Mapped[Optional[str]] = mapped_column(Text)
+    content_type: Mapped[Optional[str]] = mapped_column(String(40))
+    byte_size: Mapped[Optional[int]] = mapped_column(Integer)
+    content_sha256: Mapped[Optional[str]] = mapped_column(String(64))
+    position: Mapped[int] = mapped_column(SmallInteger, server_default=text("0"), default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     # relationships
     listing: Mapped["Listing"] = relationship(foreign_keys="ListingMedia.listing_id", lazy="raise", back_populates="listing_media")
@@ -303,6 +333,12 @@ class SampleRequest(Base):
 
     __table_args__ = (
         CheckConstraint("quantity_kg > 0", name="ck_sample_requests_quantity_kg"),
+        # migration 002
+        Index("ux_sample_requests_one_outstanding", "listing_id", "buyer_id", unique=True,
+              postgresql_where=text("status IN ('requested', 'approved', 'shipped')"),
+              sqlite_where=text("status IN ('requested', 'approved', 'shipped')")),
+        Index("ix_sample_requests_buyer", "buyer_id", text("requested_at DESC")),
+        CheckConstraint("request_note IS NULL OR char_length(request_note) BETWEEN 1 AND 500", name="ck_sample_requests_request_note_length"),
     )
 
     sample_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
@@ -313,6 +349,7 @@ class SampleRequest(Base):
     feedback: Mapped[Optional[str]] = mapped_column(Text)
     requested_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), server_default=func.now())
     delivered_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    request_note: Mapped[Optional[str]] = mapped_column(Text)  # migration 002
 
     # relationships
     listing: Mapped["Listing"] = relationship(foreign_keys="SampleRequest.listing_id", lazy="raise", back_populates="sample_requests")
@@ -327,6 +364,11 @@ class NegotiationThread(Base):
 
     __table_args__ = (
         CheckConstraint("(thread_type = 'trade' AND listing_id IS NOT NULL) OR (thread_type = 'transport' AND order_id IS NOT NULL)", name="ck_negotiation_threads_thread_target"),
+        # migration 002
+        Index("ux_threads_one_open_trade_per_buyer", "listing_id", "started_by", unique=True,
+              postgresql_where=text("thread_type = 'trade' AND status = 'open'"),
+              sqlite_where=text("thread_type = 'trade' AND status = 'open'")),
+        Index("ix_negotiation_threads_listing", "listing_id"),
     )
 
     thread_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
@@ -348,6 +390,10 @@ class NegotiationThread(Base):
 class ThreadParticipant(Base):
     __tablename__ = "thread_participants"
 
+    __table_args__ = (
+        Index("ix_thread_participants_user", "user_id"),  # migration 002
+    )
+
     thread_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("negotiation_threads.thread_id", ondelete="CASCADE"), primary_key=True)
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True)
     role_in_thread: Mapped[Optional[ThreadParticipantRoleInThread]] = mapped_column(pg_enum(ThreadParticipantRoleInThread))
@@ -363,6 +409,10 @@ class Offer(Base):
         CheckConstraint("price_per_kg >= 0", name="ck_offers_price_per_kg"),
         CheckConstraint("quantity_kg > 0", name="ck_offers_quantity_kg"),
         CheckConstraint("transport_fare >= 0", name="ck_offers_transport_fare"),
+        # migration 002
+        Index("ux_offers_one_pending_per_thread", "thread_id", unique=True,
+              postgresql_where=text("status = 'pending'"), sqlite_where=text("status = 'pending'")),
+        Index("ix_offers_thread_created", "thread_id", "created_at"),
     )
 
     offer_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
@@ -385,6 +435,10 @@ class Offer(Base):
 
 class ChatMessage(Base):
     __tablename__ = "chat_messages"
+
+    __table_args__ = (
+        Index("ix_chat_messages_thread_sent", "thread_id", "sent_at"),  # migration 002
+    )
 
     message_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
     thread_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("negotiation_threads.thread_id", ondelete="CASCADE"))
@@ -461,6 +515,14 @@ class Order(Base):
         CheckConstraint("price_per_kg >= 0", name="ck_orders_price_per_kg"),
         CheckConstraint("total_amount >= 0", name="ck_orders_total_amount"),
         CheckConstraint("buyer_id <> farmer_id", name="ck_orders_buyer_ne_farmer"),
+        # migration 002
+        CheckConstraint("cancellation_reason IS NULL OR char_length(cancellation_reason) BETWEEN 3 AND 500", name="ck_orders_cancellation_reason_length"),
+        CheckConstraint("(status = 'cancelled') = (cancelled_at IS NOT NULL)", name="ck_orders_cancelled_at_matches_status"),
+        Index("ux_orders_one_per_accepted_offer", "accepted_offer_id", unique=True,
+              postgresql_where=text("accepted_offer_id IS NOT NULL"), sqlite_where=text("accepted_offer_id IS NOT NULL")),
+        Index("ix_orders_buyer_confirmed", "buyer_id", text("confirmed_at DESC")),
+        Index("ix_orders_farmer_confirmed", "farmer_id", text("confirmed_at DESC")),
+        Index("ix_orders_listing", "listing_id"),
     )
 
     order_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
@@ -478,6 +540,10 @@ class Order(Base):
     status: Mapped[Optional[OrderStatus]] = mapped_column(pg_enum(OrderStatus), server_default=text("'confirmed'"))
     confirmed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), server_default=func.now())
     completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    # migration 002
+    cancelled_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    cancelled_by: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"))
+    cancellation_reason: Mapped[Optional[str]] = mapped_column(Text)
 
     # relationships
     listing: Mapped["Listing"] = relationship(foreign_keys="Order.listing_id", lazy="raise")

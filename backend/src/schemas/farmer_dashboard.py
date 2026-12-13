@@ -1,20 +1,27 @@
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Optional
+from typing import Annotated, Literal, Optional
 from uuid import UUID
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, PlainSerializer
+
+# The dashboard's TypeScript types read these as numbers (it formats them with toFixed and
+# toLocaleString), so they are JSON numbers here, not the two-place strings of the trade API.
+Num = Annotated[Decimal, PlainSerializer(float, return_type=float, when_used="json")]
+SellingUnitName = Literal["kg", "piece"]
 
 
 class DashboardSummary(BaseModel):
     active_listings_count: int
-    total_available_kg: Decimal
+    # Stock of active listings, per selling unit: kg and pieces are never added together.
+    total_available_kg: Num
+    total_available_pieces: Num = Decimal("0")
     open_negotiations_count: int
     pending_offers_count: int
     active_orders_count: int
     completed_orders_count: int
-    total_sales_amount_bdt: Decimal
+    total_sales_amount_bdt: Num
     unread_notifications_count: int
-    avg_rating: Optional[Decimal] = None
+    avg_rating: Optional[Num] = None
 
 
 class MarketPriceSnapshot(BaseModel):
@@ -25,9 +32,9 @@ class MarketPriceSnapshot(BaseModel):
     crop_name_bn: str
     district_id: int
     district_name_en: str
-    price_per_kg: Optional[Decimal] = None
+    price_per_kg: Optional[Num] = None
     recorded_on: Optional[date] = None
-    latest_forecast_price: Optional[Decimal] = None
+    latest_forecast_price: Optional[Num] = None
     forecast_date: Optional[date] = None
 
 
@@ -38,9 +45,10 @@ class ActiveListingItem(BaseModel):
     crop_id: int
     crop_name_en: str
     crop_name_bn: str
-    quantity_kg: Decimal
-    available_qty_kg: Decimal
-    asking_price_per_kg: Decimal
+    selling_unit: SellingUnitName = "kg"  # unit of the quantities and the price
+    quantity_kg: Num
+    available_qty_kg: Num
+    asking_price_per_kg: Num
     status: Optional[str] = None
     harvest_date: Optional[date] = None
     expires_at: Optional[datetime] = None
@@ -55,9 +63,10 @@ class RecentOrderItem(BaseModel):
     crop_name_bn: str
     buyer_id: UUID
     buyer_name: str
-    quantity_kg: Optional[Decimal] = None
-    price_per_kg: Optional[Decimal] = None
-    total_amount: Optional[Decimal] = None
+    selling_unit: SellingUnitName = "kg"  # the listing's unit: of quantity_kg and price_per_kg
+    quantity_kg: Optional[Num] = None
+    price_per_kg: Optional[Num] = None
+    total_amount: Optional[Num] = None
     status: Optional[str] = None
     confirmed_at: Optional[datetime] = None
 
@@ -67,7 +76,7 @@ class FarmerDashboardResponse(BaseModel):
     full_name: str
     union_id: Optional[int] = None
     district_id: Optional[int] = None
-    land_size_decimal: Optional[Decimal] = None
+    land_size_decimal: Optional[Num] = None
     main_crops: list[str] = []
     summary: DashboardSummary
     recent_listings: list[ActiveListingItem]

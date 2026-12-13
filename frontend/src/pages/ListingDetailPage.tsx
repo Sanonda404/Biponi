@@ -5,6 +5,7 @@ import { useLanguage } from "../components/language-context";
 import { BuyerShell } from "../components/buyer/BuyerShell";
 import { ListingDetailSkeleton, ListingDetailView } from "../components/buyer/ListingDetailView";
 import { ErrorNotice, Notice } from "../components/buyer/ListingResults";
+import { BuyerTradeActions } from "../components/buyer/BuyerTradeActions";
 import { useApiResource } from "../hooks/use-api-resource";
 import { ApiError } from "../lib/api";
 import { marketplaceApi } from "../lib/marketplace-api";
@@ -50,7 +51,7 @@ export function ListingDetailPage() {
     ) : (
       <ErrorNotice error={state.error} onRetry={reload} title="Could not load this listing" />
     );
-  } else content = <ListingDetailView listing={state.data} />;
+  } else content = <ListingDetailView listing={state.data} actions={<BuyerTradeActions listing={state.data} />} />;
 
   return (
     <BuyerShell>

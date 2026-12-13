@@ -83,6 +83,11 @@ class ListingStatus(str, Enum):
     EXPIRED = "expired"
     CANCELLED = "cancelled"
 
+class SellingUnit(str, Enum):
+    """Unit a listing is sold in (migration 003). Quantities, offers and prices all use it."""
+    KG = "kg"
+    PIECE = "piece"
+
 class ListingMediaMediaType(str, Enum):
     PHOTO = "photo"
     VIDEO = "video"
@@ -93,6 +98,7 @@ class SampleRequestStatus(str, Enum):
     SHIPPED = "shipped"
     DELIVERED = "delivered"
     REJECTED = "rejected"
+    CANCELLED = "cancelled"  # migration 002: closed because the listing was cancelled
 
 class NegotiationThreadThreadType(str, Enum):
     TRADE = "trade"
@@ -115,6 +121,8 @@ class OfferStatus(str, Enum):
     ACCEPTED = "accepted"
     REJECTED = "rejected"
     EXPIRED = "expired"
+    WITHDRAWN = "withdrawn"  # migration 002: taken back by its author
+    CANCELLED = "cancelled"  # migration 002: invalidated because the listing was cancelled
 
 class ChatMessageMessageType(str, Enum):
     TEXT = "text"

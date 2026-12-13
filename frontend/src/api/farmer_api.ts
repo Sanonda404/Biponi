@@ -3,7 +3,6 @@ import type {
   ActiveListingItem,
   CreateListingRequest,
   Crop,
-  CropLookupOrCreateInput,
   CropQueryParams,
   FarmerDashboardQueryParams,
   FarmerDashboardResponse,
@@ -73,6 +72,7 @@ export function mapListingResponseToActiveItem(
       listing.crop?.name_en ?? fallbackCrop?.name_en ?? `Crop #${listing.crop_id}`,
     crop_name_bn:
       listing.crop?.name_bn ?? fallbackCrop?.name_bn ?? `ফসল #${listing.crop_id}`,
+    selling_unit: listing.selling_unit ?? "kg",
     quantity_kg: listing.quantity_kg,
     available_qty_kg: listing.available_qty_kg,
     asking_price_per_kg: listing.asking_price_per_kg,
@@ -94,7 +94,7 @@ export const farmerApi = {
     });
   },
 
-  /** Fetch all available crops from `/api/crops`. */
+  /** Fetch the crop catalogue from `/api/crops` (read only: it is maintained centrally). */
   listCrops(
     params?: CropQueryParams,
     signal?: AbortSignal,
@@ -102,14 +102,6 @@ export const farmerApi = {
     return apiRequest<Crop[]>(buildCropsPath(params), {
       method: "GET",
       signal,
-    });
-  },
-
-  /** Create a new crop in `/api/crops` when the crop is not already listed. */
-  createCrop(input: CropLookupOrCreateInput): Promise<Crop> {
-    return apiRequest<Crop>("/api/crops", {
-      method: "POST",
-      body: input,
     });
   },
 
@@ -154,9 +146,12 @@ export const farmerApi = {
     return data;
   },
 
-  /** Delete a listing by ID. */
-  async deleteListing(listingId: string): Promise<void> {
-    await apiRequest<unknown>(`/api/farmer/listings/${encodeURIComponent(listingId)}`, {
+  /**
+   * Cancel a listing (DELETE /api/farmer/listings/{id}). Nothing is deleted: the server marks
+   * it cancelled, keeps its photos, orders and history, and answers with the updated listing.
+   */
+  cancelListing(listingId: string): Promise<ListingResponse> {
+    return apiRequest<ListingResponse>(`/api/farmer/listings/${encodeURIComponent(listingId)}`, {
       method: "DELETE",
     });
   },

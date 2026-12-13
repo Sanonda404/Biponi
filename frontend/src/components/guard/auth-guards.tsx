@@ -189,3 +189,41 @@ export function BuyerOnly() {
   }
   return <Outlet />;
 }
+
+function RoleOnly({ roles, title, body }: { roles: readonly string[]; title: string; body: string }) {
+  const { t } = useLanguage();
+  const { account } = useMarket();
+  if (!roles.includes(account.role)) {
+    return (
+      <StatusShell>
+        <h1 className="font-display text-2xl font-semibold">{t(title)}</h1>
+        <p className="mt-2 text-sm text-muted-foreground">{t(body)}</p>
+        <div className="mt-6 flex justify-center">
+          <Button asChild>
+            <Link to="/">{t("Go to your dashboard")}</Link>
+          </Button>
+        </div>
+      </StatusShell>
+    );
+  }
+  return <Outlet />;
+}
+
+/**
+ * Pages shared by both sides of a trade (negotiation and order details). Uses the signed-in
+ * account's role from the backend; the backend also checks every record belongs to the caller.
+ */
+export function TradeAccess() {
+  return (
+    <RoleOnly
+      roles={["buyer", "farmer"]}
+      title="Buyers and farmers only"
+      body="This page is only available to buyer and farmer accounts."
+    />
+  );
+}
+
+/** Farmer-only pages (mounted by the farmer side under /farmer/...). */
+export function FarmerOnly() {
+  return <RoleOnly roles={["farmer"]} title="Farmer accounts only" body="This page is only available to farmer accounts." />;
+}
