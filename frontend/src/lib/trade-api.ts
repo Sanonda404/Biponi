@@ -2,6 +2,7 @@ import { apiRequest } from "./api";
 import type {
   AcceptOfferResult,
   FarmerListing,
+  FarmerListingSummary,
   ListingActivity,
   ListingCreateBody,
   ListingUpdateBody,
@@ -88,6 +89,8 @@ export const tradeApi = {
   crops: (signal?: AbortSignal) => apiRequest<CropSummary[]>("/api/crops", { signal }),
   myListings: (params: PageQuery & { status?: ListingStatus | null } = {}, signal?: AbortSignal) =>
     apiRequest<Page<FarmerListing>>(`/api/farmer/listings${query({ ...params })}`, { signal }),
+  listingSummary: (listingId: string, signal?: AbortSignal) =>
+    apiRequest<FarmerListingSummary>(`/api/listings/${id(listingId)}/summary`, { signal }),
   myListing: (listingId: string, signal?: AbortSignal) =>
     apiRequest<FarmerListing>(`/api/farmer/listings/${id(listingId)}`, { signal }),
   createListing: (body: ListingCreateBody) => post<FarmerListing>("/api/farmer/listings", body),

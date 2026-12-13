@@ -421,6 +421,20 @@ class ListingActivity(_Out):
     orders: list[ActivityOrder]
 
 
+class FarmerListingSummary(_Out):
+    """F3: how one of the calling farmer's own listings is doing.
+
+    Money is unit-free; the listing's quantities and prices are in listing.selling_unit.
+    """
+
+    listing_id: UUID
+    listing: ListingRef
+    total_earned_bdt: Dec  # orders delivered or completed (the farmer dashboard's rule)
+    orders_count: int  # orders on the listing that are not cancelled
+    negotiations_count: int
+    open_negotiations_count: int
+
+
 class TradeSummary(_Out):
     offers_awaiting_me: int
     open_threads: int

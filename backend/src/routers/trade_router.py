@@ -19,6 +19,7 @@ from src.schemas.marketplace import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
 from src.schemas.trade import (
     AcceptOfferOut,
     CancelOrderIn,
+    FarmerListingSummary,
     ListingActivity,
     MakeOfferIn,
     MessageIn,
@@ -83,6 +84,13 @@ def reject_sample(sample_id: UUID, user: UserModel = Depends(farmer_only),
                   db: Session = Depends(get_db)) -> SampleOut:
     """F2: the listing's farmer rejects a requested sample."""
     return sample_services.answer_sample(db, user, sample_id, approve=False)
+
+
+@router.get("/listings/{listing_id}/summary", response_model=FarmerListingSummary)
+def listing_summary(listing_id: UUID, user: UserModel = Depends(farmer_only),
+                    db: Session = Depends(get_db)) -> FarmerListingSummary:
+    """F3: earnings, orders and negotiations for one of the caller's own listings."""
+    return activity_services.farmer_listing_summary(db, user, listing_id)
 
 
 # --- shared ----------------------------------------------------------------

@@ -154,6 +154,14 @@ export function ThreadView({
                 </Link>
               </Button>
             )}
+            {myRole === "farmer" && (
+              <Button variant="outline" size="sm" asChild>
+                <Link to={listingPath(thread.listing.listing_id)}>
+                  <ExternalLink />
+                  {t("Listing summary")}
+                </Link>
+              </Button>
+            )}
             {thread.order_id && (
               <Button size="sm" asChild>
                 <Link to={`/orders/${thread.order_id}`}>

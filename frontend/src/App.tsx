@@ -3,7 +3,7 @@ import { Routes, Route, Link, Navigate } from "react-router-dom";
 import { LanguageProvider } from "./components/language-context";
 import { ThemedToaster, ThemeProvider } from "./components/theme-provider";
 import { PageLoading } from "./components/intelligence/PageLoading";
-import { BuyerOnly, GuestOnly, MarketplaceAccess, RegistrationOnly, TradeAccess, TransportAccess } from "./components/guard/auth-guards";
+import { GuestOnly, MarketplaceAccess, RegistrationOnly, TradeAccess, TransportAccess } from "./components/guard/auth-guards";
 import { MarketplacePage } from "./pages/MarketPlacePage";
 import { LoginPage } from "./pages/LoginPage";
 import { RegisterPage } from "./pages/RegisterPage";
@@ -77,15 +77,11 @@ export default function App() {
           />
           <Route path="/crop-map" element={<Navigate to="/agricultural-intelligence" replace />} />
           <Route path="/account" element={<AccountSettingsPage />} />
-          {/* Buyer accounts only (the backend enforces the same rule) */}
-          <Route element={<BuyerOnly />}>
-            <Route path="/listings/:listingId" element={<ListingDetailPage />} />
-            
-            
-            
-          </Route>
           {/* Shared by buyers and farmers: each sees only their own records (enforced by the backend) */}
           <Route element={<TradeAccess />}>
+            {/* Buyers: the listing with offer, sample and order actions. Farmers: their own
+                listing's earnings, orders and negotiations (others' listings answer not found). */}
+            <Route path="/listings/:listingId" element={<ListingDetailPage />} />
             <Route path="/negotiations" element={<NegotiationsPage />} />
             <Route path="/orders" element={<OrdersPage />} />
             <Route path="/negotiations/:threadId" element={<NegotiationPage />} />

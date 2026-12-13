@@ -181,6 +181,18 @@ export interface ListingActivity {
   orders: { order_id: string; status: OrderStatus; confirmed_at: string }[];
 }
 
+/** GET /api/listings/{id}/summary: one of the calling farmer's own listings. */
+export interface FarmerListingSummary {
+  listing_id: string;
+  listing: ListingRef;
+  /** Orders delivered or completed (the farmer dashboard's rule). */
+  total_earned_bdt: Decimal;
+  /** Orders on the listing that are not cancelled. */
+  orders_count: number;
+  negotiations_count: number;
+  open_negotiations_count: number;
+}
+
 export interface TradeSummary {
   offers_awaiting_me: number;
   open_threads: number;

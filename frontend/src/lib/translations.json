@@ -2414,5 +2414,24 @@
   ["No expired negotiations.", "কোনো মেয়াদোত্তীর্ণ দরকষাকষি নেই।"],
   ["View my listings", "আমার পোস্টগুলো দেখুন"],
   ["Browse crops", "ফসল দেখুন"],
-  ["Back to dashboard", "ড্যাশবোর্ডে ফিরুন"]
+  ["Back to dashboard", "ড্যাশবোর্ডে ফিরুন"],
+  ["Listing summary", "পোস্টের সারসংক্ষেপ"],
+  ["Listing performance summary", "পোস্টের কার্যকারিতা সারসংক্ষেপ"],
+  [
+    "Earnings, orders, and negotiation activity for this post",
+    "এই পোস্টের আয়, অর্ডার ও দরকষাকষির সারসংক্ষেপ"
+  ],
+  ["Total earned", "মোট আয়"],
+  ["open threads", "চলমান আলোচনা"],
+  ["Negotiation threads", "দরকষাকষির থ্রেড"],
+  ["Back to my listings", "আমার পোস্টগুলোতে ফিরুন"],
+  [
+    "This listing was not found or is not one of your listings.",
+    "পোস্টটি পাওয়া যায়নি অথবা এটি আপনার পোস্ট নয়।"
+  ],
+  ["From delivered and completed orders", "ডেলিভারি হওয়া ও সম্পন্ন অর্ডার থেকে"],
+  ["View orders", "অর্ডারগুলো দেখুন"],
+  ["View all negotiations", "সব দরকষাকষি দেখুন"],
+  ["No buyer has negotiated on this listing yet.", "এই পোস্টে এখনও কোনো ক্রেতা দরকষাকষি করেননি।"],
+  ["Could not load negotiations", "দরকষাকষির তালিকা লোড করা যায়নি"]
 ]
