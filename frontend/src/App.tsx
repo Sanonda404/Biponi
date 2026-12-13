@@ -10,6 +10,7 @@ import { AccountSettingsPage } from "./pages/AccountSettingsPage";
 import { FarmerDashboardPage } from "./pages/FarmerDashboardPage";
 import { FarmersOnly } from "./components/guard/FarmersOnly";
 import { ListingsPage } from "./pages/ListingPage";
+import { NegotiationDetailPage } from "./pages/NegotiationDetailsPage";
 
 function NotFoundPage() {
   return (
@@ -52,9 +53,11 @@ export default function App() {
           <Route path="/" element={<MarketplacePage />} />
           <Route path="/crop-map" element={<CropMapPage />} />
           <Route path="/account" element={<AccountSettingsPage />} />
+          <Route path="/negotiations/:threadId" element={<NegotiationDetailPage></NegotiationDetailPage>}></Route>
+          <Route path="/listings/:listingId" element={<ListingDetailPage />} />
           {/* Buyer accounts only (the backend enforces the same rule) */}
           <Route element={<BuyerOnly />}>
-            <Route path="/listings/:listingId" element={<ListingDetailPage />} />
+            
             
           </Route>
         </Route>
