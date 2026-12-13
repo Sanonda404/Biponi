@@ -103,12 +103,8 @@ export function OrderPage() {
       />
     );
   } else {
-    content = (
-      <>
-        <OrderSummary order={order.state.data} onChange={order.setData} onConflict={order.refresh} />
-        <OrderTransportSection key={`${order.state.data.order_id}-${order.state.data.status}`} order={order.state.data} />
-      </>
-    );
+    // The transport section was built here but then overwritten by the block below (merge
+    // 44a9261), so it never showed; it is rendered again under the summary.
     content = (
       <div className="space-y-3">
         <div className="flex items-center justify-between">
@@ -121,6 +117,7 @@ export function OrderPage() {
           onChange={order.setData}
           onConflict={order.refresh}
         />
+        <OrderTransportSection key={`${order.state.data.order_id}-${order.state.data.status}`} order={order.state.data} />
       </div>
     );
   }
