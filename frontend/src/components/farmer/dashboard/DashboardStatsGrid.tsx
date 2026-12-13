@@ -8,79 +8,82 @@ import {
   Star,
   Truck,
 } from "lucide-react";
+import { useLanguage } from "../../language-context";
 import type { DashboardSummary } from "../../../types/types";
 
 interface DashboardStatsGridProps {
   summary: DashboardSummary;
 }
 
-function formatBdt(amount: number): string {
-  return `৳${amount.toLocaleString("en-BD", {
-    maximumFractionDigits: 2,
-  })}`;
-}
-
-function formatKg(kg: number): string {
-  return `${kg.toLocaleString("en-BD", {
-    maximumFractionDigits: 2,
-  })} kg`;
-}
-
 export function DashboardStatsGrid({ summary }: DashboardStatsGridProps) {
+  const { t, language } = useLanguage();
+  const locale = language === "bn" ? "bn-BD" : "en-BD";
+
+  const formatBdt = (amount: number): string =>
+    `৳${amount.toLocaleString(locale, { maximumFractionDigits: 2 })}`;
+
+  const formatKg = (kg: number): string =>
+    `${kg.toLocaleString(locale, { maximumFractionDigits: 2 })} ${t("kg")}`;
+
   const cards = [
     {
-      label: "Active Listings",
-      value: summary.active_listings_count.toLocaleString(),
-      subtext: `${formatKg(summary.total_available_kg)} available`,
+      label: t("Active Listings"),
+      value: summary.active_listings_count.toLocaleString(locale),
+      subtext: `${formatKg(summary.total_available_kg)} ${t("available")}`,
       icon: Package,
     },
     {
-      label: "Total Sales",
+      label: t("Total Sales"),
       value: formatBdt(summary.total_sales_amount_bdt),
-      subtext: `${summary.completed_orders_count} completed orders`,
+      subtext: `${summary.completed_orders_count.toLocaleString(locale)} ${t("completed orders")}`,
       icon: Coins,
     },
     {
-      label: "Active Orders",
-      value: summary.active_orders_count.toLocaleString(),
-      subtext: `${summary.pending_offers_count} pending offers`,
+      label: t("Active Orders"),
+      value: summary.active_orders_count.toLocaleString(locale),
+      subtext: `${summary.pending_offers_count.toLocaleString(locale)} ${t("pending offers")}`,
       icon: Truck,
     },
     {
-      label: "Open Negotiations",
-      value: summary.open_negotiations_count.toLocaleString(),
-      subtext: `${summary.unread_notifications_count} unread alerts`,
+      label: t("Open Negotiations"),
+      value: summary.open_negotiations_count.toLocaleString(locale),
+      subtext: `${summary.unread_notifications_count.toLocaleString(locale)} ${t("unread alerts")}`,
       icon: MessageSquare,
     },
     {
-      label: "Available Stock",
+      label: t("Available Stock"),
       value: formatKg(summary.total_available_kg),
-      subtext: "Across active harvests",
+      subtext: t("Across active harvests"),
       icon: Scale,
     },
     {
-      label: "Pending Offers",
-      value: summary.pending_offers_count.toLocaleString(),
-      subtext: "Awaiting your response",
+      label: t("Pending Offers"),
+      value: summary.pending_offers_count.toLocaleString(locale),
+      subtext: t("Awaiting your response"),
       icon: Inbox,
     },
     {
-      label: "Completed Orders",
-      value: summary.completed_orders_count.toLocaleString(),
-      subtext: "Settled transactions",
+      label: t("Completed Orders"),
+      value: summary.completed_orders_count.toLocaleString(locale),
+      subtext: t("Settled transactions"),
       icon: CheckCircle2,
     },
     {
-      label: "Average Rating",
+      label: t("Average Rating"),
       value:
-        summary.avg_rating !== null ? `${summary.avg_rating.toFixed(1)} / 5.0` : "No ratings yet",
-      subtext: "Buyer feedback score",
+        summary.avg_rating !== null
+          ? `${summary.avg_rating.toFixed(1)} / 5.0`
+          : t("No ratings yet"),
+      subtext: t("Buyer feedback score"),
       icon: Star,
     },
   ];
 
   return (
-    <section aria-label="Dashboard summary" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <section
+      aria-label={t("Dashboard summary")}
+      className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+    >
       {cards.map((card) => {
         const Icon = card.icon;
         return (

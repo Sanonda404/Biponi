@@ -88,7 +88,7 @@ export function CreateListingModal({
       })
       .catch((err) => {
         if (!active || controller.signal.aborted) return;
-        setError(getApiErrorMessage(err, "Failed to load crops list."));
+        setError(getApiErrorMessage(err, t("Failed to load crops list.")));
       })
       .finally(() => {
         if (active) setLoadingCrops(false);
@@ -98,14 +98,13 @@ export function CreateListingModal({
       active = false;
       controller.abort();
     };
-  }, [open, defaultUnionId]);
+  }, [open, defaultUnionId, t]);
 
   const selectedCrop = useMemo(
     () => crops.find((c) => c.crop_id === form.crop_id) ?? null,
     [crops, form.crop_id],
   );
 
-  // Filter crops starting with typed query (in EN or BN), with substring fallback
   const filteredCrops = useMemo(() => {
     const q = cropSearch.trim().toLowerCase();
     if (!q) return crops;
@@ -143,6 +142,10 @@ export function CreateListingModal({
     form.crop_id === "" &&
     cropSearch.trim().length > 0 &&
     exactMatchCrop === null;
+
+  function cropDisplayName(crop: Pick<Crop, "name_en" | "name_bn">): string {
+    return language === "bn" ? crop.name_bn : crop.name_en;
+  }
 
   function handleSelectCrop(crop: Crop) {
     setForm((prev) => ({
@@ -199,12 +202,12 @@ export function CreateListingModal({
     const price = Number(form.asking_price_per_kg);
 
     if (!Number.isFinite(qty) || qty <= 0) {
-      setError("Please enter a valid quantity in kg greater than 0.");
+      setError(t("Please enter a valid quantity in kg greater than 0."));
       return;
     }
 
     if (!Number.isFinite(price) || price <= 0) {
-      setError("Please enter a valid asking price per kg greater than 0.");
+      setError(t("Please enter a valid asking price per kg greater than 0."));
       return;
     }
 
@@ -212,7 +215,7 @@ export function CreateListingModal({
     if (String(form.union_id).trim() !== "") {
       const parsedUnion = Number(form.union_id);
       if (!Number.isInteger(parsedUnion) || parsedUnion <= 0) {
-        setError("Union ID must be a positive integer.");
+        setError(t("Union ID must be a positive integer."));
         return;
       }
       unionIdValue = parsedUnion;
@@ -240,7 +243,7 @@ export function CreateListingModal({
         const nameBn = form.custom_crop_name_bn.trim() || nameEn;
 
         if (!nameEn) {
-          setError("Please select a crop or enter a new crop name.");
+          setError(t("Please select a crop or enter a new crop name."));
           setSubmitting(false);
           return;
         }
@@ -283,7 +286,7 @@ export function CreateListingModal({
       onCreated(activeItem);
       onOpenChange(false);
     } catch (err) {
-      setError(getApiErrorMessage(err, "Failed to create listing."));
+      setError(getApiErrorMessage(err, t("Failed to create listing.")));
     } finally {
       setSubmitting(false);
       setSubmitStepLabel("");
@@ -320,7 +323,6 @@ export function CreateListingModal({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Searchable Crop Dropdown */}
           <div className="relative">
             <label
               htmlFor="crop-search-input"
@@ -365,7 +367,9 @@ export function CreateListingModal({
                   </p>
                 ) : filteredCrops.length === 0 ? (
                   <p className="px-3 py-2 text-xs text-muted-foreground">
-                    {t("No matching crop found. A new crop entry will be created.")}
+                    {t(
+                      "No matching crop found. A new crop entry will be created.",
+                    )}
                   </p>
                 ) : (
                   filteredCrops.map((crop) => {
@@ -391,16 +395,16 @@ export function CreateListingModal({
                       >
                         <div>
                           <span>
-                            {crop.name_bn}{" "}
+                            {cropDisplayName(crop)}{" "}
                             <span className="text-xs text-muted-foreground">
-                              ({crop.name_en})
+                              ({language === "bn" ? crop.name_en : crop.name_bn})
                             </span>
                           </span>
                           <div className="text-[11px] text-muted-foreground">
-                            {crop.category ? `${crop.category}` : ""}
+                            {crop.category ? t(crop.category) : ""}
                             {cropSeason ? ` · ${t("Season")}: ${cropSeason}` : ""}
                             {crop.default_unit
-                              ? ` · ${t("Unit")}: ${crop.default_unit}`
+                              ? ` · ${t("Unit")}: ${t(crop.default_unit)}`
                               : ""}
                           </div>
                         </div>
@@ -415,9 +419,15 @@ export function CreateListingModal({
             {selectedCrop && (
               <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
                 <strong className="text-foreground">
-                  {selectedCrop.name_bn} ({selectedCrop.name_en})
+                  {cropDisplayName(selectedCrop)} (
+                  {language === "bn"
+                    ? selectedCrop.name_en
+                    : selectedCrop.name_bn}
+                  )
                 </strong>
-                {selectedCrop.category && <span>· {selectedCrop.category}</span>}
+                {selectedCrop.category && (
+                  <span>· {t(selectedCrop.category)}</span>
+                )}
                 {seasonText && (
                   <span>
                     · {t("Season")}: <strong>{seasonText}</strong>
@@ -433,7 +443,6 @@ export function CreateListingModal({
             )}
           </div>
 
-          {/* Extra fields when adding a brand-new crop not in /api/crops */}
           {isNewCropMode && (
             <div className="space-y-3 rounded-lg border border-primary/30 bg-primary/5 p-3.5">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-primary">
@@ -456,7 +465,7 @@ export function CreateListingModal({
                         custom_crop_name_en: e.target.value,
                       }))
                     }
-                    placeholder="e.g. Bottle Gourd"
+                    placeholder={t("e.g. Bottle Gourd")}
                     className={`${field} mt-1`}
                   />
                 </label>
@@ -471,7 +480,7 @@ export function CreateListingModal({
                         custom_crop_name_bn: e.target.value,
                       }))
                     }
-                    placeholder="যেমন: লাউ"
+                    placeholder={t("e.g. লাউ")}
                     className={`${field} mt-1`}
                   />
                 </label>
@@ -494,7 +503,6 @@ export function CreateListingModal({
             </div>
           )}
 
-          {/* Quantity & Asking Price */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <label className="block text-sm font-medium">
               {t("Quantity (kg)")}
@@ -507,7 +515,7 @@ export function CreateListingModal({
                 onChange={(e) =>
                   setForm((prev) => ({ ...prev, quantity_kg: e.target.value }))
                 }
-                placeholder="e.g. 250"
+                placeholder={t("e.g. 250")}
                 className={`${field} mt-1`}
               />
             </label>
@@ -526,13 +534,12 @@ export function CreateListingModal({
                     asking_price_per_kg: e.target.value,
                   }))
                 }
-                placeholder="e.g. 45"
+                placeholder={t("e.g. 45")}
                 className={`${field} mt-1`}
               />
             </label>
           </div>
 
-          {/* Dates & Optional Location IDs */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <label className="block text-xs font-medium">
               {t("Harvest Date")}
@@ -588,7 +595,7 @@ export function CreateListingModal({
                     union_id: e.target.value === "" ? "" : Number(e.target.value),
                   }))
                 }
-                placeholder="e.g. 12"
+                placeholder={t("e.g. 12")}
                 className={`${field} mt-1`}
               />
             </label>
@@ -604,7 +611,7 @@ export function CreateListingModal({
                     collection_point_id: e.target.value,
                   }))
                 }
-                placeholder="UUID"
+                placeholder={t("UUID")}
                 className={`${field} mt-1`}
               />
             </label>

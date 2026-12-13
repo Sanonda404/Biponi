@@ -12,8 +12,10 @@ interface ListingItemCardProps {
 }
 
 const STATUS_STYLES: Record<ListingStatus, string> = {
-  active: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30",
-  reserved: "bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30",
+  active:
+    "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30",
+  reserved:
+    "bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30",
   sold: "bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30",
   expired: "bg-muted text-muted-foreground border-border",
   cancelled: "bg-destructive/15 text-destructive border-destructive/30",
@@ -25,7 +27,8 @@ export function ListingItemCard({
   deletingId,
   onDelete,
 }: ListingItemCardProps) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const locale = language === "bn" ? "bn-BD" : "en-BD";
   const [confirming, setConfirming] = useState(false);
 
   const isDeleting = deletingId === listing.listing_id;
@@ -33,9 +36,16 @@ export function ListingItemCard({
   const badgeStyle = STATUS_STYLES[status] ?? STATUS_STYLES.active;
 
   const cropBn =
-    listing.crop?.name_bn ?? cropMeta?.name_bn ?? `ফসল #${listing.crop_id}`;
+    listing.crop?.name_bn ??
+    cropMeta?.name_bn ??
+    `${t("Crop")} #${listing.crop_id}`;
   const cropEn =
-    listing.crop?.name_en ?? cropMeta?.name_en ?? `Crop #${listing.crop_id}`;
+    listing.crop?.name_en ??
+    cropMeta?.name_en ??
+    `${t("Crop")} #${listing.crop_id}`;
+  const primaryCrop = language === "bn" ? cropBn : cropEn;
+  const secondaryCrop = language === "bn" ? cropEn : cropBn;
+
   const unitLabel = listing.crop?.default_unit ?? cropMeta?.default_unit ?? "kg";
 
   async function handleConfirmDelete() {
@@ -49,9 +59,9 @@ export function ListingItemCard({
         <div className="flex items-start justify-between gap-2">
           <div>
             <h2 className="text-lg font-semibold leading-snug">
-              {cropBn}{" "}
+              {primaryCrop}{" "}
               <span className="text-xs font-normal text-muted-foreground">
-                ({cropEn})
+                ({secondaryCrop})
               </span>
             </h2>
             <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
@@ -72,7 +82,8 @@ export function ListingItemCard({
               {t("Asking Price")}
             </span>
             <strong className="text-lg font-bold text-primary">
-              ৳{listing.asking_price_per_kg.toLocaleString("en-BD")} / {unitLabel}
+              ৳{listing.asking_price_per_kg.toLocaleString(locale)} /{" "}
+              {t(unitLabel)}
             </strong>
           </div>
 
@@ -82,8 +93,8 @@ export function ListingItemCard({
               {t("Available / Total")}
             </span>
             <span className="font-medium">
-              {listing.available_qty_kg.toLocaleString("en-BD")} kg /{" "}
-              {listing.quantity_kg.toLocaleString("en-BD")} kg
+              {listing.available_qty_kg.toLocaleString(locale)} {t("kg")} /{" "}
+              {listing.quantity_kg.toLocaleString(locale)} {t("kg")}
             </span>
           </div>
         </div>
@@ -109,7 +120,8 @@ export function ListingItemCard({
             <p className="flex items-center gap-1.5">
               <Calendar className="size-3.5 shrink-0" />
               <span>
-                {t("Expires")}: {new Date(listing.expires_at).toLocaleDateString()}
+                {t("Expires")}:{" "}
+                {new Date(listing.expires_at).toLocaleDateString(locale)}
               </span>
             </p>
           )}

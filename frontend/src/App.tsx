@@ -51,10 +51,11 @@ export default function App() {
         <Route element={<MarketplaceAccess />}>
           <Route path="/" element={<MarketplacePage />} />
           <Route path="/crop-map" element={<CropMapPage />} />
+          <Route path="/account" element={<AccountSettingsPage />} />
           {/* Buyer accounts only (the backend enforces the same rule) */}
           <Route element={<BuyerOnly />}>
             <Route path="/listings/:listingId" element={<ListingDetailPage />} />
-            <Route path="/account" element={<AccountSettingsPage />} />
+            
           </Route>
         </Route>
         <Route

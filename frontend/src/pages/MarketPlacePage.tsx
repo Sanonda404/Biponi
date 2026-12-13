@@ -10,6 +10,8 @@ import { DriverView } from "../components/marketplace/DriverView";
 import { FarmerView } from "../components/marketplace/FarmerView";
 import { MarketplaceHeader } from "../components/marketplace/MarketPlaceHeader";
 import { MarketplaceHero } from "../components/marketplace/MarketPlaceHero";
+import { FarmerDashboardPage } from './FarmerDashboardPage';
+import { FarmersOnly } from "../components/guard/FarmersOnly";
 
 export function MarketplacePage() {
   const { t } = useLanguage();
@@ -26,6 +28,15 @@ export function MarketplacePage() {
         <BuyerDashboard />
         <VoiceAssistant key={role} role={role} />
       </BuyerShell>
+    );
+  }
+
+  if (role === "farmer" && me.id === account.id) {
+    return (
+      <FarmersOnly>
+        <FarmerDashboardPage />
+        <VoiceAssistant key={role} role={role} />
+      </FarmersOnly>
     );
   }
 

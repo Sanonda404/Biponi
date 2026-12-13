@@ -2,8 +2,11 @@ import { RotateCcw, Search } from "lucide-react";
 import { useLanguage } from "../../../components/language-context";
 import { Button } from "../../../components/ui/button";
 import { field } from "../../../components/market-ui";
-import {type Crop,type ListingStatus, LISTING_STATUSES } from "../../../types/farmer";
-
+import {
+  type Crop,
+  type ListingStatus,
+  LISTING_STATUSES,
+} from "../../../types/farmer";
 
 interface ListingsFilterBarProps {
   statusFilter: "all" | ListingStatus;
@@ -30,7 +33,7 @@ export function ListingsFilterBar({
   crops,
   onResetFilters,
 }: ListingsFilterBarProps) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
 
   const hasActiveFilters =
     statusFilter !== "all" ||
@@ -97,7 +100,9 @@ export function ListingsFilterBar({
             <option value="">{t("All crops")}</option>
             {crops.map((crop) => (
               <option key={crop.crop_id} value={String(crop.crop_id)}>
-                {crop.name_bn} ({crop.name_en})
+                {language === "bn"
+                  ? `${crop.name_bn} (${crop.name_en})`
+                  : `${crop.name_en} (${crop.name_bn})`}
               </option>
             ))}
           </select>

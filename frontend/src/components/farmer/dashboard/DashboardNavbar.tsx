@@ -1,6 +1,16 @@
-import { Link } from "react-router-dom";
-import { MapPin, Plus, Sprout } from "lucide-react";
+import { useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import {
+  Loader2,
+  LogOut,
+  MapPin,
+  Plus,
+  Settings,
+  ShoppingBasket,
+  Sprout,
+} from "lucide-react";
 import { useLanguage, LanguageSelect } from "../../language-context";
+import { useAuth } from "../../../hooks/use-auth";
 import { Button } from "../../ui/button";
 
 interface DashboardNavbarProps {
@@ -9,6 +19,19 @@ interface DashboardNavbarProps {
 
 export function DashboardNavbar({ onOpenNewListing }: DashboardNavbarProps) {
   const { t } = useLanguage();
+  const { logout } = useAuth();
+  const { pathname } = useLocation();
+  const [signingOut, setSigningOut] = useState(false);
+
+  async function handleLogout() {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await logout();
+    } finally {
+      setSigningOut(false);
+    }
+  }
 
   return (
     <header className="sticky top-0 z-20 border-b bg-card/95 backdrop-blur">
@@ -27,6 +50,34 @@ export function DashboardNavbar({ onOpenNewListing }: DashboardNavbarProps) {
         </Link>
 
         <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <nav
+            aria-label={t("Farmer menu")}
+            className="flex items-center gap-1"
+          >
+            <Button
+              variant={pathname === "/" ? "secondary" : "ghost"}
+              asChild
+            >
+              <Link to="/" aria-current={pathname === "/" ? "page" : undefined}>
+                <ShoppingBasket />
+                {t("Bazar")}
+              </Link>
+            </Button>
+
+            <Button
+              variant={pathname === "/account" ? "secondary" : "ghost"}
+              asChild
+            >
+              <Link
+                to="/account"
+                aria-current={pathname === "/account" ? "page" : undefined}
+              >
+                <Settings />
+                {t("Account")}
+              </Link>
+            </Button>
+          </nav>
+
           <Button variant="outline" asChild>
             <Link to="/crop-map">
               <MapPin />
@@ -40,6 +91,16 @@ export function DashboardNavbar({ onOpenNewListing }: DashboardNavbarProps) {
           </Button>
 
           <LanguageSelect />
+
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleLogout}
+            disabled={signingOut}
+          >
+            {signingOut ? <Loader2 className="animate-spin" /> : <LogOut />}
+            {t("Logout")}
+          </Button>
         </div>
       </div>
     </header>

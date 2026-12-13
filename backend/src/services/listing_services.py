@@ -139,13 +139,25 @@ def _location(row: Any) -> ListingLocation | None:
     )
     return location if (location.union or location.upazila or location.district) else None
 
+def _get_location(farmer_id : UUID, db: Session):
+    if farmer_id is None:
+        return None
+
+    farmer = db.get(UserModel, farmer_id)
+    if farmer is None:
+        return None
+
+    union : UnionModel | None = db.get(UnionModel, farmer.union_id)
+    if union is None:
+        return None
+    return union.geom
+
 
 _CARD_COLUMNS = (
     Listing.listing_id,
     Listing.asking_price_per_kg,
     Listing.available_qty_kg,
     Listing.quantity_kg,
-    Listing.grade,
     Listing.harvest_date,
     Listing.available_from,
     Listing.expires_at,
@@ -246,7 +258,6 @@ def _card_fields(row: Any) -> dict[str, Any]:
         "asking_price_per_kg": row.asking_price_per_kg,
         "available_qty_kg": row.available_qty_kg,
         "quantity_kg": row.quantity_kg,
-        "grade": row.grade,
         "harvest_date": row.harvest_date,
         "available_from": row.available_from,
         "expires_at": row.expires_at,
@@ -300,7 +311,7 @@ def get_listing_detail(db: Session, listing_id: UUID) -> ListingDetail:
         _with_joins(
             select(
                 *_CARD_COLUMNS,
-                Listing.location.label("listing_location"),
+                Listing.farmer_id.label("farmer_id"),
                 UserModel.created_at.label("farmer_since"),
                 farmer_active.label("farmer_active"),
                 CollectionPoint.point_id,
@@ -342,7 +353,7 @@ def get_listing_detail(db: Session, listing_id: UUID) -> ListingDetail:
         photo_url=_cover_photo(media),
         photos=media,
         collection_point=collection_point,
-        coordinates=point_coordinates(row.listing_location),
+        coordinates=point_coordinates(_get_location(row.farmer_id, db))
     )
 
 
