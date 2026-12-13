@@ -38,7 +38,13 @@ export interface Party {
   full_name: string;
   is_verified: boolean;
   avg_rating: Decimal | null;
+  /** Counted (public) reviews of this person. Optional only for older servers. */
+  review_count?: number;
+  /** Community reputation badges earned from reviews, never identity verification. */
+  community_badges?: CommunityBadgeType[];
 }
+
+export type CommunityBadgeType = "trusted_farmer" | "trusted_buyer" | "reliable_driver";
 
 export interface ListingRef {
   listing_id: string;

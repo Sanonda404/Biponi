@@ -88,6 +88,9 @@ class FarmerPublic(_Out):
     full_name: str
     is_verified: bool = False
     avg_rating: Decimal | None = None
+    # Milestone 7: counted reviews and active community badges (reputation, not identity).
+    review_count: int = 0
+    community_badges: list[str] = []
 
 
 class FarmerPublicDetail(FarmerPublic):

@@ -269,6 +269,9 @@ class Party(_Out):
     full_name: str
     is_verified: bool
     avg_rating: Dec | None = None
+    # Milestone 7: counted reviews and active community badges (reputation, not identity).
+    review_count: int = 0
+    community_badges: list[Literal["trusted_farmer", "trusted_buyer", "reliable_driver"]] = Field(default_factory=list)
 
 
 class ListingRef(_Out):

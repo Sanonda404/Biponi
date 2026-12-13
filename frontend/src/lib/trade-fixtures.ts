@@ -34,8 +34,20 @@ export const fixtureListing: ListingRef = {
   photo_url: null,
 };
 
-export const fixtureFarmer: Party = { full_name: "Rahima Khatun", is_verified: true, avg_rating: "4.50" };
-export const fixtureBuyer: Party = { full_name: "Dhaka Fresh Mart", is_verified: false, avg_rating: null };
+export const fixtureFarmer: Party = {
+  full_name: "Rahima Khatun",
+  is_verified: true,
+  avg_rating: "4.50",
+  review_count: 6,
+  community_badges: ["trusted_farmer"],
+};
+export const fixtureBuyer: Party = {
+  full_name: "Dhaka Fresh Mart",
+  is_verified: false,
+  avg_rating: null,
+  review_count: 0,
+  community_badges: [],
+};
 
 export const fixtureBuyerOffer: Offer = {
   offer_id: "a1000000-0000-4000-8000-000000000001",

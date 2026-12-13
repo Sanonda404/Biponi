@@ -184,7 +184,9 @@ def test_start_negotiation_returns_thread_detail(trade):
     thread = response.json()
     assert thread["status"] == "open"
     assert thread["my_role"] == "buyer"
-    assert thread["counterparty"] == {"full_name": "Rahima Khatun", "is_verified": True, "avg_rating": "4.50"}
+    # review_count and community_badges: Milestone 7 reputation (counted reviews, earned badges).
+    assert thread["counterparty"] == {"full_name": "Rahima Khatun", "is_verified": True, "avg_rating": "4.50",
+                                      "review_count": 0, "community_badges": []}
     assert thread["listing"]["listing_id"] == POTATO
     assert thread["listing"]["photo_url"] == "https://cdn.example.com/potato.jpg"
     assert thread["listing"]["is_available"] is True
