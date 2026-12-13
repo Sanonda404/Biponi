@@ -3,9 +3,16 @@ import basePairs from './translations.json';
 // kept in separate files so the two sides never edit the same JSON.
 import tradePairs from './translations-trade.json';
 import farmerPairs from './translations-farmer.json';
+// Milestone 5: driver, transport and delivery strings (driver dashboard, deliveries, notifications).
+import transportPairs from './translations-transport.json';
 import geography from '../data/bangladesh-map.json';
 export type Language = 'en' | 'bn';
-const pairs: string[][] = [...basePairs, ...(tradePairs as string[][]), ...(farmerPairs as string[][])];
+const pairs: string[][] = [
+  ...basePairs,
+  ...(tradePairs as string[][]),
+  ...(farmerPairs as string[][]),
+  ...(transportPairs as string[][]),
+];
 const entries: [string, string][] = pairs.map(p => [p[0] ?? '', p[1] ?? '']);
 for (const place of [...geography.districts, ...geography.upazilas]) entries.push([place.name, place.bn]);
 // Union names in the supplied gazetteer have no English spelling; use a readable transliteration.

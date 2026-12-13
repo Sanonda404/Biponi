@@ -1,6 +1,6 @@
 import { Routes, Route, Link } from "react-router-dom";
 import { LanguageProvider } from "./components/language-context";
-import { BuyerOnly, GuestOnly, MarketplaceAccess, RegistrationOnly, TradeAccess } from "./components/guard/auth-guards";
+import { BuyerOnly, GuestOnly, MarketplaceAccess, RegistrationOnly, TradeAccess, TransportAccess } from "./components/guard/auth-guards";
 import { MarketplacePage } from "./pages/MarketPlacePage";
 import { CropMapPage } from "./pages/CropMapPage";
 import { LoginPage } from "./pages/LoginPage";
@@ -15,6 +15,8 @@ import { NegotiationPage } from "./pages/NegotiationPage";
 import { OrdersPage } from "./pages/OrdersPage";
 import { OrderPage } from "./pages/OrderPage";
 import { SamplesPage } from "./pages/SamplesPage";
+import { DeliveriesPage } from "./pages/DeliveriesPage";
+import { TransportJobPage } from "./pages/TransportJobPage";
 
 function NotFoundPage() {
   return (
@@ -68,6 +70,11 @@ export default function App() {
           <Route element={<TradeAccess />}>
             <Route path="/negotiations/:threadId" element={<NegotiationPage />} />
             <Route path="/orders/:orderId" element={<OrderPage />} />
+            <Route path="/deliveries" element={<DeliveriesPage />} />
+          </Route>
+          {/* Deliveries (Milestone 5): buyers, farmers and drivers; the backend checks each job */}
+          <Route element={<TransportAccess />}>
+            <Route path="/transport/:jobId" element={<TransportJobPage />} />
           </Route>
         </Route>
         <Route

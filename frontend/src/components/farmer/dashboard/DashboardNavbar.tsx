@@ -8,10 +8,12 @@ import {
   Settings,
   ShoppingBasket,
   Sprout,
+  Truck,
 } from "lucide-react";
 import { useLanguage, LanguageSelect } from "../../language-context";
 import { useAuth } from "../../../hooks/use-auth";
 import { Button } from "../../ui/button";
+import { NotificationBell } from "../../transport/NotificationBell";
 
 interface DashboardNavbarProps {
   onOpenNewListing: () => void;
@@ -65,6 +67,19 @@ export function DashboardNavbar({ onOpenNewListing }: DashboardNavbarProps) {
             </Button>
 
             <Button
+              variant={pathname.startsWith("/deliveries") ? "secondary" : "ghost"}
+              asChild
+            >
+              <Link
+                to="/deliveries"
+                aria-current={pathname.startsWith("/deliveries") ? "page" : undefined}
+              >
+                <Truck />
+                {t("Deliveries")}
+              </Link>
+            </Button>
+
+            <Button
               variant={pathname === "/account" ? "secondary" : "ghost"}
               asChild
             >
@@ -90,6 +105,7 @@ export function DashboardNavbar({ onOpenNewListing }: DashboardNavbarProps) {
             {t("New Listing")}
           </Button>
 
+          <NotificationBell />
           <LanguageSelect />
 
           <Button

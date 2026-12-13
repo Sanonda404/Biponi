@@ -32,18 +32,27 @@ TRADE_MIGRATION = MIGRATIONS / "002_trade_transactions.sql"
 TRADE_ROLLBACK = MIGRATIONS / "002_trade_transactions_rollback.sql"
 LISTING_MIGRATION = MIGRATIONS / "003_listing_details_and_media.sql"
 LISTING_ROLLBACK = MIGRATIONS / "003_listing_details_and_media_rollback.sql"
+TRANSPORT_MIGRATION = MIGRATIONS / "004_transport_and_delivery.sql"
+TRANSPORT_ROLLBACK = MIGRATIONS / "004_transport_and_delivery_rollback.sql"
 
 requires_postgres = pytest.mark.skipif(not PG_URL, reason="BIPONI_PG_TEST_URL not set")
 
-_POSTGIS_SHIM = """
+_POSTGIS_SHIM = r"""
 CREATE FUNCTION public.st_asbinary(bytea) RETURNS bytea LANGUAGE sql IMMUTABLE AS 'SELECT $1';
 CREATE FUNCTION public.st_asewkb(bytea) RETURNS bytea LANGUAGE sql IMMUTABLE AS 'SELECT $1';
 -- ORM inserts wrap geometry/geography values (even NULL) in these. Only NULL is supported
 -- without PostGIS; seed real points with point_sql() instead.
+-- 'SRID=4326;POINT(lng lat)' becomes big-endian WKB; anything else is refused.
 CREATE FUNCTION public.st_geogfromtext(text) RETURNS bytea LANGUAGE plpgsql IMMUTABLE AS $$
+DECLARE
+    parts text[];
 BEGIN
     IF $1 IS NULL THEN RETURN NULL; END IF;
-    RAISE EXCEPTION 'PostGIS is not installed on this test server; use point_sql() for points';
+    parts := regexp_match($1, '^SRID=4326;POINT\(([-0-9.eE]+) ([-0-9.eE]+)\)$');
+    IF parts IS NULL THEN
+        RAISE EXCEPTION 'PostGIS is not installed on this test server; only POINT text is supported';
+    END IF;
+    RETURN '\x00'::bytea || int4send(1) || float8send(parts[1]::float8) || float8send(parts[2]::float8);
 END $$;
 CREATE FUNCTION public.st_geomfromewkt(text) RETURNS bytea LANGUAGE sql IMMUTABLE AS 'SELECT public.st_geogfromtext($1)';
 """
@@ -94,9 +103,11 @@ def build_database(
     rerun_firebase_migration: bool = False,
     apply_trade_migration: bool = True,
     apply_listing_migration: bool | None = None,
+    apply_transport_migration: bool | None = None,
 ) -> None:
-    """Fresh schema: 000 initial schema, seed rows, then 001 (firebase_uid), 002 (trade) and
-    003 (listing description, selling unit, photo metadata). 003 follows 002 unless told otherwise."""
+    """Fresh schema: 000 initial schema, seed rows, then 001 (firebase_uid), 002 (trade),
+    003 (listing description, selling unit, photo metadata) and 004 (transport and delivery).
+    Each of 003 and 004 follows the one before it unless told otherwise."""
     assert_throwaway(engine.url.render_as_string(hide_password=False))
     raw = engine.raw_connection()
     try:
@@ -114,8 +125,11 @@ def build_database(
             conn.execute(migration)  # must be safe to re-run
         if apply_trade_migration:
             conn.execute(TRADE_MIGRATION.read_text(encoding="utf-8"))
-        if apply_trade_migration if apply_listing_migration is None else apply_listing_migration:
+        listing = apply_trade_migration if apply_listing_migration is None else apply_listing_migration
+        if listing:
             conn.execute(LISTING_MIGRATION.read_text(encoding="utf-8"))
+        if listing if apply_transport_migration is None else apply_transport_migration:
+            conn.execute(TRANSPORT_MIGRATION.read_text(encoding="utf-8"))
     finally:
         _release(raw)
 

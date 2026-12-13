@@ -111,7 +111,8 @@ def farmer_listing_views(db: Session, me: UUID, listing_ids: list[UUID]) -> list
                                          SampleRequestStatus.SHIPPED]))
         .group_by(SampleRequest.listing_id))
     confirmed = _count_by_listing(db, select(Order.listing_id, func.count())
-        .where(Order.listing_id.in_(ids), Order.status == OrderStatus.CONFIRMED)
+        .where(Order.listing_id.in_(ids),
+               Order.status.in_([OrderStatus.CONFIRMED, OrderStatus.AWAITING_DRIVER, OrderStatus.IN_TRANSIT]))
         .group_by(Order.listing_id))
     committed = dict(db.execute(select(Order.listing_id, func.sum(Order.quantity_kg))
         .where(Order.listing_id.in_(ids), Order.status != OrderStatus.CANCELLED)
