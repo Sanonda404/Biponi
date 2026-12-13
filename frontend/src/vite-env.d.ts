@@ -11,6 +11,10 @@ interface ImportMetaEnv {
   readonly VITE_API_BASE_URL?: string;
   /** "true" re-enables the mock role/account switcher in the marketplace header. */
   readonly VITE_DEMO_MODE?: string;
+  /** Milestone 6: XYZ satellite tile template ({z} {x} {y}); public URL only, no secret keys. Default: Esri World Imagery. */
+  readonly VITE_SATELLITE_TILE_URL?: string;
+  /** Milestone 6: attribution the satellite provider requires. */
+  readonly VITE_SATELLITE_ATTRIBUTION?: string;
 }
 
 interface ImportMeta {

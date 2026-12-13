@@ -1,8 +1,10 @@
-import { Routes, Route, Link } from "react-router-dom";
+import { lazy, Suspense } from "react";
+import { Routes, Route, Link, Navigate } from "react-router-dom";
 import { LanguageProvider } from "./components/language-context";
+import { ThemedToaster, ThemeProvider } from "./components/theme-provider";
+import { PageLoading } from "./components/intelligence/PageLoading";
 import { BuyerOnly, GuestOnly, MarketplaceAccess, RegistrationOnly, TradeAccess, TransportAccess } from "./components/guard/auth-guards";
 import { MarketplacePage } from "./pages/MarketPlacePage";
-import { CropMapPage } from "./pages/CropMapPage";
 import { LoginPage } from "./pages/LoginPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { ListingDetailPage } from "./pages/ListingDetailPage";
@@ -17,6 +19,11 @@ import { OrderPage } from "./pages/OrderPage";
 import { SamplesPage } from "./pages/SamplesPage";
 import { DeliveriesPage } from "./pages/DeliveriesPage";
 import { TransportJobPage } from "./pages/TransportJobPage";
+
+// Milestone 6: the maps and charts load only when the page is opened.
+const AgriculturalIntelligencePage = lazy(() =>
+  import("./pages/AgriculturalIntelligencePage").then((m) => ({ default: m.AgriculturalIntelligencePage })),
+);
 
 function NotFoundPage() {
   return (
@@ -44,7 +51,9 @@ function NotFoundPage() {
 
 export default function App() {
   return (
+    <ThemeProvider>
     <LanguageProvider>
+      <ThemedToaster />
       <Routes>
         {/* Signed-out visitors only */}
         <Route element={<GuestOnly />}>
@@ -57,7 +66,16 @@ export default function App() {
         {/* Registered farmers, buyers and drivers; provides the marketplace state */}
         <Route element={<MarketplaceAccess />}>
           <Route path="/" element={<MarketplacePage />} />
-          <Route path="/crop-map" element={<CropMapPage />} />
+          {/* Milestone 6: real data replaces the demo crop map; old links land on the new page */}
+          <Route
+            path="/agricultural-intelligence"
+            element={
+              <Suspense fallback={<PageLoading />}>
+                <AgriculturalIntelligencePage />
+              </Suspense>
+            }
+          />
+          <Route path="/crop-map" element={<Navigate to="/agricultural-intelligence" replace />} />
           <Route path="/account" element={<AccountSettingsPage />} />
           {/* Buyer accounts only (the backend enforces the same rule) */}
           <Route element={<BuyerOnly />}>
@@ -96,5 +114,6 @@ export default function App() {
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </LanguageProvider>
+    </ThemeProvider>
   );
 }

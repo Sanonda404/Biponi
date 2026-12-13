@@ -34,6 +34,8 @@ LISTING_MIGRATION = MIGRATIONS / "003_listing_details_and_media.sql"
 LISTING_ROLLBACK = MIGRATIONS / "003_listing_details_and_media_rollback.sql"
 TRANSPORT_MIGRATION = MIGRATIONS / "004_transport_and_delivery.sql"
 TRANSPORT_ROLLBACK = MIGRATIONS / "004_transport_and_delivery_rollback.sql"
+INTELLIGENCE_MIGRATION = MIGRATIONS / "005_agricultural_intelligence_and_tracking.sql"
+INTELLIGENCE_ROLLBACK = MIGRATIONS / "005_agricultural_intelligence_and_tracking_rollback.sql"
 
 requires_postgres = pytest.mark.skipif(not PG_URL, reason="BIPONI_PG_TEST_URL not set")
 
@@ -104,10 +106,12 @@ def build_database(
     apply_trade_migration: bool = True,
     apply_listing_migration: bool | None = None,
     apply_transport_migration: bool | None = None,
+    apply_intelligence_migration: bool | None = None,
 ) -> None:
     """Fresh schema: 000 initial schema, seed rows, then 001 (firebase_uid), 002 (trade),
-    003 (listing description, selling unit, photo metadata) and 004 (transport and delivery).
-    Each of 003 and 004 follows the one before it unless told otherwise."""
+    003 (listing description, selling unit, photo metadata), 004 (transport and delivery) and
+    005 (agricultural intelligence and live tracking). Each of 003, 004 and 005 follows the one
+    before it unless told otherwise."""
     assert_throwaway(engine.url.render_as_string(hide_password=False))
     raw = engine.raw_connection()
     try:
@@ -128,8 +132,11 @@ def build_database(
         listing = apply_trade_migration if apply_listing_migration is None else apply_listing_migration
         if listing:
             conn.execute(LISTING_MIGRATION.read_text(encoding="utf-8"))
-        if listing if apply_transport_migration is None else apply_transport_migration:
+        transport = listing if apply_transport_migration is None else apply_transport_migration
+        if transport:
             conn.execute(TRANSPORT_MIGRATION.read_text(encoding="utf-8"))
+        if transport if apply_intelligence_migration is None else apply_intelligence_migration:
+            conn.execute(INTELLIGENCE_MIGRATION.read_text(encoding="utf-8"))
     finally:
         _release(raw)
 

@@ -8,6 +8,7 @@ import { formatDateTime } from "../../lib/trade-format";
 import type { TransportJobDetail } from "../../lib/transport-types";
 import { DeliveryActions } from "./DeliveryActions";
 import { DeliveryMap } from "./DeliveryMap";
+import { LiveTracking } from "./LiveTracking";
 import { NegotiationPanel } from "./NegotiationPanel";
 import { RouteSummary } from "./TransportJobCard";
 
@@ -64,7 +65,12 @@ export function TransportJobView({ job, onChange }: { job: TransportJobDetail; o
 
       <aside className="space-y-3">
         <h2 className="font-display text-xl font-semibold">{t("Delivery map")}</h2>
-        <DeliveryMap map={job.map} />
+        {/* Milestone 6: live tracking while the delivery is assigned or under way; otherwise the stored points */}
+        {job.status === "assigned" || job.status === "in_progress" ? (
+          <LiveTracking jobId={job.job_id} />
+        ) : (
+          <DeliveryMap map={job.map} />
+        )}
         {job.progress.some((p) => p.note) && (
           <section className="space-y-2 rounded-lg border bg-card p-4 text-sm">
             <h3 className="font-semibold">{t("Driver notes")}</h3>

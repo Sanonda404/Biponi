@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { FlaskConical, Handshake, Loader2, MessagesSquare, ShoppingCart, Tag } from "lucide-react";
 import { useLanguage } from "../language-context";
 import { Button } from "../ui/button";
@@ -227,6 +227,9 @@ export function BuyerTradeActions({ listing }: { listing: ListingDetail }) {
   const { t } = useLanguage();
   const activity = useLiveResource(listing.listing_id, (signal) => tradeApi.myActivity(listing.listing_id, signal));
   const [offerMode, setOfferMode] = useState<OfferMode>(null);
+  // "Make an offer" on a card elsewhere (e.g. the agricultural intelligence page) opens the form here.
+  const routeState = useLocation().state as { offer?: boolean } | null;
+  const [offerRequested, setOfferRequested] = useState(() => routeState?.offer === true);
   const [sampleOpen, setSampleOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const data = activity.state.status === "success" ? activity.state.data : null;
@@ -275,8 +278,11 @@ export function BuyerTradeActions({ listing }: { listing: ListingDetail }) {
           <SuccessNote message={notice} />
           <OfferDialog
             listing={listing}
-            mode={offerMode}
-            onClose={() => setOfferMode(null)}
+            mode={offerMode ?? (offerRequested && !data.open_thread_id ? "offer" : null)}
+            onClose={() => {
+              setOfferMode(null);
+              setOfferRequested(false);
+            }}
             onConflict={activity.refresh}
           />
           <SampleRequestDialog

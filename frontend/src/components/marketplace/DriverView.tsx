@@ -158,7 +158,7 @@ export function DriverProfileCard({ profile, onChanged }: { profile: DriverProfi
         </p>
       )}
       {profile.blockers.length > 0 && (
-        <div role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+        <div role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
           <p className="font-semibold">{t("You cannot receive transport requests yet:")}</p>
           <ul className="mt-1 list-disc pl-5">
             {profile.blockers.map((blocker) => (

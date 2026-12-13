@@ -13,6 +13,7 @@ import type { Order } from "../../lib/trade-types";
 import type { VehicleType } from "../../lib/transport-types";
 import { unitOf } from "../../lib/units";
 import { TransportJobCard } from "./TransportJobCard";
+import { DeliveryPointPicker } from "./DeliveryPointPicker";
 import { jobPath } from "../../lib/transport-format";
 
 const field = "mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm";
@@ -150,6 +151,8 @@ export function OrderTransportSection({ order }: { order: Order }) {
       <h2 id="order-transport" className="font-display text-xl font-semibold">
         {t("Transport and delivery")}
       </h2>
+      {/* Milestone 6: the exact delivery point (buyer chooses; farmer and assigned driver see it) */}
+      {order.status !== "cancelled" && <DeliveryPointPicker orderId={order.order_id} />}
       {body}
     </section>
   );

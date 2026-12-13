@@ -11,6 +11,7 @@ import {
   Truck,
 } from "lucide-react";
 import { useLanguage, LanguageSelect } from "../../language-context";
+import { ThemeToggle } from "../../theme-provider";
 import { useAuth } from "../../../hooks/use-auth";
 import { Button } from "../../ui/button";
 import { NotificationBell } from "../../transport/NotificationBell";
@@ -107,6 +108,7 @@ export function DashboardNavbar({ onOpenNewListing }: DashboardNavbarProps) {
 
           <NotificationBell />
           <LanguageSelect />
+          <ThemeToggle />
 
           <Button
             type="button"
