@@ -164,6 +164,22 @@ class TransportJobStatus(str, Enum):
     COMPLETED = "completed"
     CANCELLED = "cancelled"
 
+# migration 004
+class TransportOfferStatus(str, Enum):
+    PENDING = "pending"
+    COUNTERED = "countered"
+    ACCEPTED = "accepted"
+    REJECTED = "rejected"
+    WITHDRAWN = "withdrawn"
+    CANCELLED = "cancelled"
+
+# migration 004: set by Biponi staff only
+class DriverVerificationStatus(str, Enum):
+    PENDING = "pending"
+    VERIFIED = "verified"
+    REJECTED = "rejected"
+    SUSPENDED = "suspended"
+
 class PaymentType(str, Enum):
     ESCROW_HOLD = "escrow_hold"
     PAYOUT = "payout"

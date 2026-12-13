@@ -12,10 +12,13 @@ import {
   ShoppingBag,
   ShoppingBasket,
   Sprout,
+  Truck,
 } from "lucide-react";
 import { useLanguage, LanguageSelect } from "../../language-context";
+import { ThemeToggle } from "../../theme-provider";
 import { useAuth } from "../../../hooks/use-auth";
 import { Button } from "../../ui/button";
+import { NotificationBell } from "../../transport/NotificationBell";
 
 interface DashboardNavbarProps {
   onOpenNewListing: () => void;
@@ -101,6 +104,41 @@ export function DashboardNavbar({
             aria-label={t("Farmer menu")}
             className="flex flex-wrap items-center gap-1"
           >
+            <Button
+              variant={pathname === "/" ? "secondary" : "ghost"}
+              asChild
+            >
+              <Link to="/" aria-current={pathname === "/" ? "page" : undefined}>
+                <ShoppingBasket />
+                {t("Bazar")}
+              </Link>
+            </Button>
+
+            <Button
+              variant={pathname.startsWith("/deliveries") ? "secondary" : "ghost"}
+              asChild
+            >
+              <Link
+                to="/deliveries"
+                aria-current={pathname.startsWith("/deliveries") ? "page" : undefined}
+              >
+                <Truck />
+                {t("Deliveries")}
+              </Link>
+            </Button>
+
+            <Button
+              variant={pathname === "/account" ? "secondary" : "ghost"}
+              asChild
+            >
+              <Link
+                to="/account"
+                aria-current={pathname === "/account" ? "page" : undefined}
+              >
+                <Settings />
+                {t("Account")}
+              </Link>
+            </Button>
             {navItems.map((item) => {
               const isActive =
                 item.to === "/"
@@ -138,7 +176,9 @@ export function DashboardNavbar({
             {t("New Listing")}
           </Button>
 
+          <NotificationBell />
           <LanguageSelect />
+          <ThemeToggle />
 
           <Button
             type="button"

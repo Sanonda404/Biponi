@@ -3,6 +3,10 @@
 Milestone 3 lets either party cancel a confirmed order (spec D5). Stock goes back to the
 listing exactly once: only the transaction whose conditional UPDATE moves the order from
 confirmed to cancelled restores it.
+
+Milestone 5: an order waiting for its assigned driver (awaiting_driver) can still be
+cancelled; its open or assigned transport is cancelled in the same transaction and kept as
+history. Once the driver has started the delivery, the order can no longer be cancelled.
 """
 
 from __future__ import annotations
@@ -12,9 +16,9 @@ from uuid import UUID
 from sqlalchemy import case, func, literal, or_, select, update
 from sqlalchemy.orm import Session
 
-from src.models.models import Crop, Listing, Offer, Order
+from src.models.models import Crop, Listing, Offer, Order, TransportJob, TransportJobOrder
 from src.models.models import User as UserModel
-from src.schemas.enums import ListingStatus, OrderStatus
+from src.schemas.enums import ListingStatus, OrderStatus, TransportJobStatus
 from src.schemas.trade import (
     Cancellation,
     CancelOrderIn,
@@ -36,6 +40,20 @@ from src.services.trade_common import (
     parties,
     write_transaction,
 )
+from src.services.transport_services import cancel_for_order
+
+# Statuses from which either party may still cancel (no delivery under way).
+CANCELLABLE = (OrderStatus.CONFIRMED, OrderStatus.AWAITING_DRIVER)
+
+
+def _in_delivery(db: Session, order_ids: list[UUID]) -> set[UUID]:
+    """Orders whose driver has started the delivery."""
+    if not order_ids:
+        return set()
+    return set(db.execute(
+        select(TransportJobOrder.order_id).join(TransportJob, TransportJob.job_id == TransportJobOrder.job_id)
+        .where(TransportJobOrder.order_id.in_(order_ids), TransportJob.status == TransportJobStatus.IN_PROGRESS)
+    ).scalars())
 
 
 def _value(enum_or_str) -> str | None:
@@ -67,6 +85,8 @@ def order_views(db: Session, me: UUID, order_ids: list[UUID]) -> list[OrderOut]:
     now = db_clock(db)
     people = parties(db, [row.seller_id if row.buyer_id == me else row.buyer_id for row in rows])
     photos = cover_photos(db, [row.listing_id for row in rows])
+    delivering = _in_delivery(db, list(by_id))
+    cancellable = {s.value for s in CANCELLABLE}
 
     views = []
     for order_id in order_ids:
@@ -96,7 +116,7 @@ def order_views(db: Session, me: UUID, order_ids: list[UUID]) -> list[OrderOut]:
             confirmed_at=row.confirmed_at,
             completed_at=row.completed_at,
             cancellation=cancellation,
-            permissions=OrderPermissions(can_cancel=status == OrderStatus.CONFIRMED.value),
+            permissions=OrderPermissions(can_cancel=status in cancellable and row.order_id not in delivering),
         ))
     return views
 
@@ -123,7 +143,7 @@ def list_orders(db: Session, me: UUID, *, status: OrderStatus | None, page: int,
 
 
 def cancel_order(db: Session, me: UserModel, order_id: UUID, body: CancelOrderIn) -> OrderOut:
-    """S14 / D5: cancel a confirmed order and put its quantity back, exactly once."""
+    """S14 / D5: cancel a confirmed (or awaiting-driver) order and put its quantity back, exactly once."""
     located = db.execute(
         select(Order.listing_id).where(Order.order_id == order_id, _mine(me.user_id))
     ).one_or_none()
@@ -139,11 +159,13 @@ def cancel_order(db: Session, me: UserModel, order_id: UUID, body: CancelOrderIn
         status = _value(order.status)
         if status == OrderStatus.CANCELLED.value:
             return get_order(db, me.user_id, order_id)  # idempotent: nothing changes
-        if status != OrderStatus.CONFIRMED.value:
+        if status not in {s.value for s in CANCELLABLE}:
             raise conflict(E_NOT_CANCELLABLE)
+        # lock order continues: order -> transport_jobs (raises if the delivery has started)
+        cancel_for_order(db, order_id, me.user_id, body.reason)
         cancelled = db.execute(
             update(Order)
-            .where(Order.order_id == order_id, Order.status == OrderStatus.CONFIRMED)
+            .where(Order.order_id == order_id, Order.status.in_(CANCELLABLE))
             .values(status=OrderStatus.CANCELLED, cancelled_at=func.clock_timestamp(),
                     cancelled_by=me.user_id, cancellation_reason=body.reason)
             .returning(Order.quantity_kg)

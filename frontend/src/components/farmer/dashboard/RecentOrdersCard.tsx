@@ -57,7 +57,12 @@ export function RecentOrdersCard({
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="font-medium">
-                      {primaryCrop}{" "}
+                      <Link
+                        to={`/orders/${encodeURIComponent(order.order_id)}`}
+                        className="underline-offset-4 hover:text-primary hover:underline"
+                      >
+                        {primaryCrop}
+                      </Link>{" "}
                       <span className="text-xs font-normal text-muted-foreground">
                         ({secondaryCrop})
                       </span>

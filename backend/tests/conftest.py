@@ -68,6 +68,11 @@ LEGACY_PHONE = "+8801611000005"
 FARMER_2_PHONE = "+8801711000011"
 BUYER_2_PHONE = "+8801811000012"
 BUYER_3_PHONE = "+8801811000013"
+# Milestone 5 transport tests: more drivers.
+DRIVER_2_PHONE = "+8801911000021"
+DRIVER_3_PHONE = "+8801911000022"
+DRIVER_4_PHONE = "+8801911000023"
+DRIVER_5_PHONE = "+8801911000024"
 
 TOKENS = {
     "farmer-token": phone_claims("uid-farmer", FARMER_PHONE),
@@ -80,6 +85,10 @@ TOKENS = {
     "buyer2-token": phone_claims("uid-buyer-2", BUYER_2_PHONE),
     "buyer3-token": phone_claims("uid-buyer-3", BUYER_3_PHONE),
     "legacy-token": phone_claims("uid-legacy", LEGACY_PHONE),
+    "driver2-token": phone_claims("uid-driver-2", DRIVER_2_PHONE),
+    "driver3-token": phone_claims("uid-driver-3", DRIVER_3_PHONE),
+    "driver4-token": phone_claims("uid-driver-4", DRIVER_4_PHONE),
+    "driver5-token": phone_claims("uid-driver-5", DRIVER_5_PHONE),
     "email-token": {
         "uid": "uid-email",
         "email": "someone@example.com",

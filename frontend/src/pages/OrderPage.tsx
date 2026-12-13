@@ -5,6 +5,7 @@ import { useMarket } from "../components/guard/market-context";
 import { useAuth } from "../hooks/use-auth";
 import { ErrorNotice, Notice } from "../components/buyer/ListingResults";
 import { OrderSummary } from "../components/trade/OrderSummary";
+import { OrderTransportSection } from "../components/transport/OrderTransportSection";
 import { TradePageFrame } from "../components/trade/TradePageFrame";
 import { Skeleton } from "../components/ui/skeleton";
 import { useLiveResource } from "../hooks/use-live-resource";
@@ -102,6 +103,12 @@ export function OrderPage() {
       />
     );
   } else {
+    content = (
+      <>
+        <OrderSummary order={order.state.data} onChange={order.setData} onConflict={order.refresh} />
+        <OrderTransportSection key={`${order.state.data.order_id}-${order.state.data.status}`} order={order.state.data} />
+      </>
+    );
     content = (
       <div className="space-y-3">
         <div className="flex items-center justify-between">

@@ -7,7 +7,7 @@ from typing import Any, Optional
 
 from geoalchemy2 import Geography, Geometry
 from sqlalchemy import (
-    ARRAY, BigInteger, Boolean, CheckConstraint, Date, DateTime, Enum, ForeignKey,
+    ARRAY, CHAR, BigInteger, Boolean, CheckConstraint, Date, DateTime, Enum, ForeignKey,
     Identity, Index, Integer, Numeric, SmallInteger, String, Text, UniqueConstraint, func, text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
@@ -27,6 +27,7 @@ from src.schemas.enums import (
     DisputeReason,
     DisputeStatus,
     DriverProfileVehicleType,
+    DriverVerificationStatus,
     FeeLedgerFeeType,
     GroupDealDealType,
     GroupDealMemberStatus,
@@ -56,6 +57,7 @@ from src.schemas.enums import (
     SmsMessageStatus,
     ThreadParticipantRoleInThread,
     TransportJobStatus,
+    TransportOfferStatus,
     UserAccessChannel,
     UserRole,
     UserStatus,
@@ -184,12 +186,33 @@ class BuyerProfile(Base):
 class DriverProfile(Base):
     __tablename__ = "driver_profiles"
 
+    __table_args__ = (
+        # migration 004
+        CheckConstraint("verification_status IN ('pending', 'verified', 'rejected', 'suspended')",
+                        name="ck_driver_profiles_verification_status"),
+        CheckConstraint(
+            "(last_lat IS NULL) = (last_lng IS NULL) AND (last_lat IS NULL) = (last_located_at IS NULL)"
+            " AND (last_lat IS NULL OR last_lat BETWEEN -90 AND 90)"
+            " AND (last_lng IS NULL OR last_lng BETWEEN -180 AND 180)",
+            name="ck_driver_profiles_last_location"),
+    )
+
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True)
     license_no: Mapped[Optional[str]] = mapped_column(String(40), unique=True)
     vehicle_type: Mapped[Optional[DriverProfileVehicleType]] = mapped_column(pg_enum(DriverProfileVehicleType))
     vehicle_reg_no: Mapped[Optional[str]] = mapped_column(String(30), unique=True)
     capacity_kg: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2))
     is_available: Mapped[Optional[bool]] = mapped_column(Boolean, server_default=text("true"))
+    # migration 004. verification_status is staff-managed: never part of a self-service payload.
+    # The last reported position is plain latitude/longitude (a frequently overwritten value,
+    # readable without PostGIS); delivery_progress keeps the per-milestone history.
+    verification_status: Mapped[DriverVerificationStatus] = mapped_column(
+        pg_enum(DriverVerificationStatus), server_default=text("'pending'"), nullable=False)
+    verified_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    last_lat: Mapped[Optional[Decimal]] = mapped_column(Numeric(9, 6))
+    last_lng: Mapped[Optional[Decimal]] = mapped_column(Numeric(9, 6))
+    last_located_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     # relationships
     user: Mapped["User"] = relationship(foreign_keys="DriverProfile.user_id", lazy="raise", back_populates="driver_profile")
@@ -553,6 +576,21 @@ class TransportJob(Base):
 
     __table_args__ = (
         CheckConstraint("load_fill_pct BETWEEN 0 AND 100", name="ck_transport_jobs_load_fill_pct"),
+        # migration 004
+        CheckConstraint("required_vehicle_type IS NULL OR required_vehicle_type IN ('pickup', 'mini_truck', 'truck', 'van')",
+                        name="ck_transport_jobs_required_vehicle_type"),
+        CheckConstraint("pickup_date IS NULL OR expected_delivery_date IS NULL OR pickup_date <= expected_delivery_date",
+                        name="ck_transport_jobs_dates"),
+        CheckConstraint("conditions IS NULL OR char_length(conditions) BETWEEN 1 AND 500",
+                        name="ck_transport_jobs_conditions_length"),
+        CheckConstraint("cancellation_reason IS NULL OR char_length(cancellation_reason) BETWEEN 3 AND 500",
+                        name="ck_transport_jobs_cancellation_reason_length"),
+        CheckConstraint("total_load_kg IS NULL OR total_load_kg > 0", name="ck_transport_jobs_load_positive"),
+        CheckConstraint("(status = 'cancelled') = (cancelled_at IS NOT NULL)",
+                        name="ck_transport_jobs_cancelled_at_matches_status"),
+        Index("ix_transport_jobs_status_created", "status", text("created_at DESC")),
+        Index("ix_transport_jobs_driver_status", "driver_id", "status"),
+        Index("ix_transport_jobs_requested_by", "requested_by", text("created_at DESC")),
     )
 
     job_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
@@ -563,6 +601,22 @@ class TransportJob(Base):
     route_geom: Mapped[Optional[Any]] = mapped_column(Geography(geometry_type='LINESTRING', srid=4326, spatial_index=False))
     scheduled_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     status: Mapped[Optional[TransportJobStatus]] = mapped_column(pg_enum(TransportJobStatus), server_default=text("'open'"))
+    # migration 004
+    requested_by: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    pickup_date: Mapped[Optional[date]] = mapped_column(Date)
+    expected_delivery_date: Mapped[Optional[date]] = mapped_column(Date)
+    required_vehicle_type: Mapped[Optional[DriverProfileVehicleType]] = mapped_column(pg_enum(DriverProfileVehicleType))
+    conditions: Mapped[Optional[str]] = mapped_column(Text)
+    accepted_offer_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("transport_offers.offer_id", ondelete="SET NULL", name="fk_transport_jobs_accepted_offer", use_alter=True))
+    assigned_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    started_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    cancelled_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    cancelled_by: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"))
+    cancellation_reason: Mapped[Optional[str]] = mapped_column(Text)
 
     # relationships
     driver: Mapped[Optional["User"]] = relationship(foreign_keys="TransportJob.driver_id", lazy="raise")
@@ -571,6 +625,10 @@ class TransportJob(Base):
 
 class TransportJobOrder(Base):
     __tablename__ = "transport_job_orders"
+
+    __table_args__ = (
+        Index("ix_transport_job_orders_order", "order_id"),  # migration 004
+    )
 
     job_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("transport_jobs.job_id", ondelete="CASCADE"), primary_key=True)
     order_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("orders.order_id", ondelete="RESTRICT"), primary_key=True)
@@ -587,6 +645,12 @@ class DeliveryProgress(Base):
 
     __table_args__ = (
         CheckConstraint("progress_pct IN (0,25,50,75,100)", name="ck_delivery_progress_progress_pct"),
+        # migration 004: each milestone once per job, always forward from the previous one
+        CheckConstraint("previous_pct IS NULL OR (previous_pct IN (0, 25, 50, 75) AND progress_pct > previous_pct)",
+                        name="ck_delivery_progress_previous_pct"),
+        CheckConstraint("note IS NULL OR char_length(note) BETWEEN 1 AND 500", name="ck_delivery_progress_note_length"),
+        Index("ux_delivery_progress_job_pct", "job_id", "progress_pct", unique=True),
+        Index("ix_delivery_progress_job_reported", "job_id", "reported_at"),
     )
 
     progress_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
@@ -595,9 +659,52 @@ class DeliveryProgress(Base):
     current_location: Mapped[Optional[Any]] = mapped_column(Geography(geometry_type='POINT', srid=4326, spatial_index=False))
     note: Mapped[Optional[str]] = mapped_column(Text)
     reported_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # migration 004
+    driver_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="SET NULL"))
+    previous_pct: Mapped[Optional[int]] = mapped_column(SmallInteger)
 
     # relationships
     job: Mapped["TransportJob"] = relationship(foreign_keys="DeliveryProgress.job_id", lazy="raise", back_populates="delivery_progress")
+
+
+class TransportOffer(Base):
+    """Migration 004: one fare offer or counteroffer in the negotiation between a transport
+    job's requester and one driver. Kept apart from the crop `offers` table on purpose."""
+    __tablename__ = "transport_offers"
+
+    __table_args__ = (
+        CheckConstraint("fare > 0", name="ck_transport_offers_fare"),
+        CheckConstraint("capacity_kg IS NULL OR capacity_kg > 0", name="ck_transport_offers_capacity_kg"),
+        CheckConstraint("vehicle_type IS NULL OR vehicle_type IN ('pickup', 'mini_truck', 'truck', 'van')",
+                        name="ck_transport_offers_vehicle_type"),
+        CheckConstraint("pickup_date IS NULL OR expected_delivery_date IS NULL OR pickup_date <= expected_delivery_date",
+                        name="ck_transport_offers_dates"),
+        CheckConstraint("conditions IS NULL OR char_length(conditions) BETWEEN 1 AND 500",
+                        name="ck_transport_offers_conditions_length"),
+        CheckConstraint("status IN ('pending', 'countered', 'accepted', 'rejected', 'withdrawn', 'cancelled')",
+                        name="ck_transport_offers_status"),
+        Index("ux_transport_offers_one_pending", "job_id", "driver_id", unique=True,
+              postgresql_where=text("status = 'pending'"), sqlite_where=text("status = 'pending'")),
+        Index("ux_transport_offers_one_accepted", "job_id", unique=True,
+              postgresql_where=text("status = 'accepted'"), sqlite_where=text("status = 'accepted'")),
+        Index("ix_transport_offers_job_created", "job_id", "created_at"),
+        Index("ix_transport_offers_driver_created", "driver_id", text("created_at DESC")),
+    )
+
+    offer_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    job_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("transport_jobs.job_id", ondelete="CASCADE"), nullable=False)
+    driver_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"), nullable=False)
+    proposed_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"), nullable=False)
+    parent_offer_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("transport_offers.offer_id", ondelete="SET NULL"))
+    fare: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    vehicle_type: Mapped[Optional[DriverProfileVehicleType]] = mapped_column(pg_enum(DriverProfileVehicleType))
+    capacity_kg: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2))
+    pickup_date: Mapped[Optional[date]] = mapped_column(Date)
+    expected_delivery_date: Mapped[Optional[date]] = mapped_column(Date)
+    conditions: Mapped[Optional[str]] = mapped_column(Text)
+    status: Mapped[TransportOfferStatus] = mapped_column(pg_enum(TransportOfferStatus), server_default=text("'pending'"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    responded_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
 
 
 # ==========================================================================
@@ -865,6 +972,10 @@ class SmsMessage(Base):
 class Notification(Base):
     __tablename__ = "notifications"
 
+    __table_args__ = (
+        Index("ix_notifications_user_sent", "user_id", text("sent_at DESC")),  # migration 004
+    )
+
     notification_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="CASCADE"))
     type: Mapped[Optional[NotificationType]] = mapped_column(pg_enum(NotificationType))
@@ -912,3 +1023,109 @@ class PriceAlert(Base):
     user: Mapped["User"] = relationship(foreign_keys="PriceAlert.user_id", lazy="raise", back_populates="price_alerts")
     crop: Mapped["Crop"] = relationship(foreign_keys="PriceAlert.crop_id", lazy="raise")
     district: Mapped[Optional["District"]] = relationship(foreign_keys="PriceAlert.district_id", lazy="raise")
+
+
+# ==========================================================================
+# M. Milestone 6: historical agricultural statistics and live driver tracking
+#    (migration 005_agricultural_intelligence_and_tracking.sql)
+# ==========================================================================
+class AgriDataSource(Base):
+    """One published dataset (e.g. a BBS yearbook table) imported by
+    scripts/import_historical_production.py. Never filled by the application itself."""
+    __tablename__ = "agri_data_sources"
+
+    __table_args__ = (
+        UniqueConstraint("source_key", name="uq_agri_data_sources_key"),
+        CheckConstraint("publication_year BETWEEN 1970 AND 2100", name="ck_agri_data_sources_year"),
+        CheckConstraint("reference_period ~ '^[0-9]{4}(-[0-9]{2})?$'", name="ck_agri_data_sources_period"),
+        CheckConstraint("geographic_level IN ('district')", name="ck_agri_data_sources_level"),
+        CheckConstraint("file_sha256 ~ '^[0-9a-f]{64}$'", name="ck_agri_data_sources_sha"),
+    )
+
+    source_id: Mapped[int] = mapped_column(Integer, Identity(always=True), primary_key=True)
+    source_key: Mapped[str] = mapped_column(String(80), nullable=False)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    publisher: Mapped[str] = mapped_column(String(200), nullable=False)
+    publication_year: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    reference_period: Mapped[str] = mapped_column(String(20), nullable=False)
+    geographic_level: Mapped[str] = mapped_column(String(20), nullable=False)
+    url: Mapped[Optional[str]] = mapped_column(Text)
+    methodology: Mapped[Optional[str]] = mapped_column(Text)
+    license: Mapped[Optional[str]] = mapped_column(Text)
+    file_sha256: Mapped[str] = mapped_column(CHAR(64), nullable=False)
+    imported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class HistoricalCropProduction(Base):
+    """District-level production from a verified source, in tonnes (never marketplace stock)."""
+    __tablename__ = "historical_crop_production"
+
+    __table_args__ = (
+        UniqueConstraint("source_id", "crop_id", "district_id", "reference_period", "season",
+                         name="uq_historical_crop_production"),
+        CheckConstraint("area_hectares IS NULL OR area_hectares >= 0", name="ck_historical_crop_production_area"),
+        CheckConstraint("production_tonnes >= 0", name="ck_historical_crop_production_tonnes"),
+        CheckConstraint("reference_period ~ '^[0-9]{4}(-[0-9]{2})?$'", name="ck_historical_crop_production_period"),
+        CheckConstraint("season ~ '^[a-z_]{1,40}$'", name="ck_historical_crop_production_season"),
+        Index("ix_historical_crop_production_crop_period", "crop_id", "reference_period"),
+    )
+
+    record_id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    source_id: Mapped[int] = mapped_column(Integer, ForeignKey("agri_data_sources.source_id", ondelete="CASCADE"), nullable=False)
+    crop_id: Mapped[int] = mapped_column(Integer, ForeignKey("crops.crop_id", ondelete="RESTRICT"), nullable=False)
+    district_id: Mapped[int] = mapped_column(Integer, ForeignKey("districts.district_id", ondelete="RESTRICT"), nullable=False)
+    reference_period: Mapped[str] = mapped_column(String(20), nullable=False)
+    season: Mapped[str] = mapped_column(String(40), server_default=text("'all'"), nullable=False)
+    area_hectares: Mapped[Optional[Decimal]] = mapped_column(Numeric(14, 2))
+    production_tonnes: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+
+
+class DeliveryTracking(Base):
+    """Live location sharing for one delivery, by its assigned driver, with consent."""
+    __tablename__ = "delivery_tracking"
+
+    __table_args__ = (
+        CheckConstraint("status IN ('active', 'paused', 'stopped')", name="ck_delivery_tracking_status"),
+        CheckConstraint("stop_reason IS NULL OR stop_reason IN ('driver', 'delivered', 'cancelled')",
+                        name="ck_delivery_tracking_stop_reason"),
+        CheckConstraint("(status = 'stopped') = (stopped_at IS NOT NULL)", name="ck_delivery_tracking_stopped"),
+        CheckConstraint(
+            "(last_lat IS NULL) = (last_lng IS NULL) AND (last_lat IS NULL) = (last_reported_at IS NULL)"
+            " AND (last_lat IS NULL OR last_lat BETWEEN -90 AND 90)"
+            " AND (last_lng IS NULL OR last_lng BETWEEN -180 AND 180)"
+            " AND (last_accuracy_m IS NULL OR last_accuracy_m >= 0)",
+            name="ck_delivery_tracking_last_location"),
+    )
+
+    job_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("transport_jobs.job_id", ondelete="CASCADE"), primary_key=True)
+    driver_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    consent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    paused_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    stopped_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    stop_reason: Mapped[Optional[str]] = mapped_column(String(20))
+    last_lat: Mapped[Optional[Decimal]] = mapped_column(Numeric(9, 6))
+    last_lng: Mapped[Optional[Decimal]] = mapped_column(Numeric(9, 6))
+    last_accuracy_m: Mapped[Optional[Decimal]] = mapped_column(Numeric(8, 1))
+    last_reported_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class DriverLocationPing(Base):
+    """A short movement trail for an active delivery; deleted when sharing ends."""
+    __tablename__ = "driver_location_pings"
+
+    __table_args__ = (
+        CheckConstraint("lat BETWEEN -90 AND 90 AND lng BETWEEN -180 AND 180 AND (accuracy_m IS NULL OR accuracy_m >= 0)",
+                        name="ck_driver_location_pings_position"),
+        Index("ix_driver_location_pings_job_recorded", "job_id", text("recorded_at DESC")),
+    )
+
+    ping_id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    job_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("transport_jobs.job_id", ondelete="CASCADE"), nullable=False)
+    driver_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"), nullable=False)
+    lat: Mapped[Decimal] = mapped_column(Numeric(9, 6), nullable=False)
+    lng: Mapped[Decimal] = mapped_column(Numeric(9, 6), nullable=False)
+    accuracy_m: Mapped[Optional[Decimal]] = mapped_column(Numeric(8, 1))
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)

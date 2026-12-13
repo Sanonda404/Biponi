@@ -56,7 +56,7 @@ def trade_summary(db: Session, me: UserModel) -> TradeSummary:
     active_orders = db.execute(
         select(func.count()).select_from(Order).where(
             (Order.buyer_id == me.user_id) | (Order.farmer_id == me.user_id),
-            Order.status == OrderStatus.CONFIRMED,
+            Order.status.in_([OrderStatus.CONFIRMED, OrderStatus.AWAITING_DRIVER, OrderStatus.IN_TRANSIT]),
         )
     ).scalar_one()
     samples_awaiting = 0

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { FlaskConical, Handshake, Loader2, LogOut, MapPin, MessagesSquare, Settings, ShoppingBasket, Sprout, UserRound } from "lucide-react";
+import { FlaskConical, Handshake, LayoutDashboard, Loader2, LogOut, MapPin, MessagesSquare, Settings, ShoppingBasket, Sprout, Truck, UserRound } from "lucide-react";
+import { ThemeToggle } from "../theme-provider";
 import { Button } from "../ui/button";
 import { people, type Role } from "../../lib/market";
 import { roleInfo } from "../marketplace/constants";
@@ -10,6 +11,7 @@ import { useAuth } from "../../hooks/use-auth";
 import { useLiveResource } from "../../hooks/use-live-resource";
 import { tradeApi } from "../../lib/trade-api";
 import { badgeCount } from "../../lib/trade-format";
+import { NotificationBell } from "../transport/NotificationBell";
 
 export function MarketplaceHeader() {
   const { t } = useLanguage();
@@ -19,6 +21,8 @@ export function MarketplaceHeader() {
   const Icon = roleInfo[role].icon;
   // Live buyer pages exist only for a real buyer account (not a demo identity).
   const liveBuyer = account.role === "buyer" && me.id === account.id;
+  const liveDriver = account.role === "driver" && me.id === account.id;
+  const live = me.id === account.id;
   const { pathname } = useLocation();
   // Waiting offers and unread messages, refreshed every minute (buyers; farmers get theirs from their nav).
   const summary = useLiveResource(liveBuyer ? "trade-summary" : null, (signal) => tradeApi.summary(signal), {
@@ -29,6 +33,21 @@ export function MarketplaceHeader() {
       ? badgeCount(summary.state.data.offers_awaiting_me + summary.state.data.unread_messages)
       : null;
   const isActive = (to: string) => (to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(`${to}/`));
+  const menu = liveBuyer
+    ? [
+        { to: "/", label: "Marketplace", icon: <ShoppingBasket />, badge: null },
+        { to: "/negotiations", label: "Negotiations", icon: <MessagesSquare />, badge: waiting },
+        { to: "/orders", label: "Orders", icon: <Handshake />, badge: null },
+        { to: "/deliveries", label: "Deliveries", icon: <Truck />, badge: null },
+        { to: "/samples", label: "Samples", icon: <FlaskConical />, badge: null },
+        { to: "/account", label: "Account", icon: <Settings />, badge: null },
+      ]
+    : liveDriver
+      ? [
+          { to: "/", label: "Dashboard", icon: <LayoutDashboard />, badge: null },
+          { to: "/account", label: "Account", icon: <Settings />, badge: null },
+        ]
+      : [];
 
   async function handleLogout() {
     if (signingOut) return;
@@ -55,15 +74,9 @@ export function MarketplaceHeader() {
         </Link>
 
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          {liveBuyer && (
-            <nav aria-label={t("Buyer menu")} className="flex flex-wrap items-center gap-1">
-              {[
-                { to: "/", label: "Marketplace", icon: <ShoppingBasket />, badge: null },
-                { to: "/negotiations", label: "Negotiations", icon: <MessagesSquare />, badge: waiting },
-                { to: "/orders", label: "Orders", icon: <Handshake />, badge: null },
-                { to: "/samples", label: "Samples", icon: <FlaskConical />, badge: null },
-                { to: "/account", label: "Account", icon: <Settings />, badge: null },
-              ].map((item) => (
+          {menu.length > 0 && (
+            <nav aria-label={t(liveDriver ? "Driver menu" : "Buyer menu")} className="flex flex-wrap items-center gap-1">
+              {menu.map((item) => (
                 <Button key={item.to} variant={isActive(item.to) ? "secondary" : "ghost"} asChild>
                   <Link to={item.to} aria-current={isActive(item.to) ? "page" : undefined}>
                     {item.icon}
@@ -80,15 +93,20 @@ export function MarketplaceHeader() {
               ))}
             </nav>
           )}
-          {role !== "driver" && (
-            <Button variant="outline" asChild>
-              <Link to="/crop-map">
-                <MapPin />
-                {t("ফসল মানচিত্র")}
-              </Link>
-            </Button>
-          )}
+          {/* Milestone 6: agricultural intelligence (maps, analysis, local listings) for every role */}
+          <Button variant={isActive("/agricultural-intelligence") ? "secondary" : "outline"} asChild>
+            <Link
+              to="/agricultural-intelligence"
+              aria-current={isActive("/agricultural-intelligence") ? "page" : undefined}
+            >
+              <MapPin />
+              <span className="hidden sm:inline">{t("Crop intelligence")}</span>
+              <span className="sr-only sm:hidden">{t("Crop intelligence")}</span>
+            </Link>
+          </Button>
+          {live && <NotificationBell />}
           <LanguageSelect />
+          <ThemeToggle />
 
           {demoMode && (
             <>
