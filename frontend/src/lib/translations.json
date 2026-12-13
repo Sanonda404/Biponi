@@ -1794,5 +1794,369 @@
   [
     "This vehicle registration number is already registered.",
     "এই গাড়ির নিবন্ধন নম্বরটি আগেই নিবন্ধিত।"
+  ],
+  [
+    "Account",
+    "অ্যাকাউন্ট"
+  ],
+  [
+    "Account settings",
+    "অ্যাকাউন্ট সেটিংস"
+  ],
+  [
+    "Account type",
+    "অ্যাকাউন্টের ধরন"
+  ],
+  [
+    "All crops",
+    "সব ফসল"
+  ],
+  [
+    "All districts",
+    "সব জেলা"
+  ],
+  [
+    "All upazilas",
+    "সব উপজেলা"
+  ],
+  [
+    "Available crops",
+    "বিক্রির জন্য ফসল"
+  ],
+  [
+    "Available from",
+    "পাওয়া যাবে"
+  ],
+  [
+    "Available now",
+    "এখন আছে"
+  ],
+  [
+    "Back to marketplace",
+    "বাজারে ফিরে যান"
+  ],
+  [
+    "Buy fresh produce straight from farms. Compare prices, check quality and see where each harvest comes from.",
+    "সরাসরি খামার থেকে তাজা ফসল কিনুন। দাম মিলিয়ে দেখুন, মান যাচাই করুন এবং প্রতিটি ফসল কোথা থেকে আসছে জানুন।"
+  ],
+  [
+    "Buyer accounts only",
+    "শুধু ক্রেতা অ্যাকাউন্টের জন্য"
+  ],
+  [
+    "Buyer dashboard",
+    "ক্রেতার ড্যাশবোর্ড"
+  ],
+  [
+    "Buyer menu",
+    "ক্রেতার মেনু"
+  ],
+  [
+    "Choose a valid buyer type.",
+    "সঠিক ক্রেতার ধরন বেছে নিন।"
+  ],
+  [
+    "Clear search",
+    "খোঁজা মুছুন"
+  ],
+  [
+    "Clear search and filters",
+    "খোঁজা ও ফিল্টার মুছুন"
+  ],
+  [
+    "Collection point",
+    "সংগ্রহ কেন্দ্র"
+  ],
+  [
+    "Complete your business details",
+    "আপনার ব্যবসার তথ্য পূরণ করুন"
+  ],
+  [
+    "Could not load crops",
+    "ফসলের তালিকা আনা যায়নি"
+  ],
+  [
+    "Could not load this listing",
+    "এই ফসলের তথ্য আনা যায়নি"
+  ],
+  [
+    "Crop categories",
+    "ফসলের ধরন"
+  ],
+  [
+    "Currently closed",
+    "এখন বন্ধ"
+  ],
+  [
+    "Find crops",
+    "ফসল খুঁজুন"
+  ],
+  [
+    "Fruits",
+    "ফল"
+  ],
+  [
+    "Go to your dashboard",
+    "আপনার ড্যাশবোর্ডে যান"
+  ],
+  [
+    "Grade",
+    "গ্রেড"
+  ],
+  [
+    "Grains",
+    "শস্য"
+  ],
+  [
+    "Harvested",
+    "তোলা হয়েছে"
+  ],
+  [
+    "Keep your business details up to date for farmers and deliveries.",
+    "কৃষক ও ডেলিভারির সুবিধার জন্য আপনার ব্যবসার তথ্য হালনাগাদ রাখুন।"
+  ],
+  [
+    "Listed on",
+    "পোস্টের তারিখ"
+  ],
+  [
+    "Listing not available",
+    "ফসলটি পাওয়া যাচ্ছে না"
+  ],
+  [
+    "Listing photos",
+    "ফসলের ছবি"
+  ],
+  [
+    "Loading crops…",
+    "ফসল লোড হচ্ছে…"
+  ],
+  [
+    "Loading listing…",
+    "তথ্য লোড হচ্ছে…"
+  ],
+  [
+    "Location",
+    "অবস্থান"
+  ],
+  [
+    "Location filters are unavailable right now.",
+    "এই মুহূর্তে এলাকা অনুযায়ী খোঁজা যাচ্ছে না।"
+  ],
+  [
+    "Location filters will appear once district and union data has been added.",
+    "জেলা ও ইউনিয়নের তথ্য যোগ হলে এলাকা অনুযায়ী খোঁজা যাবে।"
+  ],
+  [
+    "Location not set",
+    "অবস্থান দেওয়া হয়নি"
+  ],
+  [
+    "Member since",
+    "সদস্য হয়েছেন"
+  ],
+  [
+    "Near you",
+    "আপনার কাছাকাছি"
+  ],
+  [
+    "Newest listings",
+    "নতুন পোস্ট আগে"
+  ],
+  [
+    "Next",
+    "পরের পাতা"
+  ],
+  [
+    "No crops are listed yet",
+    "এখনো কোনো ফসল পোস্ট করা হয়নি"
+  ],
+  [
+    "No crops match your search",
+    "আপনার খোঁজার সাথে কোনো ফসল মেলেনি"
+  ],
+  [
+    "Not specified",
+    "উল্লেখ নেই"
+  ],
+  [
+    "Offer ends",
+    "অফার শেষ"
+  ],
+  [
+    "Open in map",
+    "মানচিত্রে দেখুন"
+  ],
+  [
+    "Ordering and price negotiation are coming soon. For now, use these details to compare harvests.",
+    "অর্ডার ও দরদাম শিগগিরই আসছে। আপাতত এই তথ্য দিয়ে ফসল মিলিয়ে দেখুন।"
+  ],
+  [
+    "Page",
+    "পাতা"
+  ],
+  [
+    "Pagination",
+    "পাতা বদল"
+  ],
+  [
+    "Personal details",
+    "ব্যক্তিগত তথ্য"
+  ],
+  [
+    "Previous",
+    "আগের পাতা"
+  ],
+  [
+    "Price: High to Low",
+    "দাম: বেশি থেকে কম"
+  ],
+  [
+    "Price: Low to High",
+    "দাম: কম থেকে বেশি"
+  ],
+  [
+    "Pulses",
+    "ডাল"
+  ],
+  [
+    "Quality grade",
+    "মানের গ্রেড"
+  ],
+  [
+    "Recently added",
+    "সম্প্রতি যোগ হয়েছে"
+  ],
+  [
+    "Save changes",
+    "পরিবর্তন সংরক্ষণ করুন"
+  ],
+  [
+    "Saving…",
+    "সংরক্ষণ হচ্ছে…"
+  ],
+  [
+    "Search",
+    "খুঁজুন"
+  ],
+  [
+    "Search crops",
+    "ফসল খুঁজুন"
+  ],
+  [
+    "Search crops, e.g. potato",
+    "ফসল খুঁজুন, যেমন আলু"
+  ],
+  [
+    "Search results",
+    "খোঁজার ফলাফল"
+  ],
+  [
+    "Show crops near me",
+    "আমার কাছের ফসল দেখান"
+  ],
+  [
+    "Show photo",
+    "ছবি দেখান"
+  ],
+  [
+    "Sort by",
+    "সাজান"
+  ],
+  [
+    "Spices",
+    "মসলা"
+  ],
+  [
+    "The business name is too long.",
+    "ব্যবসার নাম অনেক বড়।"
+  ],
+  [
+    "The delivery address is too long.",
+    "ডেলিভারির ঠিকানা অনেক বড়।"
+  ],
+  [
+    "The farmer has not set a location for this listing.",
+    "কৃষক এই ফসলের অবস্থান দেননি।"
+  ],
+  [
+    "The trade license number is too long.",
+    "ট্রেড লাইসেন্স নম্বর অনেক বড়।"
+  ],
+  [
+    "This listing was not found or is no longer available.",
+    "এই ফসলটি পাওয়া যায়নি অথবা আর বিক্রির জন্য নেই।"
+  ],
+  [
+    "This page is only available to buyer accounts.",
+    "এই পাতা শুধু ক্রেতা অ্যাকাউন্টের জন্য।"
+  ],
+  [
+    "Total harvest",
+    "মোট ফসল"
+  ],
+  [
+    "Trade licence",
+    "ট্রেড লাইসেন্স"
+  ],
+  [
+    "Try another crop name, a different category or a wider area.",
+    "অন্য ফসলের নাম, অন্য ধরন বা আরও বড় এলাকা দিয়ে খুঁজুন।"
+  ],
+  [
+    "Ungraded",
+    "গ্রেড নেই"
+  ],
+  [
+    "Upcoming harvest",
+    "আসন্ন ফসল"
+  ],
+  [
+    "Vegetables",
+    "সবজি"
+  ],
+  [
+    "Verified farmer",
+    "যাচাই করা কৃষক"
+  ],
+  [
+    "Video",
+    "ভিডিও"
+  ],
+  [
+    "View details",
+    "বিস্তারিত দেখুন"
+  ],
+  [
+    "Welcome,",
+    "স্বাগতম,"
+  ],
+  [
+    "When farmers post their harvests, they will appear here. Please check back soon.",
+    "কৃষকেরা ফসল পোস্ট করলে এখানে দেখা যাবে। কিছুক্ষণ পরে আবার দেখুন।"
+  ],
+  [
+    "Your account has been saved.",
+    "আপনার অ্যাকাউন্ট সংরক্ষণ করা হয়েছে।"
+  ],
+  [
+    "Your buyer profile",
+    "আপনার ক্রেতা প্রোফাইল"
+  ],
+  [
+    "Your name is too long.",
+    "আপনার নাম অনেক বড়।"
+  ],
+  [
+    "Your phone number and account type cannot be changed. To sell crops, register a separate farmer account with another phone number.",
+    "ফোন নম্বর ও অ্যাকাউন্টের ধরন বদলানো যায় না। ফসল বিক্রি করতে অন্য ফোন নম্বর দিয়ে আলাদা কৃষক অ্যাকাউন্ট খুলুন।"
+  ],
+  [
+    "active listings",
+    "টি সক্রিয় পোস্ট"
+  ],
+  [
+    "per kg",
+    "প্রতি কেজি"
   ]
 ]

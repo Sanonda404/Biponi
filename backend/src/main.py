@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from src.core.config import get_config
 from src.core.firebase import FirebaseConfigurationError, get_firebase_app
 from src.routers.auth_router import router as auth_router
+from src.routers.listing_router import router as listing_router
 from src.routers.farmer_router import router as farmer_router
 from src.routers.crop_router import router as crop_router
 
@@ -50,5 +51,7 @@ def health_check():
 
 app.include_router(router)
 app.include_router(auth_router)
+app.include_router(listing_router)
+
 app.include_router(farmer_router)
 app.include_router(crop_router)

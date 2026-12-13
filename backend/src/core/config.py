@@ -3,10 +3,14 @@ from functools import lru_cache
 
 from dotenv import load_dotenv
 
-# Local development origins plus the deployed frontend. Override with CORS_ORIGINS.
+# Local development origins plus the deployed frontend. Override with CORS_ORIGINS
+# (a comma-separated list that REPLACES these defaults, so include every origin you need).
+# Vite serves on 5173 and moves to 5174 when 5173 is busy; 4173 is `vite preview`.
 DEFAULT_CORS_ORIGINS = (
     "http://localhost:5173",
     "http://127.0.0.1:5173",
+    "http://localhost:5174",
+    "http://127.0.0.1:5174",
     "http://localhost:4173",
     "http://127.0.0.1:4173",
     "https://biponi-phi.vercel.app",
