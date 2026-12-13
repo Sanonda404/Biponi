@@ -17,6 +17,7 @@ import { formatQuantity, perUnitLabel, unitOf } from "../../lib/units";
 import { ListingDescription } from "../listing/ListingDescription";
 import { ListingStatusBadge } from "../listing/ListingStatusBadge";
 import { ListingPhoto } from "./ListingPhoto";
+import { ReputationInline } from "../reviews/ReputationInline";
 
 /**
  * One listing in the marketplace grid. The whole card is the target (the "View details" link
@@ -71,6 +72,14 @@ export function ListingCard({ listing, returnState }: { listing: ListingCardData
                 <BadgeCheck className="size-3.5 shrink-0 text-primary" aria-label={t("Verified farmer")} />
               )}
             </p>
+            {/* Milestone 7: the whole card is a link, so the badge explanation is its description */}
+            <ReputationInline
+              className="mt-1"
+              average={listing.farmer.avg_rating}
+              count={listing.farmer.review_count}
+              badges={listing.farmer.community_badges}
+              interactive={false}
+            />
           </div>
           <p className="shrink-0 text-right text-lg font-semibold leading-tight text-primary">
             {t(formatTaka(listing.asking_price_per_kg))}

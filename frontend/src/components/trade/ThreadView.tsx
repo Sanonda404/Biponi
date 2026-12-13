@@ -24,6 +24,7 @@ import { ChatPanel } from "./ChatPanel";
 import { OfferCard, OfferHistory } from "./OfferCard";
 import { OfferForm } from "./OfferForm";
 import { ActionError, ListingRefSummary, PartyLine, SuccessNote, TradeStatusBadge } from "./TradeBits";
+import { ReputationDialog } from "../reviews/ReputationPanel";
 
 type Confirm = "accept" | "reject" | "withdraw" | "close" | null;
 
@@ -144,7 +145,19 @@ export function ThreadView({
             <ListingRefSummary listing={thread.listing} />
             <TradeStatusBadge kind="thread" status={thread.status} />
           </div>
-          <PartyLine party={thread.counterparty} role={roleLabel(counterpartyRole)} />
+          <PartyLine
+            party={thread.counterparty}
+            role={roleLabel(counterpartyRole)}
+            reviews={
+              // Buyers can open the farmer's reviews through the listing (the backend checks it).
+              myRole === "buyer" ? (
+                <ReputationDialog
+                  subject={{ kind: "listing", listing_id: thread.listing.listing_id }}
+                  name={thread.counterparty.full_name}
+                />
+              ) : undefined
+            }
+          />
           <div className="flex flex-wrap gap-2">
             {myRole === "buyer" && thread.listing.is_available && (
               <Button variant="outline" size="sm" asChild>

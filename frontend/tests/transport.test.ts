@@ -287,7 +287,9 @@ test("without permissions the negotiation has no action buttons", () => {
     })),
     permissions: noPermissions,
   };
-  assert.deepEqual(buttons(render(h(NegotiationPanel, { job, onChange: noop }))), []);
+  // Milestone 7: "Driver reviews" only opens the driver's reputation (read-only, changes nothing).
+  const actions = buttons(render(h(NegotiationPanel, { job, onChange: noop }))).filter((label) => label !== "Driver reviews");
+  assert.deepEqual(actions, []);
 });
 
 test("a prospective driver gets the first-offer form", () => {

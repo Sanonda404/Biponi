@@ -11,12 +11,20 @@ import { DeliveryMap } from "./DeliveryMap";
 import { LiveTracking } from "./LiveTracking";
 import { NegotiationPanel } from "./NegotiationPanel";
 import { RouteSummary } from "./TransportJobCard";
+import { OrderReviewsSection } from "../reviews/OrderReviewsSection";
+import { ReputationDialog } from "../reviews/ReputationPanel";
 
 /** One transport job for whoever may see it: route, status, map, actions and negotiation. */
 export function TransportJobView({ job, onChange }: { job: TransportJobDetail; onChange: (job: TransportJobDetail) => void }) {
   const { t } = useLanguage();
   const party = job.my_relation === "buyer" || job.my_relation === "farmer";
+  // Reviews and reputation links: the order's buyer and farmer, and the driver who carries it.
+  const involved = party || (job.my_relation === "driver" && job.assigned_to_me);
   const cancellation = job.cancellation;
+  const partyReviews = (role: "farmer" | "buyer", name: string) =>
+    involved && job.my_relation !== role ? (
+      <ReputationDialog subject={{ kind: "order", order_id: job.order.order_id, role, job_id: job.job_id }} name={name} />
+    ) : undefined;
 
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -24,8 +32,8 @@ export function TransportJobView({ job, onChange }: { job: TransportJobDetail; o
         <section className="space-y-4 rounded-lg border bg-card p-4 sm:p-5">
           <RouteSummary job={job} />
           <div className="grid gap-2 sm:grid-cols-2">
-            <PartyLine party={job.order.farmer} role="Farmer" />
-            <PartyLine party={job.order.buyer} role="Buyer" />
+            <PartyLine party={job.order.farmer} role="Farmer" reviews={partyReviews("farmer", job.order.farmer.full_name)} />
+            <PartyLine party={job.order.buyer} role="Buyer" reviews={partyReviews("buyer", job.order.buyer.full_name)} />
           </div>
           <dl className="grid gap-3 sm:grid-cols-3">
             {job.requested_by && <Detail label="Requested by">{t(job.requested_by === "buyer" ? "Buyer" : "Farmer")}</Detail>}
@@ -38,6 +46,9 @@ export function TransportJobView({ job, onChange }: { job: TransportJobDetail; o
             </Detail>
           )}
           <DeliveryStatus job={job} />
+          {party && job.driver && (
+            <ReputationDialog subject={{ kind: "job", job_id: job.job_id }} name={job.driver.full_name} label="Driver reviews" />
+          )}
           <DeliveryActions job={job} onChange={onChange} />
           {party && (
             <Button variant="ghost" size="sm" asChild>
@@ -58,6 +69,11 @@ export function TransportJobView({ job, onChange }: { job: TransportJobDetail; o
               <Detail label="Reason">{cancellation.reason ?? "—"}</Detail>
             </dl>
           </section>
+        )}
+
+        {/* Milestone 7: review this delivery (driver <-> buyer and farmer), once it is completed */}
+        {involved && job.driver && (
+          <OrderReviewsSection key={`${job.job_id}-${job.status}`} orderId={job.order.order_id} jobId={job.job_id} />
         )}
 
         <NegotiationPanel job={job} onChange={onChange} />

@@ -3,7 +3,7 @@ import { Routes, Route, Link, Navigate } from "react-router-dom";
 import { LanguageProvider } from "./components/language-context";
 import { ThemedToaster, ThemeProvider } from "./components/theme-provider";
 import { PageLoading } from "./components/intelligence/PageLoading";
-import { GuestOnly, MarketplaceAccess, RegistrationOnly, TradeAccess, TransportAccess } from "./components/guard/auth-guards";
+import { AdminAccess, GuestOnly, MarketplaceAccess, RegistrationOnly, TradeAccess, TransportAccess } from "./components/guard/auth-guards";
 import { MarketplacePage } from "./pages/MarketPlacePage";
 import { LoginPage } from "./pages/LoginPage";
 import { RegisterPage } from "./pages/RegisterPage";
@@ -19,6 +19,11 @@ import { OrderPage } from "./pages/OrderPage";
 import { SamplesPage } from "./pages/SamplesPage";
 import { DeliveriesPage } from "./pages/DeliveriesPage";
 import { TransportJobPage } from "./pages/TransportJobPage";
+import { ReputationPage } from "./pages/ReputationPage";
+import { ReviewPage } from "./pages/ReviewPage";
+
+// Milestone 7: the moderation dashboard is only for moderators; load it on demand.
+const AdminReviewsPage = lazy(() => import("./pages/AdminReviewsPage").then((m) => ({ default: m.AdminReviewsPage })));
 
 // Milestone 6: the maps and charts load only when the page is opened.
 const AgriculturalIntelligencePage = lazy(() =>
@@ -77,6 +82,9 @@ export default function App() {
           />
           <Route path="/crop-map" element={<Navigate to="/agricultural-intelligence" replace />} />
           <Route path="/account" element={<AccountSettingsPage />} />
+          {/* Milestone 7: own reputation and single reviews (farmers, buyers and drivers; the backend checks each review) */}
+          <Route path="/reputation" element={<ReputationPage />} />
+          <Route path="/reviews/:reviewId" element={<ReviewPage />} />
           {/* Shared by buyers and farmers: each sees only their own records (enforced by the backend) */}
           <Route element={<TradeAccess />}>
             {/* Buyers: the listing with offer, sample and order actions. Farmers: their own
@@ -93,6 +101,17 @@ export default function App() {
             <Route path="/transport/:jobId" element={<TransportJobPage />} />
             <Route path="/samples" element={<SamplesPage />} />
           </Route>
+        </Route>
+        {/* Milestone 7: review moderation (admin accounts only; the backend checks every request) */}
+        <Route element={<AdminAccess />}>
+          <Route
+            path="/admin/reviews"
+            element={
+              <Suspense fallback={<PageLoading />}>
+                <AdminReviewsPage />
+              </Suspense>
+            }
+          />
         </Route>
         <Route
           path="/farmer-dashboard"

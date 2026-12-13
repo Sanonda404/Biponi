@@ -4,6 +4,7 @@
 
 import { addDays, dhakaToday, toHundredths } from "./trade-format";
 import { TRANSPORT_LIMITS } from "./transport-types";
+import { reviewNotificationTarget } from "./review-format";
 import type {
   DeliveryMap,
   DriverBlocker,
@@ -244,7 +245,8 @@ export const jobPath = (jobId: string) => `/transport/${encodeURIComponent(jobId
 /** Where a notification leads (only references the app knows how to open). */
 export function notificationTarget(note: Pick<Notification, "ref_type" | "ref_id">): string | null {
   if (note.ref_type === "transport_job" && note.ref_id) return jobPath(note.ref_id);
-  return null;
+  // Milestone 7: new reviews and responses open the review; badge changes open the reputation page.
+  return reviewNotificationTarget(note);
 }
 
 /** The browser's current position, only when the driver allows it and it is in Bangladesh. */

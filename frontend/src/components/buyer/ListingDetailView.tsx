@@ -24,6 +24,8 @@ import { formatQuantity, perUnitLabel, unitOf } from "../../lib/units";
 import { ListingDescription } from "../listing/ListingDescription";
 import { ListingImageGallery } from "../listing/ListingImageGallery";
 import { ListingStatusBadge } from "../listing/ListingStatusBadge";
+import { ReputationDialog } from "../reviews/ReputationPanel";
+import { TrustBadges } from "../reviews/TrustBadge";
 
 const mapUrl = ({ lat, lng }: Coordinates) =>
   `https://www.google.com/maps/search/?api=1&query=${lat.toFixed(6)},${lng.toFixed(6)}`;
@@ -150,6 +152,12 @@ export function ListingDetailView({ listing, actions }: { listing: ListingDetail
                 {t(rating.toFixed(1))} / {t(5)}
               </span>
             )}
+            {/* Milestone 7: number of reviews, opening the farmer's reviews (checked by the backend) */}
+            <ReputationDialog
+              subject={{ kind: "listing", listing_id: listing.listing_id }}
+              name={listing.farmer.full_name}
+              count={listing.farmer.review_count}
+            />
             {listing.farmer.member_since && (
               <span>
                 {t("Member since")} {t(formatDate(listing.farmer.member_since))}
@@ -160,6 +168,11 @@ export function ListingDetailView({ listing, actions }: { listing: ListingDetail
               {t(`${listing.farmer.active_listings} active listings`)}
             </span>
           </div>
+          {listing.farmer.community_badges && listing.farmer.community_badges.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              <TrustBadges badges={listing.farmer.community_badges} />
+            </div>
+          )}
         </Panel>
 
         <Panel title={t("Location")} icon={<MapPin className="size-4" />}>

@@ -9,6 +9,7 @@ import { formatDateTime, roleLabel } from "../../lib/trade-format";
 import type { Order } from "../../lib/trade-types";
 import { CancelOrderDialog } from "./CancelOrderDialog";
 import { Detail, ListingRefSummary, PartyLine, SuccessNote, TradeStatusBadge } from "./TradeBits";
+import { ReputationDialog } from "../reviews/ReputationPanel";
 
 /** Status steps a Milestone 3 order can show; later steps arrive with Milestone 4. */
 const STEPS = ["confirmed", "awaiting_driver", "in_transit", "delivered", "completed"] as const;
@@ -67,7 +68,16 @@ export function OrderSummary({
           <ListingRefSummary listing={order.listing} />
           <TradeStatusBadge kind="order" status={order.status} />
         </div>
-        <PartyLine party={order.counterparty} role={roleLabel(counterpartyRole)} />
+        <PartyLine
+          party={order.counterparty}
+          role={roleLabel(counterpartyRole)}
+          reviews={
+            <ReputationDialog
+              subject={{ kind: "order", order_id: order.order_id, role: counterpartyRole }}
+              name={order.counterparty.full_name}
+            />
+          }
+        />
         <OrderStatusTrack order={order} />
         <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           <Detail label="Quantity">{t(formatQuantity(order.quantity_kg, unitOf(order.listing)))}</Detail>

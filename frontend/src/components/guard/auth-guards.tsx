@@ -34,7 +34,7 @@ export function AuthLoadingScreen() {
   );
 }
 
-function SignOutButton() {
+export function SignOutButton() {
   const { t } = useLanguage();
   const { logout } = useAuth();
   const [busy, setBusy] = useState(false);
@@ -152,7 +152,13 @@ function MarketplaceShell() {
         <p className="mt-2 text-sm text-muted-foreground">
           {t("This account type is not available in the marketplace app.")}
         </p>
-        <div className="mt-6 flex justify-center">
+        <div className="mt-6 flex flex-wrap justify-center gap-2">
+          {/* Milestone 7: moderators work in the review moderation dashboard */}
+          {user.role === "admin" && (
+            <Button asChild>
+              <Link to="/admin/reviews">{t("Open review moderation")}</Link>
+            </Button>
+          )}
           <SignOutButton />
         </div>
       </StatusShell>
@@ -172,6 +178,39 @@ export function MarketplaceAccess() {
       <MarketplaceShell />
     </AreaGuard>
   );
+}
+
+/**
+ * Moderator pages (Milestone 7): signed in AND an admin account. The role comes from the
+ * backend account (never from the browser), and every moderation API checks it again.
+ */
+export function AdminAccess() {
+  return (
+    <AreaGuard area="app">
+      <AdminOnly />
+    </AreaGuard>
+  );
+}
+
+function AdminOnly() {
+  const { t } = useLanguage();
+  const { state } = useAuth();
+  const user = state.status === "authenticated" ? state.user : null;
+  if (!user) return null;
+  if (user.role !== "admin") {
+    return (
+      <StatusShell>
+        <h1 className="font-display text-2xl font-semibold">{t("Moderators only")}</h1>
+        <p className="mt-2 text-sm text-muted-foreground">{t("This page is only available to Biponi moderators.")}</p>
+        <div className="mt-6 flex justify-center">
+          <Button asChild>
+            <Link to="/">{t("Go to your dashboard")}</Link>
+          </Button>
+        </div>
+      </StatusShell>
+    );
+  }
+  return <Outlet />;
 }
 
 /**

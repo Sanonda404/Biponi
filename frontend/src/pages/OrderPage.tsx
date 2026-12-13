@@ -7,6 +7,7 @@ import { ErrorNotice, Notice } from "../components/buyer/ListingResults";
 import { OrderSummary } from "../components/trade/OrderSummary";
 import { OrderTransportSection } from "../components/transport/OrderTransportSection";
 import { TradePageFrame } from "../components/trade/TradePageFrame";
+import { OrderReviewsSection } from "../components/reviews/OrderReviewsSection";
 import { Skeleton } from "../components/ui/skeleton";
 import { useLiveResource } from "../hooks/use-live-resource";
 import { ApiError } from "../lib/api";
@@ -118,6 +119,8 @@ export function OrderPage() {
           onConflict={order.refresh}
         />
         <OrderTransportSection key={`${order.state.data.order_id}-${order.state.data.status}`} order={order.state.data} />
+        {/* Milestone 7: who can be reviewed for this order, and why not yet */}
+        <OrderReviewsSection key={`reviews-${order.state.data.order_id}-${order.state.data.status}`} orderId={order.state.data.order_id} />
       </div>
     );
   }

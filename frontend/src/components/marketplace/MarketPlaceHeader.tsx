@@ -13,6 +13,7 @@ import {
   Settings,
   ShoppingBasket,
   Sprout,
+  Star,
   Truck,
   UserRound,
 } from "lucide-react";
@@ -334,6 +335,16 @@ function AccountMenu() {
           </div>
         </div>
         <div className="border-t p-1">
+          {live && (
+            <Link
+              to="/reputation"
+              onClick={() => setOpen(false)}
+              className="flex min-h-10 items-center gap-3 rounded px-3 text-sm font-medium hover:bg-muted [&_svg]:size-4 [&_svg]:text-muted-foreground"
+            >
+              <Star />
+              {t("My reputation")}
+            </Link>
+          )}
           {live && (
             <Link
               to="/account"
