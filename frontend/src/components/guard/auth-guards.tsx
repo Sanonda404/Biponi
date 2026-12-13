@@ -223,6 +223,20 @@ export function TradeAccess() {
   );
 }
 
+/**
+ * Delivery pages (Milestone 5): buyers, farmers and drivers. The backend decides which jobs
+ * each account may open (parties of the order, the assigned driver, drivers offering on it).
+ */
+export function TransportAccess() {
+  return (
+    <RoleOnly
+      roles={["buyer", "farmer", "driver"]}
+      title="Delivery pages"
+      body="This page is only available to buyers, farmers and drivers."
+    />
+  );
+}
+
 /** Farmer-only pages (mounted by the farmer side under /farmer/...). */
 export function FarmerOnly() {
   return <RoleOnly roles={["farmer"]} title="Farmer accounts only" body="This page is only available to farmer accounts." />;

@@ -540,7 +540,8 @@ def test_cancel_restores_stock_exactly_once(trade):
 def test_later_stage_orders_cannot_be_cancelled(trade):
     client, Session = trade
     order = _order(client)
-    for status in ("in_transit", "completed", "delivered", "awaiting_driver", "disputed"):
+    # awaiting_driver stays cancellable since Milestone 5 (see test_transport_postgres.py).
+    for status in ("in_transit", "completed", "delivered", "disputed"):
         sql(Session, "UPDATE orders SET status = :s WHERE order_id = :o", s=status, o=order["order_id"])
         view = call(client, "GET", f"/api/orders/{order['order_id']}", B).json()
         assert view["permissions"]["can_cancel"] is False

@@ -6,7 +6,7 @@ import { VoiceAssistant } from "../components/voice-assistant";
 import { BuyerShell } from "../components/buyer/BuyerShell";
 import { BuyerDashboard } from "../components/buyer/BuyerDashboard";
 import { BuyerView } from "../components/marketplace/BuyerView";
-import { DriverView } from "../components/marketplace/DriverView";
+import { DemoDriverNotice, DriverView } from "../components/marketplace/DriverView";
 import { FarmerView } from "../components/marketplace/FarmerView";
 import { MarketplaceHeader } from "../components/marketplace/MarketPlaceHeader";
 import { MarketplaceHero } from "../components/marketplace/MarketPlaceHero";
@@ -40,6 +40,18 @@ export function MarketplacePage() {
     );
   }
 
+  // A signed-in driver gets the live driver dashboard (Milestone 5); nothing here is mock data.
+  if (role === "driver" && me.id === account.id) {
+    return (
+      <BuyerShell>
+        <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+          <DriverView />
+        </main>
+        <VoiceAssistant key={role} role={role} />
+      </BuyerShell>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-background">
       <MarketplaceHeader />
@@ -60,7 +72,7 @@ export function MarketplacePage() {
           />
         )}
         {role === "driver" && (
-          <DriverView key={me.id} listings={listings} me={me} update={update} />
+          <DemoDriverNotice />
         )}
       </main>
 

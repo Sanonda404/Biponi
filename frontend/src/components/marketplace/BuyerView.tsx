@@ -24,7 +24,7 @@ import {
   type Listing,
   type Person,
 } from "../../lib/market";
-import { DeliveryStatus } from "./DeliveryStatus";
+import { DemoDeliveryStatus } from "./DemoDeliveryStatus";
 import { OrderHeader } from "./OrderHeader";
 import { PurchaseForm } from "./PurchaseForm";
 
@@ -199,7 +199,7 @@ export function BuyerView({ listings, me, update }: BuyerViewProps) {
             <article key={o.id} className="rounded-lg border bg-card p-4">
               <OrderHeader listing={l} offer={o} />
               <div className="mt-3">
-                <DeliveryStatus listing={l} offer={o} me={me} update={update} />
+                <DemoDeliveryStatus listing={l} offer={o} me={me} update={update} />
               </div>
             </article>
           ))}

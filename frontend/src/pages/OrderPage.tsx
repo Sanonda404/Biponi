@@ -4,6 +4,7 @@ import { useLanguage } from "../components/language-context";
 import { useMarket } from "../components/guard/market-context";
 import { ErrorNotice, Notice } from "../components/buyer/ListingResults";
 import { OrderSummary } from "../components/trade/OrderSummary";
+import { OrderTransportSection } from "../components/transport/OrderTransportSection";
 import { TradePageFrame } from "../components/trade/TradePageFrame";
 import { Skeleton } from "../components/ui/skeleton";
 import { useLiveResource } from "../hooks/use-live-resource";
@@ -40,7 +41,12 @@ export function OrderPage() {
     const notFound = order.state.error instanceof ApiError && [404, 422].includes(order.state.error.status);
     content = notFound ? missing : <ErrorNotice error={order.state.error} onRetry={order.reload} title="Could not load this order" />;
   } else {
-    content = <OrderSummary order={order.state.data} onChange={order.setData} onConflict={order.refresh} />;
+    content = (
+      <>
+        <OrderSummary order={order.state.data} onChange={order.setData} onConflict={order.refresh} />
+        <OrderTransportSection key={`${order.state.data.order_id}-${order.state.data.status}`} order={order.state.data} />
+      </>
+    );
   }
 
   return (

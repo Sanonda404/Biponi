@@ -20,7 +20,7 @@ import {
   type Listing,
   type Person,
 } from "../../lib/market";
-import { DeliveryStatus } from "./DeliveryStatus";
+import { DemoDeliveryStatus } from "./DemoDeliveryStatus";
 import { OrderHeader } from "./OrderHeader";
 
 interface FarmerViewProps {
@@ -134,7 +134,7 @@ export function FarmerView({ listings, me, update, add }: FarmerViewProps) {
                     />
                   </>
                 )}
-                <DeliveryStatus listing={l} offer={o} me={me} update={update} />
+                <DemoDeliveryStatus listing={l} offer={o} me={me} update={update} />
               </article>
             ))}
             {samples.map(({ l, s }) => (
