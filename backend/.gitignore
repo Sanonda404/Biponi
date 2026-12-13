@@ -11,3 +11,4 @@
 *serviceAccount*.json
 *.pem
 *.p12
+.secret

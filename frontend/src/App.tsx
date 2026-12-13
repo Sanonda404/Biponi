@@ -1,12 +1,15 @@
 import { Routes, Route, Link } from "react-router-dom";
 import { LanguageProvider } from "./components/language-context";
-import { BuyerOnly, GuestOnly, MarketplaceAccess, RegistrationOnly } from "./components/auth-guards";
+import { BuyerOnly, GuestOnly, MarketplaceAccess, RegistrationOnly } from "./components/guard/auth-guards";
 import { MarketplacePage } from "./pages/MarketPlacePage";
 import { CropMapPage } from "./pages/CropMapPage";
 import { LoginPage } from "./pages/LoginPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { ListingDetailPage } from "./pages/ListingDetailPage";
 import { AccountSettingsPage } from "./pages/AccountSettingsPage";
+import { FarmerDashboardPage } from "./pages/FarmerDashboardPage";
+import { FarmersOnly } from "./components/guard/FarmersOnly";
+import { ListingsPage } from "./pages/ListingPage";
 
 function NotFoundPage() {
   return (
@@ -54,6 +57,22 @@ export default function App() {
             <Route path="/account" element={<AccountSettingsPage />} />
           </Route>
         </Route>
+        <Route
+          path="/farmer-dashboard"
+          element={
+            <FarmersOnly>
+              <FarmerDashboardPage />
+            </FarmersOnly>
+          }
+        />
+        <Route
+          path="/listings"
+          element={
+            <FarmersOnly>
+              <ListingsPage/>
+            </FarmersOnly>
+          }
+        />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </LanguageProvider>

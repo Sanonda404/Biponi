@@ -1,7 +1,7 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
-import { initialListings } from "./mock-data";
-import { people, rememberPerson, type Listing, type Person } from "../lib/market";
-import { DEMO_MODE } from "../lib/account";
+import { initialListings } from "../mock-data";
+import { people, rememberPerson, type Listing, type Person } from "../../lib/market";
+import { DEMO_MODE } from "../../lib/account";
 
 /**
  * Marketplace state for the signed-in account.

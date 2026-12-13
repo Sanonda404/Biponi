@@ -1,3 +1,5 @@
+from pydantic import BaseModel, Field, ConfigDict
+from typing import Any
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints
 from typing import Annotated, Any, Literal
 from uuid import UUID
@@ -99,6 +101,8 @@ class FarmerProfile(BaseModel):
     land_size_decimal: Decimal | None = None
     main_crops: list[str] | None = None
     uses_informal_credit: bool | None = None
+    
+    model_config = ConfigDict(from_attributes=True)
 
 
 class BuyerProfileFields(BaseModel):

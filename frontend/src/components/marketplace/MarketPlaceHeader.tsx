@@ -5,7 +5,7 @@ import { Button } from "../ui/button";
 import { people, type Role } from "../../lib/market";
 import { roleInfo } from "../marketplace/constants";
 import { LanguageSelect, useLanguage } from '../language-context';
-import { useMarket } from "../market-context";
+import { useMarket } from "../guard/market-context";
 import { useAuth } from "../../hooks/use-auth";
 
 export function MarketplaceHeader() {

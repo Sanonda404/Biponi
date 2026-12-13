@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import { AlertTriangle, Loader2, LogOut, RefreshCw, Sprout } from "lucide-react";
-import { Button } from "./ui/button";
-import { useLanguage } from "./language-context";
-import { MarketProvider, useMarket } from "./market-context";
-import { useAuth } from "../hooks/use-auth";
-import { isMarketRole, personFromAccount } from "../lib/account";
-import { decideRoute, safeReturnPath, LOGIN_PATH, type RouteArea } from "../lib/auth-routing";
+import { Button } from "../ui/button";
+import { useLanguage } from "../language-context";
+import { MarketProvider } from "./market-context";
+import { useAuth } from "../../hooks/use-auth";
+import { isMarketRole, personFromAccount } from "../../lib/account";
+import { decideRoute, safeReturnPath, LOGIN_PATH, type RouteArea } from "../../lib/auth-routing";
+import { useMarket } from "./market-context";
 
 function StatusShell({ children }: { children: ReactNode }) {
   return (
@@ -116,6 +117,7 @@ export function RegistrationOnly() {
     </AreaGuard>
   );
 }
+
 
 function MarketplaceShell() {
   const { t, setLanguage } = useLanguage();

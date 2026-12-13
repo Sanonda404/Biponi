@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { onIdTokenChanged, signOut } from "firebase/auth";
-import { auth } from "../lib/firebase";
-import { authApi, type AuthUserResponse } from "../lib/api";
-import { AuthContext, type AuthContextValue, type AuthState } from "../hooks/use-auth";
+import { auth } from "../../lib/firebase";
+import { authApi, type AuthUserResponse } from "../../lib/api";
+import { AuthContext, type AuthContextValue, type AuthState } from "../../hooks/use-auth";
 
 const SESSION_ERROR = "Something went wrong. Please try again.";
 

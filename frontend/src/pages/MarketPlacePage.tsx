@@ -1,6 +1,6 @@
 import { Sprout } from "lucide-react";
 import { useLanguage } from "../components/language-context";
-import { useMarket } from "../components/market-context";
+import { useMarket } from "../components/guard/market-context";
 import type { UpdateFn } from "../components/market-ui";
 import { VoiceAssistant } from "../components/voice-assistant";
 import { BuyerShell } from "../components/buyer/BuyerShell";
