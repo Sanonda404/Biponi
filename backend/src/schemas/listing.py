@@ -1,4 +1,4 @@
-from pydantic import BaseModel,Field
+from pydantic import BaseModel,Field, ConfigDict
 from decimal import Decimal
 from uuid import UUID
 from src.schemas.enums import(
@@ -14,7 +14,6 @@ from typing import Any
 
 class ListingCreate(BaseModel):
     """Payload to insert into `listings`."""
-    farmer_id: UUID
     crop_id: int
     union_id: int | None = None
     collection_point_id: UUID | None = None
@@ -40,6 +39,8 @@ class Listing(BaseModel):
     expires_at: datetime | None = None
     status: ListingStatus | None = None
     created_at: datetime | None = None
+    
+    model_config = ConfigDict(from_attributes=True)
 
 class ListingMediaCreate(BaseModel):
     """Payload to insert into `listing_media`."""

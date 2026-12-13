@@ -1,5 +1,5 @@
 import { ShoppingBag } from "lucide-react";
-import type { RecentOrderItem } from "../../types/types";
+import type { RecentOrderItem } from "../../../types/types";
 
 interface RecentOrdersCardProps {
   orders: RecentOrderItem[];

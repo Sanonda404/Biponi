@@ -1,5 +1,5 @@
 import { TrendingUp } from "lucide-react";
-import type { MarketPriceSnapshot } from "../../types/types";
+import type { MarketPriceSnapshot } from "../../../types/types";
 
 interface MarketPricesCardProps {
   prices: MarketPriceSnapshot[];

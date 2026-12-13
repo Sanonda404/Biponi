@@ -62,7 +62,6 @@ def create_session(
     Idempotent: safe to call on every app start / token change.
     """
     user = resolve_user_from_claims(db, identity)
-    print(f"Resolved user: {user}")
     if user is None:
         return SessionResponse(status="needs_registration", phone=identity.phone)
     profile = get_user_profile(db, user)

@@ -8,7 +8,7 @@ import {
   Star,
   Truck,
 } from "lucide-react";
-import type { DashboardSummary } from "../../types/types";
+import type { DashboardSummary } from "../../../types/types";
 
 interface DashboardStatsGridProps {
   summary: DashboardSummary;

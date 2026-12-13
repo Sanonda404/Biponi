@@ -293,10 +293,11 @@ def get_dashboard_summary(farmer_id: UUID, current_user: User, db: Session) -> F
 
 
 
-def create_new_listing(payload: ListingCreate, db : Session)->Listing:
+def create_new_listing(payload: ListingCreate, farmer_id: UUID, db : Session)->Listing:
     
     #create new listing
     new_listing = ListingModel(
+        farmer_id = farmer_id,
         **payload.model_dump()
     )
 
@@ -307,11 +308,11 @@ def create_new_listing(payload: ListingCreate, db : Session)->Listing:
     return Listing.model_validate(new_listing)
 
 
-def get_listings_by_farmer(farmer_id: str, db: Session) -> List[Listing]:
+def get_listings_by_farmer(farmer_id: UUID, db: Session) -> List[Listing]:
     listings = db.query(ListingModel).filter(ListingModel.farmer_id == farmer_id).all()
     return [Listing.model_validate(listing) for listing in listings]
 
-def update_existing_listing(farmer_id: str, listing_id: str, payload: ListingCreate, db: Session) -> Listing:
+def update_existing_listing(farmer_id: UUID, listing_id: UUID, payload: ListingCreate, db: Session) -> Listing:
     # Fetch the existing listing
     existing_listing = db.query(ListingModel).filter(
         ListingModel.farmer_id == farmer_id,
@@ -328,5 +329,21 @@ def update_existing_listing(farmer_id: str, listing_id: str, payload: ListingCre
 
     db.commit()
     db.refresh(existing_listing)
+
+    return Listing.model_validate(existing_listing)
+
+def delete_existing_listing(farmer_id: UUID, listing_id: UUID, db: Session) -> Listing:
+    # Fetch the existing listing
+    existing_listing = db.query(ListingModel).filter(
+        ListingModel.farmer_id == farmer_id,
+        ListingModel.listing_id == listing_id
+    ).first()
+
+    if not existing_listing:
+        raise HTTPException(status_code=404, detail="Listing not found")
+
+    # Delete the listing
+    db.delete(existing_listing)
+    db.commit()
 
     return Listing.model_validate(existing_listing)

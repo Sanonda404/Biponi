@@ -11,6 +11,7 @@ import { LoginPage } from "./pages/LoginPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { FarmerDashboardPage } from "./pages/FarmerDashboardPage";
 import { FarmersOnly } from "./components/guard/FarmersOnly";
+import { ListingsPage } from "./pages/ListingPage";
 
 function NotFoundPage() {
   return (
@@ -54,10 +55,18 @@ export default function App() {
           <Route path="/crop-map" element={<CropMapPage />} />
         </Route>
         <Route
-          path="/farmer/dashboard"
+          path="/farmer-dashboard"
           element={
             <FarmersOnly>
               <FarmerDashboardPage />
+            </FarmersOnly>
+          }
+        />
+        <Route
+          path="/listings"
+          element={
+            <FarmersOnly>
+              <ListingsPage/>
             </FarmersOnly>
           }
         />

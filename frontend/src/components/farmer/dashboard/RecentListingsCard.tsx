@@ -1,5 +1,5 @@
 import { Sprout } from "lucide-react";
-import type { ActiveListingItem } from "../../types/types";
+import type { ActiveListingItem } from "../../../types/types";
 
 interface RecentListingsCardProps {
   listings: ActiveListingItem[];

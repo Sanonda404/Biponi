@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 from src.schemas.enums import(
     CropCategory,
     CropDefaultUnit,
@@ -26,6 +26,7 @@ class Crop(BaseModel):
     season_start_month: int | None = None
     season_end_month: int | None = None
     perishability_days: int | None = None
+    model_config = ConfigDict(from_attributes=True)
 
 class InputItemCreate(BaseModel):
     """Payload to insert into `input_items`."""
