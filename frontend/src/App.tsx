@@ -60,14 +60,17 @@ export default function App() {
           {/* Buyer accounts only (the backend enforces the same rule) */}
           <Route element={<BuyerOnly />}>
             <Route path="/listings/:listingId" element={<ListingDetailPage />} />
-            <Route path="/negotiations" element={<NegotiationsPage />} />
-            <Route path="/orders" element={<OrdersPage />} />
-            <Route path="/samples" element={<SamplesPage />} />
+            
+            
+            
           </Route>
           {/* Shared by buyers and farmers: each sees only their own records (enforced by the backend) */}
           <Route element={<TradeAccess />}>
+            <Route path="/negotiations" element={<NegotiationsPage />} />
+            <Route path="/orders" element={<OrdersPage />} />
             <Route path="/negotiations/:threadId" element={<NegotiationPage />} />
             <Route path="/orders/:orderId" element={<OrderPage />} />
+            <Route path="/samples" element={<SamplesPage />} />
           </Route>
         </Route>
         <Route

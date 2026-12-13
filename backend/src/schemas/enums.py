@@ -87,6 +87,7 @@ class SellingUnit(str, Enum):
     """Unit a listing is sold in (migration 003). Quantities, offers and prices all use it."""
     KG = "kg"
     PIECE = "piece"
+    MAUND = "maund"
 
 class ListingMediaMediaType(str, Enum):
     PHOTO = "photo"

@@ -233,7 +233,6 @@ def _status_value(value: Any) -> str | None:
 LISTING_REF_COLUMNS = (
     Listing.listing_id,
     Listing.farmer_id.label("listing_farmer_id"),
-    Listing.grade.label("listing_grade"),
     Listing.asking_price_per_kg,
     Listing.available_qty_kg,
     Listing.status.label("listing_status"),
@@ -261,10 +260,9 @@ def listing_ref(row: Any, now: datetime, photos: dict[UUID, str | None]) -> List
     return ListingRef(
         listing_id=row.listing_id,
         crop=crop_summary(row),
-        grade=row.listing_grade,
         asking_price_per_kg=row.asking_price_per_kg,
         available_qty_kg=row.available_qty_kg,
-        selling_unit=unit_of(row),
+        selling_unit=row.selling_unit,
         status=effective_listing_status(row, now),
         is_available=is_listing_available(row, now),
         photo_url=photos.get(row.listing_id),

@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, PlainSerializer
 # The dashboard's TypeScript types read these as numbers (it formats them with toFixed and
 # toLocaleString), so they are JSON numbers here, not the two-place strings of the trade API.
 Num = Annotated[Decimal, PlainSerializer(float, return_type=float, when_used="json")]
-SellingUnitName = Literal["kg", "piece"]
+SellingUnitName = Literal["kg", "piece", "maund"]
 
 
 class DashboardSummary(BaseModel):

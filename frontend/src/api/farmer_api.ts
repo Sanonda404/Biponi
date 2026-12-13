@@ -3,6 +3,7 @@ import type {
   ActiveListingItem,
   CreateListingRequest,
   Crop,
+  CropLookupOrCreateInput,
   CropQueryParams,
   FarmerDashboardQueryParams,
   FarmerDashboardResponse,
@@ -102,6 +103,13 @@ export const farmerApi = {
     return apiRequest<Crop[]>(buildCropsPath(params), {
       method: "GET",
       signal,
+    });
+  },
+
+  createCrop(input: CropLookupOrCreateInput): Promise<Crop> {
+    return apiRequest<Crop>("/api/crops", {
+      method: "POST",
+      body: input,
     });
   },
 

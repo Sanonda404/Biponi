@@ -1,23 +1,35 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Loader2, Package, RefreshCw, Sprout } from "lucide-react";
-import { useLanguage, LanguageSelect } from "../components/language-context";
+import { ArrowLeft, Loader2, Package, RefreshCw } from "lucide-react";
+import { useLanguage } from "../components/language-context";
 import { Button } from "../components/ui/button";
+import { useAuth } from "../hooks/use-auth";
 import { farmerApi } from "../api/farmer_api";
 import { getApiErrorMessage } from "../api/api";
-import type { Crop, ListingResponse, ListingStatus } from "../types/farmer";
+import type {
+  ActiveListingItem,
+  Crop,
+  ListingResponse,
+  ListingStatus,
+} from "../types/farmer";
+import { DashboardNavbar } from "../components/farmer/dashboard/DashboardNavbar";
+import { CreateListingModal } from "../components/farmer/dashboard/CreateListingModal";
 import { ListingsFilterBar } from "../components/farmer/listings/ListingsFilterBar";
 import { ListingItemCard } from "../components/farmer/listings/ListingItemCard";
 import { cancelledVersion, replaceListing } from "../lib/farmer-listings";
 
 export function ListingsPage() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const locale = language === "bn" ? "bn-BD" : "en-BD";
+  const { state: authState } = useAuth();
 
   const [listings, setListings] = useState<ListingResponse[]>([]);
   const [crops, setCrops] = useState<Crop[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+
   // Listings with a cancellation in flight: a second click never sends a second request.
   const cancelling = useRef(new Set<string>());
   const [error, setError] = useState("");
@@ -27,6 +39,9 @@ export function ListingsPage() {
   const [cropFilter, setCropFilter] = useState("");
   const [unionFilter, setUnionFilter] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+
+  const defaultUnionId =
+    authState.status === "authenticated" ? authState.user.union_id : null;
 
   const loadData = useCallback(async (isManualRefresh = false) => {
     if (isManualRefresh) {
@@ -44,11 +59,12 @@ export function ListingsPage() {
       setListings(listingItems);
       setCrops(cropItems);
     } catch (err) {
-      setError(getApiErrorMessage(err, "Failed to load listings."));
+      setError(getApiErrorMessage(err, t("Failed to load listings.")));
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -114,15 +130,49 @@ export function ListingsPage() {
       // Keep it in the list, now cancelled (the server's copy), so the history stays visible.
       setListings((prev) => {
         const previous = prev.find((item) => item.listing_id === listingId);
-        return previous ? replaceListing(prev, cancelledVersion(previous, answer)) : prev;
+        return previous
+          ? replaceListing(prev, cancelledVersion(previous, answer))
+          : prev;
       });
     } catch (err) {
       // Nothing changed on the server: the listing keeps its status.
-      setError(getApiErrorMessage(err, t("Failed to cancel the listing. Please try again.")));
+      setError(
+        getApiErrorMessage(
+          err,
+          t("Failed to cancel the listing. Please try again."),
+        ),
+      );
     } finally {
       cancelling.current.delete(listingId);
       setDeletingId((current) => (current === listingId ? null : current));
     }
+  }
+
+  function handleListingCreated(created: ActiveListingItem) {
+    const newRecord: ListingResponse = {
+      listing_id: created.listing_id,
+      farmer_id:
+        authState.status === "authenticated" ? authState.user.user_id : "",
+      crop_id: created.crop_id,
+      crop: {
+        crop_id: created.crop_id,
+        name_en: created.crop_name_en,
+        name_bn: created.crop_name_bn,
+        default_unit: cropMap.get(created.crop_id)?.default_unit ?? "kg",
+      },
+      union_id: defaultUnionId,
+      collection_point_id: null,
+      quantity_kg: created.quantity_kg,
+      available_qty_kg: created.available_qty_kg,
+      asking_price_per_kg: created.asking_price_per_kg,
+      harvest_date: created.harvest_date,
+      available_from: null,
+      expires_at: created.expires_at,
+      status: (created.status as ListingStatus) ?? "active",
+      created_at: new Date().toISOString(),
+    };
+
+    setListings((prev) => [newRecord, ...prev]);
   }
 
   function handleResetFilters() {
@@ -134,34 +184,19 @@ export function ListingsPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="sticky top-0 z-20 border-b bg-card/95 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <Link
-            to="/"
-            className="flex items-center gap-2.5 text-primary"
-            aria-label={t("Biponi home")}
-          >
-            <span className="flex size-10 items-center justify-center rounded-md bg-primary text-primary-foreground">
-              <Sprout className="size-6" />
-            </span>
-            <span className="font-display text-3xl font-bold">
-              {t("Biponi")}
-            </span>
-          </Link>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <LanguageSelect />
-            <Button variant="outline" asChild>
-              <Link to="/farmer-dashboard">
-                <ArrowLeft />
-                {t("Dashboard")}
-              </Link>
-            </Button>
-          </div>
-        </div>
-      </header>
+      <DashboardNavbar onOpenNewListing={() => setCreateOpen(true)} />
 
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
+        <div>
+          <Link
+            to="/farmer-dashboard"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline"
+          >
+            <ArrowLeft className="size-4" />
+            {t("Back to dashboard")}
+          </Link>
+        </div>
+
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="flex items-center gap-1.5 text-xs font-medium text-primary">
@@ -172,7 +207,8 @@ export function ListingsPage() {
               {t("All Listings")}
             </h1>
             <p className="mt-1 text-xs text-muted-foreground">
-              {t("Showing")} {filteredListings.length} {t("of")} {listings.length}{" "}
+              {t("Showing")} {filteredListings.length.toLocaleString(locale)}{" "}
+              {t("of")} {listings.length.toLocaleString(locale)}{" "}
               {t("listings")}
             </p>
           </div>
@@ -183,7 +219,9 @@ export function ListingsPage() {
             disabled={refreshing}
             onClick={() => void loadData(true)}
           >
-            <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} />
+            <RefreshCw
+              className={`size-4 ${refreshing ? "animate-spin" : ""}`}
+            />
             {refreshing ? t("Refreshing...") : t("Refresh")}
           </Button>
         </div>
@@ -234,6 +272,13 @@ export function ListingsPage() {
           </div>
         )}
       </main>
+
+      <CreateListingModal
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        defaultUnionId={defaultUnionId}
+        onCreated={handleListingCreated}
+      />
     </div>
   );
 }

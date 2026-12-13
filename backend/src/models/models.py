@@ -278,13 +278,9 @@ class Listing(Base):
     quantity_kg: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     available_qty_kg: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     asking_price_per_kg: Mapped[Decimal] = mapped_column(Numeric(10, 2))
-    grade: Mapped[Optional[ListingGrade]] = mapped_column(pg_enum(ListingGrade))
     harvest_date: Mapped[Optional[date]] = mapped_column(Date)
     available_from: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
-    # Kept for the schema; the app no longer writes or shows it (map positions come from the union's area).
-    location: Mapped[Optional[Any]] = mapped_column(Geography(geometry_type='POINT', srid=4326, spatial_index=False))
-    created_via: Mapped[Optional[ListingCreatedVia]] = mapped_column(pg_enum(ListingCreatedVia))
     status: Mapped[Optional[ListingStatus]] = mapped_column(pg_enum(ListingStatus), server_default=text("'active'"))
     created_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), server_default=func.now())
     # migration 003. The *_kg amount columns hold amounts in this unit; it never changes.

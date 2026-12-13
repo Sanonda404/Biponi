@@ -2,6 +2,7 @@ import { useParams } from "react-router-dom";
 import { SearchX } from "lucide-react";
 import { useLanguage } from "../components/language-context";
 import { useMarket } from "../components/guard/market-context";
+import { useAuth } from "../hooks/use-auth";
 import { ErrorNotice, Notice } from "../components/buyer/ListingResults";
 import { OrderSummary } from "../components/trade/OrderSummary";
 import { TradePageFrame } from "../components/trade/TradePageFrame";
@@ -11,19 +12,70 @@ import { ApiError } from "../lib/api";
 import { isListingId as isUuid } from "../lib/marketplace-query";
 import { tradeApi } from "../lib/trade-api";
 
+type OrderRecordLike = {
+  farmer_id?: string | null;
+  buyer_id?: string | null;
+  listing?: { farmer_id?: string | null } | null;
+};
+
+function resolveOrderPerspective(
+  orderData: unknown,
+  currentUserId: string | null,
+  fallbackRole: "farmer" | "buyer",
+): "farmer" | "buyer" {
+  if (currentUserId && typeof orderData === "object" && orderData !== null) {
+    const rec = orderData as OrderRecordLike;
+    if (
+      rec.farmer_id === currentUserId ||
+      rec.listing?.farmer_id === currentUserId
+    ) {
+      return "farmer";
+    }
+    if (rec.buyer_id === currentUserId) {
+      return "buyer";
+    }
+  }
+  return fallbackRole;
+}
+
 /** /orders/:orderId — one order, for its buyer or its farmer. */
 export function OrderPage() {
   const { t } = useLanguage();
   const { orderId } = useParams();
   const { account } = useMarket();
+  const { state: authState } = useAuth();
+
+  const currentUserId =
+    authState.status === "authenticated" ? authState.user.user_id : null;
+  const accountRole: "farmer" | "buyer" =
+    authState.status === "authenticated" && authState.user.role === "farmer"
+      ? "farmer"
+      : account.role === "farmer"
+        ? "farmer"
+        : "buyer";
+
   const valid = isUuid(orderId);
-  const order = useLiveResource(valid ? orderId : null, (signal) => tradeApi.order(orderId ?? "", signal), {
-    pollMs: 60_000,
-  });
-  const back = account.role === "buyer" ? { to: "/orders", label: "My orders" } : { to: "/", label: "Dashboard" };
+  const order = useLiveResource(
+    valid ? orderId : null,
+    (signal) => tradeApi.order(orderId ?? "", signal),
+    { pollMs: 60_000 },
+  );
+
+  const viewRole: "farmer" | "buyer" =
+    order.state.status === "success"
+      ? resolveOrderPerspective(order.state.data, currentUserId, accountRole)
+      : accountRole;
+
+  const back =
+    viewRole === "farmer"
+      ? { to: "/farmer-dashboard", label: "Back to dashboard" }
+      : { to: "/orders", label: "My orders" };
 
   const missing = (
-    <Notice icon={<SearchX className="size-10" />} title={t("Order not found")}>
+    <Notice
+      icon={<SearchX className="size-10" />}
+      title={t("Order not found")}
+    >
       {t("This order was not found.")}
     </Notice>
   );
@@ -37,10 +89,33 @@ export function OrderPage() {
       </div>
     );
   } else if (order.state.status === "error") {
-    const notFound = order.state.error instanceof ApiError && [404, 422].includes(order.state.error.status);
-    content = notFound ? missing : <ErrorNotice error={order.state.error} onRetry={order.reload} title="Could not load this order" />;
+    const notFound =
+      order.state.error instanceof ApiError &&
+      [404, 422].includes(order.state.error.status);
+    content = notFound ? (
+      missing
+    ) : (
+      <ErrorNotice
+        error={order.state.error}
+        onRetry={order.reload}
+        title="Could not load this order"
+      />
+    );
   } else {
-    content = <OrderSummary order={order.state.data} onChange={order.setData} onConflict={order.refresh} />;
+    content = (
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+            {t(viewRole === "farmer" ? "Farmer order view" : "Buyer order view")}
+          </span>
+        </div>
+        <OrderSummary
+          order={order.state.data}
+          onChange={order.setData}
+          onConflict={order.refresh}
+        />
+      </div>
+    );
   }
 
   return (

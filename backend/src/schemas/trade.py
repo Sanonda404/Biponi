@@ -61,7 +61,7 @@ ThreadStatus = Literal["open", "agreed", "closed", "expired"]
 OrderStatusName = Literal["confirmed", "awaiting_driver", "in_transit", "delivered", "completed", "disputed", "cancelled"]
 SampleStatusName = Literal["requested", "approved", "shipped", "delivered", "rejected", "cancelled"]
 ListingStatusName = Literal["active", "reserved", "sold", "expired", "cancelled"]
-SellingUnitName = Literal["kg", "piece"]
+SellingUnitName = Literal["kg", "piece", "maund"]
 EventKind = Literal[
     "offer_created", "offer_countered", "offer_withdrawn", "offer_rejected", "offer_accepted",
     "offer_expired", "thread_closed", "order_cancelled", "listing_cancelled",
@@ -274,7 +274,6 @@ class Party(_Out):
 class ListingRef(_Out):
     listing_id: UUID
     crop: CropSummary
-    grade: ListingGrade | None = None
     asking_price_per_kg: Dec
     available_qty_kg: Dec
     selling_unit: SellingUnitName = "kg"  # every quantity and price of this trade is in this unit

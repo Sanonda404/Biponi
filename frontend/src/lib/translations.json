@@ -2382,5 +2382,37 @@
   ["Saving…", "সংরক্ষণ হচ্ছে…"],
   ["Save changes", "পরিবর্তন সংরক্ষণ করুন"],
   ["Back to dashboard", "ড্যাশবোর্ডে ফিরুন"],
-  ["Back to marketplace", "বাজারে ফিরুন"]
+  ["Back to marketplace", "বাজারে ফিরুন"],
+  ["All Listings", "সব পোস্ট"],
+  ["Negotiations", "দরকষাকষি"],
+  ["All Orders", "সব অর্ডার"],
+  ["My negotiations", "আমার দরকষাকষি"],
+  ["Negotiation status", "দরকষাকষির অবস্থা"],
+  ["Negotiation role filter", "ভূমিকা অনুযায়ী দরকষাকষি"],
+  ["All roles", "সব ভূমিকা"],
+  ["As Farmer (Selling)", "কৃষক হিসেবে (বিক্রি)"],
+  ["As Buyer (Buying)", "ক্রেতা হিসেবে (কেনা)"],
+  ["Farmer negotiations (Selling)", "কৃষক হিসেবে দরকষাকষি (বিক্রি)"],
+  ["Buyer negotiations (Buying)", "ক্রেতা হিসেবে দরকষাকষি (কেনা)"],
+  ["Layout mode", "প্রদর্শন ধরন"],
+  ["Dual view", "দ্বৈত দৃশ্য"],
+  ["List view", "তালিকা দৃশ্য"],
+  ["Unified list", "একত্রিত তালিকা"],
+  ["Loading negotiations…", "দরকষাকষির তালিকা লোড হচ্ছে…"],
+  ["Could not load your negotiations", "আপনার দরকষাকষির তালিকা লোড করা যায়নি"],
+  ["Nothing here yet", "এখনও কিছু নেই"],
+  [
+    "You have no open negotiations. Make an offer on a listing to start one.",
+    "আপনার কোনো চলমান দরকষাকষি নেই। আলোচনা শুরু করতে কোনো পোস্টে প্রস্তাব দিন।"
+  ],
+  [
+    "You have no open buyer negotiations on your listings yet.",
+    "আপনার পোস্টগুলোতে এখনও ক্রেতাদের কোনো চলমান দরকষাকষি নেই।"
+  ],
+  ["No agreed negotiations yet.", "এখনও কোনো সম্মত দরকষাকষি নেই।"],
+  ["No closed negotiations.", "কোনো বন্ধ দরকষাকষি নেই।"],
+  ["No expired negotiations.", "কোনো মেয়াদোত্তীর্ণ দরকষাকষি নেই।"],
+  ["View my listings", "আমার পোস্টগুলো দেখুন"],
+  ["Browse crops", "ফসল দেখুন"],
+  ["Back to dashboard", "ড্যাশবোর্ডে ফিরুন"]
 ]
