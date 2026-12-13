@@ -12,7 +12,6 @@ class OrderCreate(BaseModel):
     """Payload to insert into `orders`."""
     listing_id: UUID
     farmer_id: UUID
-    buyer_id: UUID
     accepted_offer_id: UUID | None = None
     group_deal_id: UUID | None = None
     is_sample_order: bool | None = False
