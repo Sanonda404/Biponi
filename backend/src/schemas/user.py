@@ -174,6 +174,7 @@ class _RegistrationBase(BaseModel):
     preferred_language: Language = Language.BN
     has_smartphone: bool = True
     union_id: int | None = Field(None, gt=0)
+    upazila_id : int
 
 
 class FarmerRegistration(_RegistrationBase):

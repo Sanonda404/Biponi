@@ -1,50 +1,206 @@
-from pydantic import BaseModel, Field
 from datetime import datetime
-from src.schemas.enums import(
-    GroupDealDealType,
-    GroupDealMemberStatus,
-    GroupDealStatus
-)
 from decimal import Decimal
+from enum import Enum
+from typing import Optional
 from uuid import UUID
 
-class GroupDealCreate(BaseModel):
-    """Payload to insert into `group_deals`."""
-    created_by: UUID
-    deal_type: GroupDealDealType | None = None
-    crop_id: int | None = None
-    input_id: int | None = None
-    district_id: int | None = None
-    target_qty: Decimal | None = Field(None, max_digits=12, decimal_places=2, gt=0)
-    unit_price: Decimal | None = Field(None, max_digits=10, decimal_places=2)
-    deadline: datetime | None = None
-    status: GroupDealStatus | None = GroupDealStatus.FORMING
+from pydantic import BaseModel, ConfigDict, Field
 
-class GroupDeal(BaseModel):
-    """Row of `group_deals` (PK: group_deal_id)."""
-    group_deal_id: UUID
-    deal_type: GroupDealDealType | None = None
-    crop_id: int | None = None
-    input_id: int | None = None
-    created_by: UUID
-    district_id: int | None = None
-    target_qty: Decimal | None = None
-    current_qty: Decimal | None = None
-    unit_price: Decimal | None = None
-    deadline: datetime | None = None
-    status: GroupDealStatus | None = None
 
-class GroupDealMemberCreate(BaseModel):
-    """Payload to insert into `group_deal_members`."""
-    group_deal_id: UUID
+class PickupMode(str, Enum):
+    HUB_PICKUP = "hub_pickup"
+    SHARED_TRANSPORT = "shared_transport"
+    SELLER_PICKUP = "seller_pickup"
+
+
+class GroupStatus(str, Enum):
+    OPEN = "open"
+    CLOSED = "closed"
+    FULFILLED = "fulfilled"
+    CANCELLED = "cancelled"
+
+
+class GroupMemberStatus(str, Enum):
+    INVITED = "invited"
+    REQUESTED = "requested"
+    JOINED = "joined"
+    DECLINED = "declined"
+    WITHDRAWN = "withdrawn"
+
+
+# --- Group Sell ---
+
+class GroupSellCreate(BaseModel):
+    listing_id: UUID
+    max_qty: Optional[Decimal] = Field(default=None, max_digits=10, decimal_places=2, gt=0)
+    min_price: Decimal = Field(..., max_digits=10, decimal_places=2, ge=0)
+    pickup_mode: PickupMode = PickupMode.HUB_PICKUP
+    pickup_location: Optional[str] = None
+
+
+class GroupSellUpdate(BaseModel):
+    status: Optional[GroupStatus] = None
+    max_qty: Optional[Decimal] = Field(default=None, max_digits=10, decimal_places=2, gt=0)
+    pickup_mode: Optional[PickupMode] = None
+    pickup_location: Optional[str] = None
+
+
+class GroupSellOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    group_id: UUID
+    listing_id: UUID
+    creator_id: UUID
+    max_qty: Optional[Decimal] = None
+    cur_qty: Decimal
+    min_price: Decimal
+    pickup_mode: str
+    pickup_location: Optional[str] = None
+    status: str
+    created_at: datetime
+
+
+class GroupSellMemberRequest(BaseModel):
+    committed_qty_kg: Decimal = Field(..., max_digits=10, decimal_places=2, gt=0)
+    offered_min_price: Decimal = Field(..., max_digits=10, decimal_places=2, ge=0)
+    pickup_note: Optional[str] = None
+
+
+class GroupSellMemberInvite(BaseModel):
+    farmer_id: UUID
+    committed_qty_kg: Decimal = Field(..., max_digits=10, decimal_places=2, gt=0)
+    offered_min_price: Decimal = Field(..., max_digits=10, decimal_places=2, ge=0)
+    pickup_note: Optional[str] = None
+
+
+class GroupSellMemberStatusUpdate(BaseModel):
+    status: GroupMemberStatus
+
+
+class GroupSellMemberOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    group_id: UUID
+    farmer_id: UUID
+    committed_qty_kg: Decimal
+    offered_min_price: Decimal
+    pickup_note: Optional[str] = None
+    status: str
+    joined_at: datetime
+
+
+class GroupSellDetailOut(GroupSellOut):
+    members: list[GroupSellMemberOut] = []
+
+
+class GroupSellPreviewOut(BaseModel):
+    current_group_min: Optional[Decimal] = None
+    new_group_min: Optional[Decimal] = None
+    current_asking: Optional[Decimal] = None
+    new_asking: Optional[Decimal] = None
+    asking_will_rise: Optional[bool] = None
+    current_qty: Optional[Decimal] = None
+    max_qty: Optional[Decimal] = None
+    pickup_mode: Optional[str] = None
+    pickup_location: Optional[str] = None
+
+
+# --- Group Buy ---
+
+class GroupBuyCreate(BaseModel):
+    listing_id: UUID
+    initial_qty_kg: Decimal = Field(..., max_digits=10, decimal_places=2, gt=0)
+    max_price: Decimal = Field(..., max_digits=10, decimal_places=2, ge=0)
+    max_qty: Optional[Decimal] = Field(default=None, max_digits=10, decimal_places=2, gt=0)
+    pickup_mode: PickupMode = PickupMode.HUB_PICKUP
+    pickup_location: Optional[str] = None
+
+
+class GroupBuyUpdate(BaseModel):
+    status: Optional[GroupStatus] = None
+    order_id: Optional[UUID] = None
+    max_qty: Optional[Decimal] = Field(default=None, max_digits=10, decimal_places=2, gt=0)
+    pickup_mode: Optional[PickupMode] = None
+    pickup_location: Optional[str] = None
+
+
+class GroupBuyOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    group_id: UUID
+    listing_id: UUID
+    creator_id: UUID
+    order_id: Optional[UUID] = None
+    max_qty: Optional[Decimal] = None
+    cur_qty: Decimal
+    max_price: Decimal
+    pickup_mode: str
+    pickup_location: Optional[str] = None
+    status: str
+    created_at: datetime
+
+
+class GroupBuyMemberRequest(BaseModel):
+    qty_kg: Decimal = Field(..., max_digits=10, decimal_places=2, gt=0)
+    offered_max_price: Decimal = Field(..., max_digits=10, decimal_places=2, ge=0)
+    pickup_note: Optional[str] = None
+
+
+class GroupBuyMemberInvite(BaseModel):
+    buyer_id: UUID
+    qty_kg: Decimal = Field(..., max_digits=10, decimal_places=2, gt=0)
+    offered_max_price: Decimal = Field(..., max_digits=10, decimal_places=2, ge=0)
+    pickup_note: Optional[str] = None
+
+
+class GroupBuyMemberStatusUpdate(BaseModel):
+    status: GroupMemberStatus
+
+
+class GroupBuyMemberOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    group_id: UUID
+    buyer_id: UUID
+    qty_kg: Decimal
+    offered_max_price: Decimal
+    pickup_note: Optional[str] = None
+    status: str
+    joined_at: datetime
+
+
+class GroupBuyDetailOut(GroupBuyOut):
+    members: list[GroupBuyMemberOut] = []
+
+
+class GroupBuyPreviewOut(BaseModel):
+    current_group_max: Optional[Decimal] = None
+    new_group_max: Optional[Decimal] = None
+    order_price_conflict: Optional[bool] = None
+    current_qty: Optional[Decimal] = None
+    max_qty: Optional[Decimal] = None
+    pickup_mode: Optional[str] = None
+    pickup_location: Optional[str] = None
+
+
+# --- Normal Listing Price Limit ---
+
+class ListingPriceLimitUpsert(BaseModel):
+    min_price_per_kg: Decimal = Field(..., max_digits=10, decimal_places=2, ge=0)
+
+
+class ListingPriceLimitOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    listing_id: UUID
+    min_price_per_kg: Decimal
+    updated_at: datetime
+
+class NearMemberOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     user_id: UUID
-    committed_qty: Decimal | None = Field(None, max_digits=10, decimal_places=2, gt=0)
-    status: GroupDealMemberStatus | None = GroupDealMemberStatus.JOINED
-
-class GroupDealMember(BaseModel):
-    """Row of `group_deal_members` (PK: group_deal_id, user_id)."""
-    group_deal_id: UUID
-    user_id: UUID
-    committed_qty: Decimal | None = None
-    status: GroupDealMemberStatus | None = None
-    joined_at: datetime | None = None
+    full_name: Optional[str] = None
+    role: Optional[str] = None
+    district_id: Optional[int | str] = None
+    upazila_id: Optional[int | str] = None

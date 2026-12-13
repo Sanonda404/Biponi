@@ -85,6 +85,7 @@ interface RegistrationBase {
   preferred_language: PreferredLanguage;
   has_smartphone?: boolean;
   union_id?: number | null;
+  upazila_id: number
 }
 
 /** Phone and Firebase UID are never sent: the backend reads them from the verified token. */
