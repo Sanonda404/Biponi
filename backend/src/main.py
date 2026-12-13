@@ -7,9 +7,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from src.core.config import get_config
 from src.core.firebase import FirebaseConfigurationError, get_firebase_app
 from src.routers.auth_router import router as auth_router
+from src.routers.farmer_listing_router import router as farmer_listing_router
 from src.routers.listing_router import router as listing_router
 from src.routers.farmer_router import router as farmer_router
 from src.routers.crop_router import router as crop_router
+from src.routers.me_router import router as me_router
+from src.routers.trade_router import router as trade_router
 
 logger = logging.getLogger(__name__)
 config = get_config()
@@ -52,6 +55,14 @@ def health_check():
 app.include_router(router)
 app.include_router(auth_router)
 app.include_router(listing_router)
-
+# One owner per route (no method + path is registered twice):
+#   crop_router            GET /api/crops (read-only catalogue)
+#   farmer_router          GET /api/farmer/dashboard
+#   farmer_listing_router  /api/farmer/listings... (list, create, edit, cancel/delete, photos)
+#   trade_router           negotiations, offers, orders, samples
+#   me_router              /api/me/location
 app.include_router(farmer_router)
 app.include_router(crop_router)
+app.include_router(trade_router)
+app.include_router(farmer_listing_router)
+app.include_router(me_router)

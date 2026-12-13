@@ -4,6 +4,9 @@ import { Clock, LocateFixed } from "lucide-react";
 import { useLanguage } from "../language-context";
 import { useAuth } from "../../hooks/use-auth";
 import { useApiResource } from "../../hooks/use-api-resource";
+import { useLiveResource } from "../../hooks/use-live-resource";
+import { tradeApi } from "../../lib/trade-api";
+import { TradeSummaryStrip } from "../trade/TradeSummaryStrip";
 import type { BuyerProfile } from "../../lib/api";
 import { marketplaceApi } from "../../lib/marketplace-api";
 import {
@@ -67,6 +70,7 @@ export function BuyerDashboard() {
   const showHighlights = !filtered && query.page === 1;
   const returnState: ReturnState = { from: `${location.pathname}${location.search}` };
 
+  const summary = useLiveResource("trade-summary", (signal) => tradeApi.summary(signal), { pollMs: 60_000 });
   const listings = useApiResource(toApiParams(query).toString(), (signal) =>
     marketplaceApi.listings(query, PAGE_SIZE, signal),
   );
@@ -111,6 +115,8 @@ export function BuyerDashboard() {
       <BuyerWelcome user={auth.user} profile={profile} home={home} />
 
       <main className="mx-auto max-w-7xl space-y-8 px-4 py-6 sm:px-6">
+        <TradeSummaryStrip state={summary.state} role="buyer" />
+
         <section aria-labelledby="find-crops" className="space-y-4 rounded-lg border bg-card p-4 sm:p-5">
           <h2 id="find-crops" className="font-display text-xl font-semibold">
             {t("Find crops")}

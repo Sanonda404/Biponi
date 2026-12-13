@@ -65,6 +65,9 @@ BUYER_PHONE = "+8801811000002"
 DRIVER_PHONE = "+8801911000003"
 NEW_PHONE = "+8801511000004"
 LEGACY_PHONE = "+8801611000005"
+FARMER_2_PHONE = "+8801711000011"
+BUYER_2_PHONE = "+8801811000012"
+BUYER_3_PHONE = "+8801811000013"
 
 TOKENS = {
     "farmer-token": phone_claims("uid-farmer", FARMER_PHONE),
@@ -72,6 +75,10 @@ TOKENS = {
     "driver-token": phone_claims("uid-driver", DRIVER_PHONE),
     "new-token": phone_claims("uid-new", NEW_PHONE),
     "new-token-2": phone_claims("uid-new-2", "+8801311000006"),
+    # Milestone 3 trade tests: a second farmer, a second buyer and a buyer without an address.
+    "farmer2-token": phone_claims("uid-farmer-2", FARMER_2_PHONE),
+    "buyer2-token": phone_claims("uid-buyer-2", BUYER_2_PHONE),
+    "buyer3-token": phone_claims("uid-buyer-3", BUYER_3_PHONE),
     "legacy-token": phone_claims("uid-legacy", LEGACY_PHONE),
     "email-token": {
         "uid": "uid-email",

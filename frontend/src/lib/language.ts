@@ -1,6 +1,11 @@
-import pairs from './translations.json';
+import basePairs from './translations.json';
+// Milestone 3: shared trade strings (shared owner) and farmer-screen strings (farmer side),
+// kept in separate files so the two sides never edit the same JSON.
+import tradePairs from './translations-trade.json';
+import farmerPairs from './translations-farmer.json';
 import geography from '../data/bangladesh-map.json';
 export type Language = 'en' | 'bn';
+const pairs: string[][] = [...basePairs, ...(tradePairs as string[][]), ...(farmerPairs as string[][])];
 const entries: [string, string][] = pairs.map(p => [p[0] ?? '', p[1] ?? '']);
 for (const place of [...geography.districts, ...geography.upazilas]) entries.push([place.name, place.bn]);
 // Union names in the supplied gazetteer have no English spelling; use a readable transliteration.

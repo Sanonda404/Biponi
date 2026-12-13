@@ -45,6 +45,12 @@ class Config:
         # Revocation checks need working credentials and add a network call per request.
         self.FIREBASE_CHECK_REVOKED = _as_bool(os.getenv("FIREBASE_CHECK_REVOKED"), default=False)
 
+        # Listing photos (Milestone 4): Supabase Storage, used ONLY by the backend. The
+        # service-role key must never reach the browser or the logs. Unset = uploads off (503).
+        self.SUPABASE_URL = (os.getenv("SUPABASE_URL") or "").strip().rstrip("/") or None
+        self.SUPABASE_SERVICE_ROLE_KEY = (os.getenv("SUPABASE_SERVICE_ROLE_KEY") or "").strip() or None
+        self.LISTING_PHOTOS_BUCKET = (os.getenv("LISTING_PHOTOS_BUCKET") or "").strip() or "listing-photos"
+
         origins = _split_csv(os.getenv("CORS_ORIGINS"))
         self.CORS_ORIGINS = origins or list(DEFAULT_CORS_ORIGINS)
         if "*" in self.CORS_ORIGINS:
@@ -52,6 +58,13 @@ class Config:
 
     def get_database_url(self) -> str:
         return self.DATABASE_URL
+
+    @property
+    def photo_storage_configured(self) -> bool:
+        return bool(self.SUPABASE_URL and self.SUPABASE_SERVICE_ROLE_KEY)
+
+    def __repr__(self) -> str:  # never print secrets
+        return f"Config(photo_storage_configured={self.photo_storage_configured})"
 
 
 @lru_cache

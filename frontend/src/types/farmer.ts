@@ -1,6 +1,8 @@
 export interface DashboardSummary {
   active_listings_count: number;
   total_available_kg: number;
+  /** Stock of active piece listings: kg and pieces are never added together. */
+  total_available_pieces?: number;
   open_negotiations_count: number;
   pending_offers_count: number;
   active_orders_count: number;
@@ -27,6 +29,8 @@ export interface ActiveListingItem {
   crop_id: number;
   crop_name_en: string;
   crop_name_bn: string;
+  /** Unit of the quantities and prices below ("kg" when absent). Never converted. */
+  selling_unit?: "kg" | "piece";
   quantity_kg: number;
   available_qty_kg: number;
   asking_price_per_kg: number;
@@ -42,6 +46,8 @@ export interface RecentOrderItem {
   crop_name_bn: string;
   buyer_id: string; // UUID
   buyer_name: string;
+  /** Unit of the quantities and prices below ("kg" when absent). Never converted. */
+  selling_unit?: "kg" | "piece";
   quantity_kg: number | null;
   price_per_kg: number | null;
   total_amount: number | null;
@@ -123,6 +129,8 @@ export interface CreateListingFormState {
  */
 export interface CreateListingRequest {
   crop_id: number;
+  /** kg (default) or piece; fixed for the listing's life. */
+  selling_unit?: "kg" | "piece";
   quantity_kg: number;
   available_qty_kg?: number;
   asking_price_per_kg: number;
@@ -140,6 +148,9 @@ export interface ListingResponse {
   listing_id: string; // UUID
   farmer_id: string; // UUID
   crop_id: number;
+  /** Unit of the quantities and prices below ("kg" when absent). Never converted. */
+  selling_unit?: "kg" | "piece";
+  description?: string | null;
   crop?: Pick<Crop, "crop_id" | "name_en" | "name_bn" | "default_unit"> | null;
   union_id: number | null;
   collection_point_id: string | null; // UUID

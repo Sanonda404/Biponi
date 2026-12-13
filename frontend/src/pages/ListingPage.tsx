@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Loader2, Package, RefreshCw, Sprout } from "lucide-react";
 import { useLanguage, LanguageSelect } from "../components/language-context";
@@ -8,6 +8,7 @@ import { getApiErrorMessage } from "../api/api";
 import type { Crop, ListingResponse, ListingStatus } from "../types/farmer";
 import { ListingsFilterBar } from "../components/farmer/listings/ListingsFilterBar";
 import { ListingItemCard } from "../components/farmer/listings/ListingItemCard";
+import { cancelledVersion, replaceListing } from "../lib/farmer-listings";
 
 export function ListingsPage() {
   const { t } = useLanguage();
@@ -17,6 +18,8 @@ export function ListingsPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  // Listings with a cancellation in flight: a second click never sends a second request.
+  const cancelling = useRef(new Set<string>());
   const [error, setError] = useState("");
 
   // Filters
@@ -100,17 +103,25 @@ export function ListingsPage() {
     });
   }, [listings, statusFilter, cropFilter, unionFilter, searchQuery, cropMap]);
 
-  async function handleDeleteListing(listingId: string) {
+  async function handleCancelListing(listingId: string) {
+    if (cancelling.current.has(listingId)) return;
+    cancelling.current.add(listingId);
     setError("");
     setDeletingId(listingId);
 
     try {
-      await farmerApi.deleteListing(listingId);
-      setListings((prev) => prev.filter((item) => item.listing_id !== listingId));
+      const answer = await farmerApi.cancelListing(listingId);
+      // Keep it in the list, now cancelled (the server's copy), so the history stays visible.
+      setListings((prev) => {
+        const previous = prev.find((item) => item.listing_id === listingId);
+        return previous ? replaceListing(prev, cancelledVersion(previous, answer)) : prev;
+      });
     } catch (err) {
-      setError(getApiErrorMessage(err, "Failed to delete listing."));
+      // Nothing changed on the server: the listing keeps its status.
+      setError(getApiErrorMessage(err, t("Failed to cancel the listing. Please try again.")));
     } finally {
-      setDeletingId(null);
+      cancelling.current.delete(listingId);
+      setDeletingId((current) => (current === listingId ? null : current));
     }
   }
 
@@ -217,7 +228,7 @@ export function ListingsPage() {
                 listing={listing}
                 cropMeta={cropMap.get(listing.crop_id)}
                 deletingId={deletingId}
-                onDelete={handleDeleteListing}
+                onDelete={handleCancelListing}
               />
             ))}
           </div>

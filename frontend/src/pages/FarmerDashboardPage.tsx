@@ -14,6 +14,7 @@ import { DashboardStatsGrid } from "../components/farmer/dashboard/DashboardStat
 import { RecentListingsCard } from "../components/farmer/dashboard/RecentListingsCard";
 import { RecentOrdersCard } from "../components/farmer/dashboard/RecentOrdersCard";
 import { MarketPricesCard } from "../components/farmer/dashboard/MarketPricesCard";
+import { addCreatedToSummary } from "../lib/farmer-listings";
 
 export function FarmerDashboardPage() {
   const { t } = useLanguage();
@@ -52,12 +53,8 @@ export function FarmerDashboardPage() {
       return {
         ...prev,
         recent_listings: [newListing, ...prev.recent_listings],
-        summary: {
-          ...prev.summary,
-          active_listings_count: prev.summary.active_listings_count + 1,
-          total_available_kg:
-            prev.summary.total_available_kg + newListing.available_qty_kg,
-        },
+        // the new stock goes to its own unit's total (kg and pieces are never added together)
+        summary: addCreatedToSummary(prev.summary, newListing),
       };
     });
   }

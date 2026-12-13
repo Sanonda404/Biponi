@@ -1,13 +1,15 @@
 import { useState } from "react";
-import { Calendar, Loader2, MapPin, Scale, Trash2 } from "lucide-react";
+import { Ban, Calendar, Loader2, MapPin, Scale } from "lucide-react";
 import { useLanguage } from "../../../components/language-context";
 import { Button } from "../../../components/ui/button";
+import { isCancelled, perUnitText, quantityText } from "../../../lib/farmer-listings";
 import type { Crop, ListingResponse, ListingStatus } from "../../../types/farmer";
 
 interface ListingItemCardProps {
   listing: ListingResponse;
   cropMeta?: Crop;
   deletingId: string | null;
+  /** Cancels the listing (the server keeps it, with its history, as "cancelled"). */
   onDelete: (listingId: string) => Promise<void>;
 }
 
@@ -46,9 +48,12 @@ export function ListingItemCard({
   const primaryCrop = language === "bn" ? cropBn : cropEn;
   const secondaryCrop = language === "bn" ? cropEn : cropBn;
 
-  const unitLabel = listing.crop?.default_unit ?? cropMeta?.default_unit ?? "kg";
+  // The listing's own selling unit (not the crop's usual unit): kg or pieces, never converted.
+  const cancelled = isCancelled(listing);
+  const price = Number(listing.asking_price_per_kg);
 
   async function handleConfirmDelete() {
+    if (isDeleting) return;
     await onDelete(listing.listing_id);
     setConfirming(false);
   }
@@ -82,8 +87,8 @@ export function ListingItemCard({
               {t("Asking Price")}
             </span>
             <strong className="text-lg font-bold text-primary">
-              ৳{listing.asking_price_per_kg.toLocaleString(locale)} /{" "}
-              {t(unitLabel)}
+              ৳{Number.isFinite(price) ? price.toLocaleString(locale) : listing.asking_price_per_kg}{" "}
+              <span className="text-xs font-normal text-muted-foreground">{t(perUnitText(listing))}</span>
             </strong>
           </div>
 
@@ -93,8 +98,8 @@ export function ListingItemCard({
               {t("Available / Total")}
             </span>
             <span className="font-medium">
-              {listing.available_qty_kg.toLocaleString(locale)} {t("kg")} /{" "}
-              {listing.quantity_kg.toLocaleString(locale)} {t("kg")}
+              {t(quantityText(listing.available_qty_kg, listing))} /{" "}
+              {t(quantityText(listing.quantity_kg, listing))}
             </span>
           </div>
         </div>
@@ -129,7 +134,12 @@ export function ListingItemCard({
       </div>
 
       <div className="mt-4 border-t pt-3">
-        {!confirming ? (
+        {cancelled ? (
+          <p className="flex items-center justify-center gap-1.5 rounded-md bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+            <Ban className="size-3.5 shrink-0" />
+            {t("Cancelled: hidden from buyers. Its orders and history are kept.")}
+          </p>
+        ) : !confirming ? (
           <Button
             type="button"
             variant="outline"
@@ -138,13 +148,13 @@ export function ListingItemCard({
             onClick={() => setConfirming(true)}
             className="w-full text-destructive hover:bg-destructive/10 hover:text-destructive"
           >
-            <Trash2 className="size-4" />
-            {t("Delete Listing")}
+            <Ban className="size-4" />
+            {t("Cancel listing")}
           </Button>
         ) : (
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium text-destructive">
-              {t("Delete this listing?")}
+              {t("Cancel this listing?")}
             </span>
             <div className="flex gap-1.5">
               <Button
@@ -154,7 +164,7 @@ export function ListingItemCard({
                 disabled={isDeleting}
                 onClick={() => setConfirming(false)}
               >
-                {t("Cancel")}
+                {t("Keep it")}
               </Button>
               <Button
                 type="button"

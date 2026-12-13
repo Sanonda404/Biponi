@@ -1,0 +1,12 @@
+[
+  ["Cancel listing", "পোস্ট বাতিল করুন"],
+  ["Cancel this listing?", "এই পোস্টটি বাতিল করবেন?"],
+  ["Keep it", "রেখে দিন"],
+  ["Cancelled: hidden from buyers. Its orders and history are kept.", "বাতিল: ক্রেতারা আর দেখতে পাবেন না। এর অর্ডার ও ইতিহাস সংরক্ষিত থাকবে।"],
+  ["Failed to cancel the listing. Please try again.", "পোস্টটি বাতিল করা যায়নি। আবার চেষ্টা করুন।"],
+  ["Type to search the crop catalogue and choose your crop.", "ফসলের তালিকায় খুঁজে আপনার ফসলটি বেছে নিন।"],
+  ["No matching crop in the catalogue.", "তালিকায় মিলে যাওয়া কোনো ফসল নেই।"],
+  ["The crop list is maintained centrally by Biponi. If your crop is missing, contact Biponi support to have it added.", "ফসলের তালিকা বিপণি কেন্দ্রীয়ভাবে পরিচালনা করে। আপনার ফসলটি না থাকলে তালিকায় যোগ করার জন্য বিপণি সহায়তার সাথে যোগাযোগ করুন।"],
+  ["Please enter a valid quantity in pieces greater than 0.", "অনুগ্রহ করে ০-এর বেশি সঠিক পরিমাণ (পিস) লিখুন।"],
+  ["Please enter a valid asking price per piece greater than 0.", "অনুগ্রহ করে ০-এর বেশি সঠিক পিস প্রতি দর লিখুন।"]
+]

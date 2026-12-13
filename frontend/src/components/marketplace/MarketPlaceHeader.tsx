@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Loader2, LogOut, MapPin, Settings, ShoppingBasket, Sprout, UserRound } from "lucide-react";
+import { FlaskConical, Handshake, Loader2, LogOut, MapPin, MessagesSquare, Settings, ShoppingBasket, Sprout, UserRound } from "lucide-react";
 import { Button } from "../ui/button";
 import { people, type Role } from "../../lib/market";
 import { roleInfo } from "../marketplace/constants";
 import { LanguageSelect, useLanguage } from '../language-context';
 import { useMarket } from "../guard/market-context";
 import { useAuth } from "../../hooks/use-auth";
+import { useLiveResource } from "../../hooks/use-live-resource";
+import { tradeApi } from "../../lib/trade-api";
+import { badgeCount } from "../../lib/trade-format";
 
 export function MarketplaceHeader() {
   const { t } = useLanguage();
@@ -17,6 +20,15 @@ export function MarketplaceHeader() {
   // Live buyer pages exist only for a real buyer account (not a demo identity).
   const liveBuyer = account.role === "buyer" && me.id === account.id;
   const { pathname } = useLocation();
+  // Waiting offers and unread messages, refreshed every minute (buyers; farmers get theirs from their nav).
+  const summary = useLiveResource(liveBuyer ? "trade-summary" : null, (signal) => tradeApi.summary(signal), {
+    pollMs: 60_000,
+  });
+  const waiting =
+    summary.state.status === "success"
+      ? badgeCount(summary.state.data.offers_awaiting_me + summary.state.data.unread_messages)
+      : null;
+  const isActive = (to: string) => (to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(`${to}/`));
 
   async function handleLogout() {
     if (signingOut) return;
@@ -44,15 +56,25 @@ export function MarketplaceHeader() {
 
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           {liveBuyer && (
-            <nav aria-label={t("Buyer menu")} className="flex items-center gap-1">
+            <nav aria-label={t("Buyer menu")} className="flex flex-wrap items-center gap-1">
               {[
-                { to: "/", label: "Marketplace", icon: <ShoppingBasket /> },
-                { to: "/account", label: "Account", icon: <Settings /> },
+                { to: "/", label: "Marketplace", icon: <ShoppingBasket />, badge: null },
+                { to: "/negotiations", label: "Negotiations", icon: <MessagesSquare />, badge: waiting },
+                { to: "/orders", label: "Orders", icon: <Handshake />, badge: null },
+                { to: "/samples", label: "Samples", icon: <FlaskConical />, badge: null },
+                { to: "/account", label: "Account", icon: <Settings />, badge: null },
               ].map((item) => (
-                <Button key={item.to} variant={pathname === item.to ? "secondary" : "ghost"} asChild>
-                  <Link to={item.to} aria-current={pathname === item.to ? "page" : undefined}>
+                <Button key={item.to} variant={isActive(item.to) ? "secondary" : "ghost"} asChild>
+                  <Link to={item.to} aria-current={isActive(item.to) ? "page" : undefined}>
                     {item.icon}
-                    {t(item.label)}
+                    <span className="hidden md:inline">{t(item.label)}</span>
+                    <span className="sr-only md:hidden">{t(item.label)}</span>
+                    {item.badge && (
+                      <span className="rounded-full bg-primary px-1.5 text-[11px] font-semibold leading-5 text-primary-foreground">
+                        {t(item.badge)}
+                        <span className="sr-only"> {t("waiting")}</span>
+                      </span>
+                    )}
                   </Link>
                 </Button>
               ))}

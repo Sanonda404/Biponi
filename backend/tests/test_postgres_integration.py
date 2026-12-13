@@ -112,8 +112,14 @@ def test_every_model_matches_migrated_schema(pg, pg_engine):
         model_unique = {(c.name,) for c in table.c if c.unique}
         model_unique |= {tuple(c.name for c in u.columns) for u in table.constraints
                          if u.__class__.__name__ == "UniqueConstraint"}
+        model_unique |= {tuple(c.name for c in i.columns) for i in table.indexes if i.unique}
         if db_unique != model_unique:
             problems.append(f"{name}: unique columns differ {db_unique ^ model_unique}")
+
+        db_index_names = {i["name"] for i in inspector.get_indexes(name)}
+        missing = {i.name for i in table.indexes} - db_index_names
+        if missing:
+            problems.append(f"{name}: model indexes missing from the database {missing}")
 
     assert not problems, "\n".join(problems)
 

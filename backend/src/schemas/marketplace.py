@@ -7,6 +7,7 @@ Privacy: a listing exposes the farmer's PUBLIC profile only (name, verification,
 rating, member since). Phone number, Firebase UID and user_id are never returned.
 """
 
+import unicodedata
 from datetime import date, datetime
 from decimal import Decimal
 from enum import Enum
@@ -14,11 +15,36 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
-from src.schemas.enums import CropCategory, CropDefaultUnit, ListingGrade, ListingMediaMediaType, ListingStatus
+from src.schemas.enums import (
+    CropCategory,
+    CropDefaultUnit,
+    ListingGrade,
+    ListingMediaMediaType,
+    ListingStatus,
+    SellingUnit,
+)
 
 MAX_PAGE_SIZE = 48
 DEFAULT_PAGE_SIZE = 12
 MAX_SEARCH_LENGTH = 80
+
+
+def clean_description(value: str | None) -> str | None:
+    """Listing description as stored: NFC, no control characters except line breaks,
+    trailing spaces trimmed, at most two blank lines in a row; empty means none."""
+    if value is None:
+        return None
+    text = unicodedata.normalize("NFC", value).replace("\r\n", "\n").replace("\r", "\n")
+    text = "".join(ch for ch in text if ch in "\n\t" or unicodedata.category(ch) not in ("Cc", "Cf")
+                   or ch in "\u200c\u200d")  # keep ZWNJ/ZWJ: Bangla conjuncts need them
+    lines = [line.rstrip() for line in text.replace("\t", " ").split("\n")]
+    out: list[str] = []
+    for line in lines:
+        if not line and len(out) >= 2 and not out[-1] and not out[-2]:
+            continue
+        out.append(line)
+    cleaned = "\n".join(out).strip()
+    return cleaned or None
 
 
 class ListingSort(str, Enum):
@@ -91,6 +117,8 @@ class ListingCard(_Out):
     asking_price_per_kg: Decimal
     available_qty_kg: Decimal
     quantity_kg: Decimal
+    selling_unit: SellingUnit = SellingUnit.KG  # unit of the quantities and the price
+    description: str | None = None
     grade: ListingGrade | None = None
     harvest_date: date | None = None
     available_from: datetime | None = None

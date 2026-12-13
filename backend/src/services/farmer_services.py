@@ -1,10 +1,10 @@
 
-from fastapi import HTTPException
+# Farmer dashboard summary. Listing create / list / edit / cancel are in
+# farmer_listing_services (the single listing implementation behind /api/farmer/listings).
 from sqlalchemy.orm import Session
 from sqlalchemy import select, func, and_, cast, String, inspect
-from typing import List, Optional
+from typing import Optional
 from src.models.models import FarmerProfile, Listing as ListingModel
-from src.schemas.listing import ListingCreate, Listing
 from src.schemas.farmer_dashboard import (
     DashboardSummary,
     MarketPriceSnapshot,
@@ -38,26 +38,39 @@ def _enum_val(v) -> Optional[str]:
         return None
     return v.value if hasattr(v, "value") else str(v)
 
+def farmer_district(db: Session, union_id: Optional[int]):
+    """(district_id, name_en) of a union, following unions.upazila_id -> upazilas.district_id.
+
+    None when the farmer has no union, or the union / upazila / district row is missing
+    (inner joins: an incomplete chain never yields some other district).
+    """
+    if union_id is None:
+        return None
+    return db.execute(
+        select(District.district_id, District.name_en)
+        .select_from(Union)
+        .join(Upazila, Upazila.upazila_id == Union.upazila_id)
+        .join(District, District.district_id == Upazila.district_id)
+        .where(Union.union_id == union_id)
+    ).first()
+
+
 def get_dashboard_summary(farmer_id: UUID, current_user: User, db: Session) -> FarmerDashboardResponse:
 # 1. Farmer profile + district lookup via User -> Union -> Upazila -> District
     farmer_profile = db.scalar(
         select(FarmerProfile).where(FarmerProfile.user_id == farmer_id)
     )
-    district_row = db.execute(
-        select(District.district_id, District.name_en)
-        .select_from(District)
-        .join(Upazila, Upazila.district_id == District.district_id)
-        .join(Union, Union.upazila_id == Union.upazila_id)
-        .where(Union.union_id == current_user.union_id)
-    ).first()
+    district_row = farmer_district(db, current_user.union_id)
     district_id: Optional[int] = district_row.district_id if district_row else None
     district_name_en: str = district_row.name_en if district_row else ""
 
-    # 2. Active listings count & available kg
+    # 2. Active listings count & available stock, per selling unit (kg and pieces never mix)
+    is_piece = cast(ListingModel.selling_unit, String) == "piece"
     active_listing_stats = db.execute(
         select(
             func.count(ListingModel.listing_id).label("cnt"),
-            func.coalesce(func.sum(ListingModel.available_qty_kg), ZERO).label("avail_kg"),
+            func.coalesce(func.sum(ListingModel.available_qty_kg).filter(~is_piece), ZERO).label("avail_kg"),
+            func.coalesce(func.sum(ListingModel.available_qty_kg).filter(is_piece), ZERO).label("avail_pieces"),
         ).where(
             ListingModel.farmer_id == farmer_id,
             cast(ListingModel.status, String) == "active",
@@ -70,6 +83,7 @@ def get_dashboard_summary(farmer_id: UUID, current_user: User, db: Session) -> F
             ListingModel.crop_id,
             Crop.name_en.label("crop_name_en"),
             Crop.name_bn.label("crop_name_bn"),
+            ListingModel.selling_unit,
             ListingModel.quantity_kg,
             ListingModel.available_qty_kg,
             ListingModel.asking_price_per_kg,
@@ -151,6 +165,7 @@ def get_dashboard_summary(farmer_id: UUID, current_user: User, db: Session) -> F
             Crop.name_bn.label("crop_name_bn"),
             Order.buyer_id,
             BuyerUser.c.full_name.label("buyer_name"),
+            ListingModel.selling_unit,
             Order.quantity_kg,
             Order.price_per_kg,
             Order.total_amount,
@@ -249,6 +264,7 @@ def get_dashboard_summary(farmer_id: UUID, current_user: User, db: Session) -> F
         summary=DashboardSummary(
             active_listings_count=active_listing_stats.cnt or 0,
             total_available_kg=active_listing_stats.avail_kg or ZERO,
+            total_available_pieces=active_listing_stats.avail_pieces or ZERO,
             open_negotiations_count=open_negotiations_count,
             pending_offers_count=pending_offers_count,
             active_orders_count=active_orders_count,
@@ -263,6 +279,7 @@ def get_dashboard_summary(farmer_id: UUID, current_user: User, db: Session) -> F
                 crop_id=r.crop_id,
                 crop_name_en=r.crop_name_en,
                 crop_name_bn=r.crop_name_bn,
+                selling_unit=_enum_val(r.selling_unit) or "kg",
                 quantity_kg=r.quantity_kg,
                 available_qty_kg=r.available_qty_kg,
                 asking_price_per_kg=r.asking_price_per_kg,
@@ -280,6 +297,7 @@ def get_dashboard_summary(farmer_id: UUID, current_user: User, db: Session) -> F
                 crop_name_bn=r.crop_name_bn,
                 buyer_id=r.buyer_id,
                 buyer_name=r.buyer_name,
+                selling_unit=_enum_val(r.selling_unit) or "kg",
                 quantity_kg=r.quantity_kg,
                 price_per_kg=r.price_per_kg,
                 total_amount=r.total_amount,
@@ -290,60 +308,3 @@ def get_dashboard_summary(farmer_id: UUID, current_user: User, db: Session) -> F
         ],
         market_prices=market_prices,
     )
-
-
-
-def create_new_listing(payload: ListingCreate, farmer_id: UUID, db : Session)->Listing:
-    
-    #create new listing
-    new_listing = ListingModel(
-        farmer_id = farmer_id,
-        **payload.model_dump()
-    )
-
-    db.add(new_listing)
-    db.commit()
-    db.refresh(new_listing)
-
-    return Listing.model_validate(new_listing)
-
-
-def get_listings_by_farmer(farmer_id: UUID, db: Session) -> List[Listing]:
-    listings = db.query(ListingModel).filter(ListingModel.farmer_id == farmer_id).all()
-    return [Listing.model_validate(listing) for listing in listings]
-
-def update_existing_listing(farmer_id: UUID, listing_id: UUID, payload: ListingCreate, db: Session) -> Listing:
-    # Fetch the existing listing
-    existing_listing = db.query(ListingModel).filter(
-        ListingModel.farmer_id == farmer_id,
-        ListingModel.listing_id == listing_id
-    ).first()
-
-    if not existing_listing:
-        raise HTTPException(status_code=404, detail="Listing not found")
-
-    # Update the fields provided in the payload
-    update_data = payload.model_dump(exclude_unset=True)
-    for key, value in update_data.items():
-        setattr(existing_listing, key, value)
-
-    db.commit()
-    db.refresh(existing_listing)
-
-    return Listing.model_validate(existing_listing)
-
-def delete_existing_listing(farmer_id: UUID, listing_id: UUID, db: Session) -> Listing:
-    # Fetch the existing listing
-    existing_listing = db.query(ListingModel).filter(
-        ListingModel.farmer_id == farmer_id,
-        ListingModel.listing_id == listing_id
-    ).first()
-
-    if not existing_listing:
-        raise HTTPException(status_code=404, detail="Listing not found")
-
-    # Delete the listing
-    db.delete(existing_listing)
-    db.commit()
-
-    return Listing.model_validate(existing_listing)

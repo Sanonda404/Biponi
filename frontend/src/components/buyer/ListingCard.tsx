@@ -6,7 +6,6 @@ import {
   categoryLabel,
   cropName,
   formatDate,
-  formatKg,
   formatTaka,
   gradeLabel,
   isUpcoming,
@@ -15,6 +14,9 @@ import {
   type ReturnState,
 } from "../../lib/marketplace-query";
 import type { ListingCard as ListingCardData } from "../../lib/marketplace-types";
+import { formatQuantity, perUnitLabel, unitOf } from "../../lib/units";
+import { ListingDescription } from "../listing/ListingDescription";
+import { ListingStatusBadge } from "../listing/ListingStatusBadge";
 import { ListingPhoto } from "./ListingPhoto";
 
 export function ListingCard({ listing, returnState }: { listing: ListingCardData; returnState?: ReturnState }) {
@@ -22,6 +24,7 @@ export function ListingCard({ listing, returnState }: { listing: ListingCardData
   const name = cropName(listing.crop, language);
   const place = locationLabel(listing.location, language);
   const grade = gradeLabel(listing.grade);
+  const unit = unitOf(listing);
 
   return (
     <article className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-card" data-testid="listing-card">
@@ -35,6 +38,9 @@ export function ListingCard({ listing, returnState }: { listing: ListingCardData
         <span className="absolute left-3 top-3 rounded bg-card px-2.5 py-1 text-xs font-medium">
           {t(categoryLabel(listing.crop.category))}
         </span>
+        {listing.status && listing.status !== "active" && (
+          <ListingStatusBadge status={listing.status} className="absolute bottom-3 right-3" />
+        )}
         {grade && (
           <span className="absolute right-3 top-3 rounded bg-primary px-2 py-1 text-xs font-medium text-primary-foreground">
             {t(grade)}
@@ -63,12 +69,14 @@ export function ListingCard({ listing, returnState }: { listing: ListingCardData
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <p className="text-xl font-semibold text-primary">
             {t(formatTaka(listing.asking_price_per_kg))}
-            <span className="text-xs font-normal text-muted-foreground"> {t("per kg")}</span>
+            <span className="text-xs font-normal text-muted-foreground"> {t(perUnitLabel(unit))}</span>
           </p>
           <p className="text-sm font-medium">
-            {t(formatKg(listing.available_qty_kg))} {t("available")}
+            {t(formatQuantity(listing.available_qty_kg, unit))} {t("available")}
           </p>
         </div>
+
+        <ListingDescription text={listing.description} variant="short" />
 
         <div className="flex flex-wrap gap-x-3 gap-y-1 border-y py-2 text-xs text-muted-foreground">
           <span className="flex items-center gap-1">
@@ -114,7 +122,8 @@ export function ListingTile({ listing, returnState }: { listing: ListingCardData
       <span className="min-w-0">
         <span className="block truncate font-semibold">{name}</span>
         <span className="block text-sm font-medium text-primary">
-          {t(formatTaka(listing.asking_price_per_kg))} <span className="text-xs text-muted-foreground">{t("per kg")}</span>
+          {t(formatTaka(listing.asking_price_per_kg))}{" "}
+          <span className="text-xs text-muted-foreground">{t(perUnitLabel(unitOf(listing)))}</span>
         </span>
         <span className="block truncate text-xs text-muted-foreground">
           {place || listing.farmer.full_name}

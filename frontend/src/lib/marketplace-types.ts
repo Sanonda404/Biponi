@@ -3,6 +3,8 @@
 
 export type CropCategory = "vegetable" | "fruit" | "grain" | "pulse" | "spice" | "other";
 export type CropUnit = "kg" | "maund" | "piece";
+/** How a listing is sold (Milestone 4). Quantities and prices of the listing use this unit. */
+export type SellingUnit = "kg" | "piece";
 export type ListingGrade = "A" | "B" | "C" | "ungraded";
 export type ListingStatus = "active" | "reserved" | "sold" | "expired" | "cancelled";
 export type ListingSort = "newest" | "price_asc" | "price_desc";
@@ -51,6 +53,9 @@ export interface ListingCard {
   asking_price_per_kg: string;
   available_qty_kg: string;
   quantity_kg: string;
+  /** Unit of quantity_kg / available_qty_kg / asking_price_per_kg (field names are historical). */
+  selling_unit: SellingUnit;
+  description: string | null;
   grade: ListingGrade | null;
   harvest_date: string | null;
   available_from: string | null;

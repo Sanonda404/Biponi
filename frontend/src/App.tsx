@@ -1,6 +1,6 @@
 import { Routes, Route, Link } from "react-router-dom";
 import { LanguageProvider } from "./components/language-context";
-import { BuyerOnly, GuestOnly, MarketplaceAccess, RegistrationOnly } from "./components/guard/auth-guards";
+import { BuyerOnly, GuestOnly, MarketplaceAccess, RegistrationOnly, TradeAccess } from "./components/guard/auth-guards";
 import { MarketplacePage } from "./pages/MarketPlacePage";
 import { CropMapPage } from "./pages/CropMapPage";
 import { LoginPage } from "./pages/LoginPage";
@@ -10,6 +10,11 @@ import { AccountSettingsPage } from "./pages/AccountSettingsPage";
 import { FarmerDashboardPage } from "./pages/FarmerDashboardPage";
 import { FarmersOnly } from "./components/guard/FarmersOnly";
 import { ListingsPage } from "./pages/ListingPage";
+import { NegotiationsPage } from "./pages/NegotiationsPage";
+import { NegotiationPage } from "./pages/NegotiationPage";
+import { OrdersPage } from "./pages/OrdersPage";
+import { OrderPage } from "./pages/OrderPage";
+import { SamplesPage } from "./pages/SamplesPage";
 
 function NotFoundPage() {
   return (
@@ -55,7 +60,14 @@ export default function App() {
           {/* Buyer accounts only (the backend enforces the same rule) */}
           <Route element={<BuyerOnly />}>
             <Route path="/listings/:listingId" element={<ListingDetailPage />} />
-            
+            <Route path="/negotiations" element={<NegotiationsPage />} />
+            <Route path="/orders" element={<OrdersPage />} />
+            <Route path="/samples" element={<SamplesPage />} />
+          </Route>
+          {/* Shared by buyers and farmers: each sees only their own records (enforced by the backend) */}
+          <Route element={<TradeAccess />}>
+            <Route path="/negotiations/:threadId" element={<NegotiationPage />} />
+            <Route path="/orders/:orderId" element={<OrderPage />} />
           </Route>
         </Route>
         <Route

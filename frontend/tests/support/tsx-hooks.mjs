@@ -23,6 +23,11 @@ registerHooks({
   },
   load(url, context, nextLoad) {
     if (!isProjectFile(url)) return nextLoad(url, context);
+    // Firebase needs real project keys; components under test never sign in, so give
+    // them a signed-out auth object instead of initialising the SDK.
+    if (url.endsWith("/src/lib/firebase.ts")) {
+      return { format: "module", source: "export const auth = { currentUser: null };\nexport default {};\n", shortCircuit: true };
+    }
     if (url.endsWith(".json")) {
       return { format: "module", source: `export default ${readFileSync(fileURLToPath(url), "utf8")};`, shortCircuit: true };
     }

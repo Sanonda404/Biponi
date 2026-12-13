@@ -171,6 +171,28 @@ function resolveBaseUrl(): string | null {
 
 const API_BASE_URL = resolveBaseUrl();
 
+/** The API origin, or null when not configured (used by uploads that need XHR progress). */
+export function apiBaseUrl(): string | null {
+  return API_BASE_URL;
+}
+
+/** The signed-in user's Firebase ID token for an upload request; never stored or logged. */
+export async function currentIdToken(forceRefresh = false): Promise<string> {
+  const user = auth.currentUser;
+  if (!user) throw new ApiError(DEFAULT_MESSAGES.unauthenticated, 401, "unauthenticated");
+  try {
+    return await user.getIdToken(forceRefresh);
+  } catch {
+    throw new ApiError(DEFAULT_MESSAGES.network, 0, "network");
+  }
+}
+
+/** ApiError for a finished request that failed (shared with the XHR upload). */
+export function apiErrorFrom(status: number, payload: unknown): ApiError {
+  const kind = kindForStatus(status);
+  return new ApiError(messageFromPayload(payload, kind), status, kind);
+}
+
 type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 interface RequestOptions {
