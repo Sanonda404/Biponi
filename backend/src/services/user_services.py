@@ -179,6 +179,7 @@ def register_user(
         preferred_language=payload.preferred_language,
         has_smartphone=payload.has_smartphone,
         union_id=payload.union_id,
+        upazila_id = payload.upazila_id,
     )
     user_id = uuid.uuid4()
     user = UserModel(user_id=user_id, **user_data.model_dump())

@@ -58,6 +58,7 @@ class UserCreate(BaseModel):
     preferred_language: Language | None = Language.BN
     has_smartphone: bool | None = False
     union_id: int | None = None
+    upazila_id : int
 
 
 class User(BaseModel):
