@@ -28,7 +28,8 @@ for (const place of [...geography.districts, ...geography.upazilas]) entries.pus
 const transliteration: Record<string, string> = { 'অ':'o','আ':'a','ই':'i','ঈ':'i','উ':'u','ঊ':'u','এ':'e','ঐ':'oi','ও':'o','ঔ':'ou','ক':'k','খ':'kh','গ':'g','ঘ':'gh','ঙ':'ng','চ':'ch','ছ':'chh','জ':'j','ঝ':'jh','ঞ':'n','ট':'t','ঠ':'th','ড':'d','ঢ':'dh','ণ':'n','ত':'t','থ':'th','দ':'d','ধ':'dh','ন':'n','প':'p','ফ':'f','ব':'b','ভ':'bh','ম':'m','য':'j','র':'r','ল':'l','শ':'sh','ষ':'sh','স':'s','হ':'h','ড়':'r','ঢ়':'rh','য়':'y','য়':'y','া':'a','ি':'i','ী':'i','ু':'u','ূ':'u','ে':'e','ৈ':'oi','ো':'o','ৌ':'ou','ৃ':'ri','্':'','ং':'ng','ঁ':'','ঃ':'h' };
 export function romanize(text: string) { return [...text].map(c => transliteration[c] ?? c).join(''); }
 for (const union of geography.unions) entries.push([romanize(union.bn), union.bn]);
-const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const escape = (s: unknown): string =>
+  String(s ?? "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 function dictionary(language: Language) {
   const map = new Map<string,string>();
   for (const [en,bn] of entries) { const key = language === 'bn' ? en : bn; if (key && !map.has(key)) map.set(key, language === 'bn' ? bn : en); }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, MapPin, Plus, RefreshCw, Ruler, Sprout } from "lucide-react";
+import { Loader2, MapPin, RefreshCw, Ruler, Sprout } from "lucide-react";
 import { useLanguage } from "../components/language-context";
 import { Button } from "../components/ui/button";
 import { farmerApi } from "../api/farmer_api";
@@ -145,10 +145,6 @@ export function FarmerDashboardPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" onClick={() => setCreateOpen(true)}>
-              <Plus className="size-4" />
-              {t("New Listing")}
-            </Button>
 
             <Button
               type="button"

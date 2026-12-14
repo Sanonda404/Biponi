@@ -9,6 +9,7 @@ import type {
   GroupBuyOut,
   GroupBuyPreviewOut,
   GroupBuyUpdate,
+  GroupDealSummaryOut,
   GroupSellCreate,
   GroupSellDetailOut,
   GroupSellMemberInvite,
@@ -20,6 +21,7 @@ import type {
   GroupSellUpdate,
   ListingPriceLimitOut,
   ListingPriceLimitUpsert,
+  NearMemberOut,
 } from "../types/groupDeals";
 
 export interface GroupListParams {
@@ -28,9 +30,37 @@ export interface GroupListParams {
 }
 
 export const groupDealsApi = {
+  async getMyGroups(
+    statusFilter = "all",
+    signal?: AbortSignal,
+  ): Promise<GroupDealSummaryOut[]> {
+    const { data } = await api.get<GroupDealSummaryOut[]>(
+      "/api/group-deals/my",
+      {
+        params: { status: statusFilter },
+        signal,
+      },
+    );
+    return Array.isArray(data) ? data : [];
+  },
+
+  async getNearMembers(
+    scope: "upazila" | "district",
+    signal?: AbortSignal,
+  ): Promise<NearMemberOut[]> {
+    const { data } = await api.get<NearMemberOut[]>(
+      `/api/group-deals/near_members/${scope}`,
+      { signal },
+    );
+    return Array.isArray(data) ? data : [];
+  },
+
   // --- Group Sell ---
   async createGroupSell(payload: GroupSellCreate): Promise<GroupSellOut> {
-    const { data } = await api.post<GroupSellOut>("/api/group-deals/sell", payload);
+    const { data } = await api.post<GroupSellOut>(
+      "/api/group-deals/sell",
+      payload,
+    );
     return data;
   },
 
@@ -118,7 +148,10 @@ export const groupDealsApi = {
 
   // --- Group Buy ---
   async createGroupBuy(payload: GroupBuyCreate): Promise<GroupBuyOut> {
-    const { data } = await api.post<GroupBuyOut>("/api/group-deals/buy", payload);
+    const { data } = await api.post<GroupBuyOut>(
+      "/api/group-deals/buy",
+      payload,
+    );
     return data;
   },
 

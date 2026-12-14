@@ -15,6 +15,7 @@ from typing import Any
 class ListingCreate(BaseModel):
     """Payload to insert into `listings`."""
     crop_id: int
+    description : str | None
     union_id: int | None = None
     collection_point_id: UUID | None = None
     quantity_kg: Decimal = Field(max_digits=10, decimal_places=2, gt=0)

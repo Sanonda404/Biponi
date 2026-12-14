@@ -223,7 +223,6 @@ class ListingCreateIn(_ListingPlaceIn):
     quantity_kg: DecIn = Field(ge=MIN_OFFER_QTY, le=MAX_QTY)
     available_qty_kg: DecIn | None = Field(default=None, ge=Decimal("0.00"), le=MAX_QTY)
     asking_price_per_kg: DecIn = Field(ge=MIN_PRICE, le=MAX_PRICE)
-    grade: ListingGrade | None = None
     harvest_date: date | None = None
     available_from: AwareDatetime | None = None
     expires_at: AwareDatetime | None = None

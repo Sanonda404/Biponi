@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { Ban, Calendar, Loader2, MapPin, Scale } from "lucide-react";
+import { Ban, Calendar, ImageIcon, Loader2, MapPin, Scale } from "lucide-react";
 import { useLanguage } from "../../../components/language-context";
 import { Button } from "../../../components/ui/button";
 import { isCancelled, perUnitText, quantityText } from "../../../lib/farmer-listings";
-import type { Crop, ListingResponse, ListingStatus } from "../../../types/farmer";
+import type { Crop, FarmerListing, ListingStatus } from "../../../types/farmer";
 
 interface ListingItemCardProps {
-  listing: ListingResponse;
+  listing: FarmerListing;
   cropMeta?: Crop;
   deletingId: string | null;
   /** Cancels the listing (the server keeps it, with its history, as "cancelled"). */
@@ -22,6 +22,23 @@ const STATUS_STYLES: Record<ListingStatus, string> = {
   expired: "bg-muted text-muted-foreground border-border",
   cancelled: "bg-destructive/15 text-destructive border-destructive/30",
 };
+
+function formatLocationLabel(
+  listing: FarmerListing,
+  language: string,
+): string | null {
+  const loc = listing.location;
+  if (!loc) return null;
+
+  const isBn = language === "bn";
+  const parts = [
+    isBn ? loc.union_name_bn || loc.union_name_en : loc.union_name_en || loc.union_name_bn,
+    isBn ? loc.upazila_name_bn || loc.upazila_name_en : loc.upazila_name_en || loc.upazila_name_bn,
+    isBn ? loc.district_name_bn || loc.district_name_en : loc.district_name_en || loc.district_name_bn,
+  ].filter((part): part is string => Boolean(part && part.trim()));
+
+  return parts.length > 0 ? parts.join(", ") : null;
+}
 
 export function ListingItemCard({
   listing,
@@ -40,16 +57,21 @@ export function ListingItemCard({
   const cropBn =
     listing.crop?.name_bn ??
     cropMeta?.name_bn ??
-    `${t("Crop")} #${listing.crop_id}`;
+    t("Crop");
   const cropEn =
     listing.crop?.name_en ??
     cropMeta?.name_en ??
-    `${t("Crop")} #${listing.crop_id}`;
+    t("Crop");
   const primaryCrop = language === "bn" ? cropBn : cropEn;
   const secondaryCrop = language === "bn" ? cropEn : cropBn;
 
-  // The listing's own selling unit (not the crop's usual unit): kg or pieces, never converted.
+  const coverUrl = listing.photos?.[0]?.url ?? listing.photo_url ?? null;
+  const photoCount = listing.photos?.length ?? (coverUrl ? 1 : 0);
+  const locationLabel = formatLocationLabel(listing, language);
+
+  // The listing's own selling unit (not the crop's usual unit): kg, piece, or maund.
   const cancelled = isCancelled(listing);
+  const canCancel = listing.permissions?.can_cancel ?? !cancelled;
   const price = Number(listing.asking_price_per_kg);
 
   async function handleConfirmDelete() {
@@ -59,8 +81,31 @@ export function ListingItemCard({
   }
 
   return (
-    <article className="flex flex-col justify-between rounded-xl border bg-card p-5 shadow-xs transition hover:border-primary/40">
-      <div className="space-y-3">
+    <article className="flex flex-col justify-between overflow-hidden rounded-xl border bg-card shadow-xs transition hover:border-primary/40">
+      <div className="space-y-3 p-5">
+        {coverUrl ? (
+          <div className="relative -mx-5 -mt-5 mb-3 h-40 overflow-hidden border-b bg-muted/30">
+            <img
+              src={coverUrl}
+              alt={primaryCrop}
+              className="h-full w-full object-cover"
+            />
+            {photoCount > 1 && (
+              <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-background/90 px-2.5 py-0.5 text-[11px] font-medium text-foreground shadow-xs">
+                <ImageIcon className="size-3" />
+                {photoCount}
+              </span>
+            )}
+          </div>
+        ) : (
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+              <ImageIcon className="size-3.5" />
+              {t("No photo added yet")}
+            </span>
+          </div>
+        )}
+
         <div className="flex items-start justify-between gap-2">
           <div>
             <h2 className="text-lg font-semibold leading-snug">
@@ -69,17 +114,20 @@ export function ListingItemCard({
                 ({secondaryCrop})
               </span>
             </h2>
-            <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
-              #{listing.listing_id.slice(0, 8)}
-            </p>
           </div>
 
           <span
-            className={`rounded-full border px-2.5 py-0.5 text-xs font-medium capitalize ${badgeStyle}`}
+            className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-medium capitalize ${badgeStyle}`}
           >
             {t(status)}
           </span>
         </div>
+
+        {listing.description && (
+          <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+            {listing.description}
+          </p>
+        )}
 
         <div className="rounded-lg bg-muted/40 p-3">
           <div className="flex items-baseline justify-between gap-2">
@@ -87,8 +135,13 @@ export function ListingItemCard({
               {t("Asking Price")}
             </span>
             <strong className="text-lg font-bold text-primary">
-              ৳{Number.isFinite(price) ? price.toLocaleString(locale) : listing.asking_price_per_kg}{" "}
-              <span className="text-xs font-normal text-muted-foreground">{t(perUnitText(listing))}</span>
+              ৳
+              {Number.isFinite(price)
+                ? price.toLocaleString(locale)
+                : listing.asking_price_per_kg}{" "}
+              <span className="text-xs font-normal text-muted-foreground">
+                {t(perUnitText(listing))}
+              </span>
             </strong>
           </div>
 
@@ -105,12 +158,10 @@ export function ListingItemCard({
         </div>
 
         <div className="space-y-1 text-xs text-muted-foreground">
-          {listing.union_id !== null && (
+          {locationLabel && (
             <p className="flex items-center gap-1.5">
               <MapPin className="size-3.5 shrink-0" />
-              <span>
-                {t("Union")} #{listing.union_id}
-              </span>
+              <span>{locationLabel}</span>
             </p>
           )}
           {listing.harvest_date && (
@@ -133,13 +184,13 @@ export function ListingItemCard({
         </div>
       </div>
 
-      <div className="mt-4 border-t pt-3">
+      <div className="border-t bg-muted/15 px-5 py-3">
         {cancelled ? (
-          <p className="flex items-center justify-center gap-1.5 rounded-md bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+          <p className="flex items-center justify-center gap-1.5 rounded-md bg-muted/60 px-3 py-2 text-center text-xs text-muted-foreground">
             <Ban className="size-3.5 shrink-0" />
             {t("Cancelled: hidden from buyers. Its orders and history are kept.")}
           </p>
-        ) : !confirming ? (
+        ) : !canCancel ? null : !confirming ? (
           <Button
             type="button"
             variant="outline"

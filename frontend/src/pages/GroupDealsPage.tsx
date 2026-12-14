@@ -19,12 +19,50 @@ import { cn } from "../lib/utils";
 import type {
   GroupBuyOut,
   GroupDealMode,
+  GroupDealSummaryOut,
   GroupSellOut,
-  GroupStatus,
   PickupMode,
 } from "../types/groupDeals";
 
+type GroupTab = "joined" | "invited" | "requested" | "near";
+type NearScopeFilter = "all" | "near_upazila" | "near_district";
 type PickupFilter = "all" | PickupMode;
+
+function summaryToCardDeal(item: GroupDealSummaryOut): {
+  mode: GroupDealMode;
+  deal: GroupSellOut | GroupBuyOut;
+} {
+  if (item.deal_type === "sell") {
+    const sellDeal: GroupSellOut = {
+      group_id: item.group_id,
+      listing_id: item.listing_id,
+      creator_id: item.creator_id,
+      max_qty: item.max_qty,
+      cur_qty: item.cur_qty,
+      min_price: item.price_limit,
+      pickup_mode: item.pickup_mode,
+      pickup_location: item.pickup_location,
+      status: item.status,
+      created_at: item.created_at,
+    };
+    return { mode: "sell", deal: sellDeal };
+  }
+
+  const buyDeal: GroupBuyOut = {
+    group_id: item.group_id,
+    listing_id: item.listing_id,
+    creator_id: item.creator_id,
+    order_id: item.order_id ?? null,
+    max_qty: item.max_qty,
+    cur_qty: item.cur_qty,
+    max_price: item.price_limit,
+    pickup_mode: item.pickup_mode,
+    pickup_location: item.pickup_location,
+    status: item.status,
+    created_at: item.created_at,
+  };
+  return { mode: "buy", deal: buyDeal };
+}
 
 export function GroupDealsPage() {
   const { t } = useLanguage();
@@ -34,13 +72,12 @@ export function GroupDealsPage() {
     authState.status === "authenticated" ? authState.user.user_id : null;
   const isFarmer =
     authState.status === "authenticated" && authState.user.role === "farmer";
-  const roleMode: GroupDealMode = isFarmer ? "sell" : "buy";
 
-  const [statusFilter, setStatusFilter] = useState<GroupStatus>("open");
+  const [activeTab, setActiveTab] = useState<GroupTab>("joined");
+  const [nearScope, setNearScope] = useState<NearScopeFilter>("all");
   const [pickupFilter, setPickupFilter] = useState<PickupFilter>("all");
 
-  const [sells, setSells] = useState<GroupSellOut[]>([]);
-  const [buys, setBuys] = useState<GroupBuyOut[]>([]);
+  const [groups, setGroups] = useState<GroupDealSummaryOut[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
@@ -50,30 +87,16 @@ export function GroupDealsPage() {
     groupId: string;
   } | null>(null);
 
-  const loadPools = useCallback(
+  const loadGroups = useCallback(
     async (isManual = false, signal?: AbortSignal) => {
       if (isManual) setRefreshing(true);
       else setLoading(true);
       setError("");
 
       try {
-        if (roleMode === "sell") {
-          const sellList = await groupDealsApi.listGroupSells(
-            { status: statusFilter },
-            signal,
-          );
-          if (signal?.aborted) return;
-          setSells(sellList);
-          setBuys([]);
-        } else {
-          const buyList = await groupDealsApi.listGroupBuys(
-            { status: statusFilter },
-            signal,
-          );
-          if (signal?.aborted) return;
-          setBuys(buyList);
-          setSells([]);
-        }
+        const data = await groupDealsApi.getMyGroups("all", signal);
+        if (signal?.aborted) return;
+        setGroups(data);
       } catch (err) {
         if (!signal?.aborted) {
           setError(getApiErrorMessage(err, "Failed to load group deals."));
@@ -85,33 +108,77 @@ export function GroupDealsPage() {
         }
       }
     },
-    [roleMode, statusFilter],
+    [],
   );
 
   useEffect(() => {
     const controller = new AbortController();
-    void loadPools(false, controller.signal);
+    void loadGroups(false, controller.signal);
     return () => controller.abort();
-  }, [loadPools]);
+  }, [loadGroups]);
 
-  const visibleDeals = useMemo(() => {
-    const raw =
-      roleMode === "sell"
-        ? sells.map((deal) => ({ mode: "sell" as const, deal }))
-        : buys.map((deal) => ({ mode: "buy" as const, deal }));
+  const tabCounts = useMemo(() => {
+    let joined = 0;
+    let invited = 0;
+    let requested = 0;
+    let near = 0;
 
-    return raw
-      .filter((entry) =>
-        pickupFilter === "all"
-          ? true
-          : entry.deal.pickup_mode === pickupFilter,
+    for (const g of groups) {
+      if (g.my_relationship === "joined" || g.my_relationship === "creator") {
+        joined += 1;
+      } else if (g.my_relationship === "invited") {
+        invited += 1;
+      } else if (g.my_relationship === "requested") {
+        requested += 1;
+      } else if (
+        g.my_relationship === "near_upazila" ||
+        g.my_relationship === "near_district"
+      ) {
+        near += 1;
+      }
+    }
+
+    return { joined, invited, requested, near };
+  }, [groups]);
+
+  const filteredGroups = useMemo(() => {
+    return groups
+      .filter((g) => {
+        if (activeTab === "joined") {
+          return (
+            g.my_relationship === "joined" || g.my_relationship === "creator"
+          );
+        }
+        if (activeTab === "invited") {
+          return g.my_relationship === "invited";
+        }
+        if (activeTab === "requested") {
+          return g.my_relationship === "requested";
+        }
+        const isNear =
+          g.my_relationship === "near_upazila" ||
+          g.my_relationship === "near_district";
+        if (!isNear) return false;
+        if (nearScope !== "all" && g.my_relationship !== nearScope) {
+          return false;
+        }
+        return true;
+      })
+      .filter((g) =>
+        pickupFilter === "all" ? true : g.pickup_mode === pickupFilter,
       )
       .sort(
         (a, b) =>
-          new Date(b.deal.created_at).getTime() -
-          new Date(a.deal.created_at).getTime(),
+          new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
       );
-  }, [roleMode, sells, buys, pickupFilter]);
+  }, [groups, activeTab, nearScope, pickupFilter]);
+
+  const tabs: Array<{ id: GroupTab; label: string; count: number }> = [
+    { id: "joined", label: "Already Joined", count: tabCounts.joined },
+    { id: "invited", label: "Invited", count: tabCounts.invited },
+    { id: "requested", label: "Join Request Sent", count: tabCounts.requested },
+    { id: "near", label: "Other Groups Near Me", count: tabCounts.near },
+  ];
 
   return (
     <TradePageFrame
@@ -127,7 +194,7 @@ export function GroupDealsPage() {
           variant="outline"
           size="sm"
           disabled={refreshing}
-          onClick={() => void loadPools(true)}
+          onClick={() => void loadGroups(true)}
         >
           <RefreshCw
             className={`size-4 ${refreshing ? "animate-spin" : ""}`}
@@ -136,40 +203,65 @@ export function GroupDealsPage() {
         </Button>
       }
     >
-      {/* Filters */}
+      {/* Four Relationship Tabs + Nearby Scope + Secondary Pickup Filter */}
       <section className="space-y-3 rounded-xl border bg-card p-4 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="text-xs font-semibold text-primary">
-            {t(
-              isFarmer
-                ? "Farmer view: Group Sell pools"
-                : "Buyer view: Group Buy pools",
-            )}
-          </span>
-
-          {/* Status Filter */}
-          <div className="flex flex-wrap gap-1.5">
-            {(["open", "closed", "fulfilled", "cancelled"] as const).map(
-              (st) => (
-                <button
-                  key={st}
-                  type="button"
-                  onClick={() => setStatusFilter(st)}
-                  className={cn(
-                    "rounded-full border px-3 py-1 text-xs font-medium capitalize transition-colors",
-                    statusFilter === st
-                      ? "border-secondary-foreground bg-secondary text-secondary-foreground"
-                      : "bg-background text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {t(st)}
-                </button>
-              ),
-            )}
-          </div>
+        <div
+          role="tablist"
+          aria-label={t("Group deal relationship tabs")}
+          className="flex flex-wrap gap-2"
+        >
+          {tabs.map((tab) => {
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setActiveTab(tab.id)}
+                className={cn(
+                  "rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors",
+                  active
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "bg-background text-muted-foreground hover:border-primary/50 hover:text-foreground",
+                )}
+              >
+                {t(tab.label)} ({tab.count})
+              </button>
+            );
+          })}
         </div>
 
-        {/* Pickup Mode Filter */}
+        {activeTab === "near" && (
+          <div className="flex flex-wrap items-center gap-1.5 border-t pt-3">
+            <span className="mr-1 text-xs font-medium text-muted-foreground">
+              {t("Nearby area")}:
+            </span>
+            {(
+              [
+                { value: "all", label: "Upazila & District" },
+                { value: "near_upazila", label: "Same Upazila" },
+                { value: "near_district", label: "Same District" },
+              ] as const
+            ).map((sc) => (
+              <button
+                key={sc.value}
+                type="button"
+                onClick={() => setNearScope(sc.value)}
+                className={cn(
+                  "rounded-md border px-2.5 py-1 text-xs font-medium transition-colors",
+                  nearScope === sc.value
+                    ? "border-primary/50 bg-primary/10 text-primary"
+                    : "bg-background text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {t(sc.label)}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Secondary Pickup Mode Filter */}
         <div className="flex flex-wrap items-center gap-1.5 border-t pt-3">
           <span className="mr-1 text-xs font-medium text-muted-foreground">
             {t("Pickup mode")}:
@@ -209,27 +301,31 @@ export function GroupDealsPage() {
         <div className="flex min-h-[35vh] items-center justify-center">
           <Loader2 className="size-6 animate-spin text-primary" />
         </div>
-      ) : visibleDeals.length === 0 ? (
+      ) : filteredGroups.length === 0 ? (
         <div className="rounded-xl border bg-card p-10 text-center">
           <Users className="mx-auto size-8 text-muted-foreground" />
           <p className="mt-2 text-sm text-muted-foreground">
-            {t("No group deals match your current filters.")}
+            {t("No group deals in this view.")}
           </p>
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {visibleDeals.map(({ mode, deal }) => (
-            <GroupDealCard
-              key={`${mode}-${deal.group_id}`}
-              mode={mode}
-              deal={deal}
-              onSelect={(m, id) => setSelectedPool({ mode: m, groupId: id })}
-            />
-          ))}
+          {filteredGroups.map((item) => {
+            const { mode, deal } = summaryToCardDeal(item);
+            return (
+             <GroupDealCard
+                key={`${item.deal_type}-${item.group_id}`}
+                mode={mode}
+                deal={deal}
+                relationship={item.my_relationship}
+                onSelect={(m, id) => setSelectedPool({ mode: m, groupId: id })}
+              />
+            );
+          })}
         </div>
       )}
 
-      {/* Quick Detail Drawer/Modal + Full Page Link */}
+      {/* Detail Modal/Drawer + Full Page Link */}
       <Dialog
         open={selectedPool !== null}
         onOpenChange={(open) => {
@@ -262,7 +358,7 @@ export function GroupDealsPage() {
               mode={selectedPool.mode}
               groupId={selectedPool.groupId}
               currentUserId={currentUserId}
-              onUpdated={() => void loadPools(true)}
+              onUpdated={() => void loadGroups(true)}
             />
           )}
         </DialogContent>

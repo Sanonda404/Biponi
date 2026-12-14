@@ -66,28 +66,23 @@ class GroupSellMemberRequest(BaseModel):
     pickup_note: Optional[str] = None
 
 
-class GroupSellMemberInvite(BaseModel):
-    farmer_id: UUID
-    committed_qty_kg: Decimal = Field(..., max_digits=10, decimal_places=2, gt=0)
-    offered_min_price: Decimal = Field(..., max_digits=10, decimal_places=2, ge=0)
-    pickup_note: Optional[str] = None
 
 
 class GroupSellMemberStatusUpdate(BaseModel):
     status: GroupMemberStatus
-
 
 class GroupSellMemberOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     group_id: UUID
     farmer_id: UUID
+    phone_number: Optional[str] = None
+    full_name: Optional[str] = None
     committed_qty_kg: Decimal
     offered_min_price: Decimal
     pickup_note: Optional[str] = None
     status: str
     joined_at: datetime
-
 
 class GroupSellDetailOut(GroupSellOut):
     members: list[GroupSellMemberOut] = []
@@ -146,12 +141,6 @@ class GroupBuyMemberRequest(BaseModel):
     pickup_note: Optional[str] = None
 
 
-class GroupBuyMemberInvite(BaseModel):
-    buyer_id: UUID
-    qty_kg: Decimal = Field(..., max_digits=10, decimal_places=2, gt=0)
-    offered_max_price: Decimal = Field(..., max_digits=10, decimal_places=2, ge=0)
-    pickup_note: Optional[str] = None
-
 
 class GroupBuyMemberStatusUpdate(BaseModel):
     status: GroupMemberStatus
@@ -162,12 +151,13 @@ class GroupBuyMemberOut(BaseModel):
 
     group_id: UUID
     buyer_id: UUID
+    phone_number: Optional[str] = None
+    full_name: Optional[str] = None
     qty_kg: Decimal
     offered_max_price: Decimal
     pickup_note: Optional[str] = None
     status: str
     joined_at: datetime
-
 
 class GroupBuyDetailOut(GroupBuyOut):
     members: list[GroupBuyMemberOut] = []
@@ -196,11 +186,71 @@ class ListingPriceLimitOut(BaseModel):
     min_price_per_kg: Decimal
     updated_at: datetime
 
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+
 class NearMemberOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     user_id: UUID
     full_name: Optional[str] = None
+    phone_number: Optional[str] = None
     role: Optional[str] = None
     district_id: Optional[int | str] = None
     upazila_id: Optional[int | str] = None
+
+
+class GroupSellMemberInvite(BaseModel):
+    phone_number: Optional[str] = Field(default=None, min_length=6, max_length=32)
+    farmer_id: Optional[UUID] = None
+    committed_qty_kg: Decimal = Field(..., max_digits=10, decimal_places=2, gt=0)
+    offered_min_price: Decimal = Field(..., max_digits=10, decimal_places=2, ge=0)
+    pickup_note: Optional[str] = None
+
+    @model_validator(mode="after")
+    def require_phone_or_id(self) -> "GroupSellMemberInvite":
+        if not self.phone_number and self.farmer_id is None:
+            raise ValueError("Provide phone_number to invite a farmer.")
+        return self
+
+
+class GroupBuyMemberInvite(BaseModel):
+    phone_number: Optional[str] = Field(default=None, min_length=6, max_length=32)
+    buyer_id: Optional[UUID] = None
+    qty_kg: Decimal = Field(..., max_digits=10, decimal_places=2, gt=0)
+    offered_max_price: Decimal = Field(..., max_digits=10, decimal_places=2, ge=0)
+    pickup_note: Optional[str] = None
+
+    @model_validator(mode="after")
+    def require_phone_or_id(self) -> "GroupBuyMemberInvite":
+        if not self.phone_number and self.buyer_id is None:
+            raise ValueError("Provide phone_number to invite a buyer.")
+        return self
+
+# --- Schema (src/schemas/group_buy_sell.py) ---
+from typing import Literal
+
+GroupRelationship = Literal[
+    "creator",
+    "joined",
+    "invited",
+    "requested",
+    "near_upazila",
+    "near_district",
+]
+
+
+class GroupDealSummaryOut(BaseModel):
+    deal_type: Literal["sell", "buy"]
+    group_id: UUID
+    listing_id: UUID
+    creator_id: UUID
+    order_id: Optional[UUID] = None
+    max_qty: Optional[Decimal] = None
+    cur_qty: Decimal
+    price_limit: Decimal
+    pickup_mode: str
+    pickup_location: Optional[str] = None
+    status: str
+    my_relationship: GroupRelationship
+    created_at: datetime

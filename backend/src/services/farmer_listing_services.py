@@ -26,7 +26,6 @@ from sqlalchemy.orm import Session
 from src.models.models import CollectionPoint, Crop, Listing, NegotiationThread, Offer, Order, SampleRequest
 from src.models.models import User as UserModel
 from src.schemas.enums import (
-    ListingCreatedVia,
     ListingStatus,
     NegotiationThreadStatus,
     NegotiationThreadThreadType,
@@ -142,7 +141,6 @@ def farmer_listing_views(db: Session, me: UUID, listing_ids: list[UUID]) -> list
             available_qty_kg=row.available_qty_kg,
             committed_qty_kg=committed.get(listing_id) or Decimal("0"),
             asking_price_per_kg=row.asking_price_per_kg,
-            grade=row.grade,
             harvest_date=row.harvest_date,
             available_from=row.available_from,
             expires_at=row.expires_at,
@@ -244,11 +242,9 @@ def create_listing(db: Session, me: UserModel, body: ListingCreateIn) -> FarmerL
                 quantity_kg=body.quantity_kg,
                 available_qty_kg=body.quantity_kg,
                 asking_price_per_kg=body.asking_price_per_kg,
-                grade=_value(body.grade),
                 harvest_date=body.harvest_date,
                 available_from=body.available_from,
                 expires_at=body.expires_at,
-                created_via=ListingCreatedVia.APP.value,
                 status=ListingStatus.ACTIVE.value,
                 created_at=func.clock_timestamp(),
             ).returning(Listing.listing_id)
@@ -269,7 +265,7 @@ def _lock_my_listing(db: Session, me: UUID, listing_id: UUID):
 
 
 def update_listing(db: Session, me: UserModel, listing_id: UUID, body: ListingUpdateIn) -> FarmerListing:
-    """Edit description, price, grade, dates, union, collection point and the quantity still for
+    """Edit description, price,dates, union, collection point and the quantity still for
     sale (row-locked).
 
     Never touches crop_id, selling_unit, photos, orders, offers or sample requests.
@@ -286,8 +282,6 @@ def update_listing(db: Session, me: UserModel, listing_id: UUID, body: ListingUp
                 values[field] = getattr(body, field)
         if "asking_price_per_kg" in sent and body.asking_price_per_kg is None:
             raise invalid("The asking price is required.")
-        if "grade" in sent:
-            values["grade"] = _value(body.grade)
         if "description" in sent:
             values["description"] = body.description
         _check_place(db, body)

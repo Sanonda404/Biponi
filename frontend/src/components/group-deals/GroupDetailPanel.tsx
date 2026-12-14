@@ -5,6 +5,7 @@ import {
   Eye,
   Loader2,
   Lock,
+  Phone,
   RefreshCw,
   RotateCcw,
   Save,
@@ -38,9 +39,12 @@ interface GroupDetailPanelProps {
 }
 
 const MEMBER_STATUS_BADGE: Record<GroupMemberStatus, string> = {
-  invited: "bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30",
-  requested: "bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30",
-  joined: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30",
+  invited:
+    "bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30",
+  requested:
+    "bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30",
+  joined:
+    "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30",
   declined: "bg-destructive/15 text-destructive border-destructive/30",
   withdrawn: "bg-muted text-muted-foreground border-border",
 };
@@ -70,15 +74,15 @@ export function GroupDetailPanel({
   const [pickupLocation, setPickupLocation] = useState("");
   const [savingGroup, setSavingGroup] = useState(false);
 
-  // Join / Rejoin request form (Non-creator or creator adding commitment)
+  // Join / Rejoin request form
   const [reqQty, setReqQty] = useState("");
   const [reqPriceLimit, setReqPriceLimit] = useState("");
   const [reqPickupNote, setReqPickupNote] = useState("");
   const [submittingRequest, setSubmittingRequest] = useState(false);
   const [rejoinMode, setRejoinMode] = useState(false);
 
-  // Invite form (Creator)
-  const [inviteUserId, setInviteUserId] = useState("");
+  // Invite form via phone number (Creator)
+  const [invitePhone, setInvitePhone] = useState("");
   const [inviteQty, setInviteQty] = useState("");
   const [invitePriceLimit, setInvitePriceLimit] = useState("");
   const [inviteNote, setInviteNote] = useState("");
@@ -87,7 +91,9 @@ export function GroupDetailPanel({
   // Preview state
   const [previewTargetId, setPreviewTargetId] = useState<string | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
-  const [sellPreview, setSellPreview] = useState<GroupSellPreviewOut | null>(null);
+  const [sellPreview, setSellPreview] = useState<GroupSellPreviewOut | null>(
+    null,
+  );
   const [buyPreview, setBuyPreview] = useState<GroupBuyPreviewOut | null>(null);
 
   // Member status mutation state
@@ -251,6 +257,12 @@ export function GroupDetailPanel({
   async function handleInviteMember(e: FormEvent) {
     e.preventDefault();
     if (submittingInvite) return;
+    const cleanPhone = invitePhone.trim();
+    if (!cleanPhone) {
+      setError(t("Enter a phone number to invite."));
+      return;
+    }
+
     setSubmittingInvite(true);
     setError("");
     setNotice("");
@@ -258,20 +270,20 @@ export function GroupDetailPanel({
     try {
       if (isSell) {
         await groupDealsApi.inviteToGroupSell(groupId, {
-          farmer_id: inviteUserId.trim(),
+          phone_number: cleanPhone,
           committed_qty_kg: inviteQty.trim(),
           offered_min_price: invitePriceLimit.trim(),
           pickup_note: inviteNote.trim() || null,
         });
       } else {
         await groupDealsApi.inviteToGroupBuy(groupId, {
-          buyer_id: inviteUserId.trim(),
+          phone_number: cleanPhone,
           qty_kg: inviteQty.trim(),
           offered_max_price: invitePriceLimit.trim(),
           pickup_note: inviteNote.trim() || null,
         });
       }
-      setInviteUserId("");
+      setInvitePhone("");
       setInviteQty("");
       setInvitePriceLimit("");
       setInviteNote("");
@@ -322,7 +334,9 @@ export function GroupDetailPanel({
         }
         setRejoinMode(true);
         setNotice(
-          t("Commitment withdrawn. Update your quantity or price limit below and rejoin."),
+          t(
+            "Commitment withdrawn. Update your quantity or price limit below and rejoin.",
+          ),
         );
       } else {
         setNotice(t("Member status updated."));
@@ -374,7 +388,7 @@ export function GroupDetailPanel({
               )}
             </div>
             <h2 className="mt-1.5 text-xl font-bold">
-              {t("Pool")} #{detail.group_id.slice(0, 8)}
+              {t(isSell ? "Group Sell Pool" : "Group Buy Pool")}
             </h2>
           </div>
 
@@ -455,7 +469,9 @@ export function GroupDetailPanel({
             <div className="space-y-1">
               <p className="font-semibold">
                 {sellPreview.asking_will_rise
-                  ? t("Warning: Approving this member will raise the listing asking price!")
+                  ? t(
+                      "Warning: Approving this member will raise the listing asking price!",
+                    )
                   : t("Join preview: Listing asking price will not rise.")}
               </p>
               <p>
@@ -483,7 +499,9 @@ export function GroupDetailPanel({
             <div className="space-y-1">
               <p className="font-semibold">
                 {buyPreview.order_price_conflict
-                  ? t("Price conflict: This buyer's maximum price is below the active order/listing threshold!")
+                  ? t(
+                      "Price conflict: This buyer's maximum price is below the active order/listing threshold!",
+                    )
                   : t("Join preview: Compatible with current group ceiling.")}
               </p>
               <p>
@@ -498,7 +516,6 @@ export function GroupDetailPanel({
       {/* CREATOR VIEW */}
       {isCreator ? (
         <div className="space-y-6">
-          {/* Creator: All Member Rows */}
           <section className="space-y-3 rounded-xl border bg-card p-5 shadow-xs">
             <h3 className="text-base font-semibold">
               {t("Pool members")} ({detail.members.length})
@@ -520,9 +537,16 @@ export function GroupDetailPanel({
                   const privateLimit = isSell
                     ? (member as GroupSellMemberOut).offered_min_price
                     : (member as GroupBuyMemberOut).offered_max_price;
-                  const mStatus = (member.status ?? "requested") as GroupMemberStatus;
+                  const mStatus = (member.status ??
+                    "requested") as GroupMemberStatus;
                   const badgeStyle =
-                    MEMBER_STATUS_BADGE[mStatus] ?? MEMBER_STATUS_BADGE.requested;
+                    MEMBER_STATUS_BADGE[mStatus] ??
+                    MEMBER_STATUS_BADGE.requested;
+
+                  const displayName =
+                    member.full_name?.trim() ||
+                    member.phone_number?.trim() ||
+                    t("Member");
 
                   return (
                     <div
@@ -530,10 +554,16 @@ export function GroupDetailPanel({
                       className="rounded-lg border bg-muted/30 p-3.5 text-xs"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono font-medium">
-                            {memberId.slice(0, 8)}…
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-foreground">
+                            {displayName}
                           </span>
+                          {member.phone_number && (
+                            <span className="inline-flex items-center gap-1 text-muted-foreground">
+                              <Phone className="size-3" />
+                              {member.phone_number}
+                            </span>
+                          )}
                           <span
                             className={`rounded-full border px-2 py-0.5 font-medium capitalize ${badgeStyle}`}
                           >
@@ -576,7 +606,9 @@ export function GroupDetailPanel({
                             variant="outline"
                             size="sm"
                             disabled={previewLoading}
-                            onClick={() => void runPreview(privateLimit, memberId)}
+                            onClick={() =>
+                              void runPreview(privateLimit, memberId)
+                            }
                           >
                             {previewLoading && previewTargetId === memberId ? (
                               <Loader2 className="size-3.5 animate-spin" />
@@ -623,7 +655,7 @@ export function GroupDetailPanel({
             )}
           </section>
 
-          {/* Creator: Invite Member Form */}
+          {/* Creator: Invite Member by Phone Number */}
           {detail.status === "open" && (
             <section className="rounded-xl border bg-card p-5 shadow-xs">
               <h3 className="mb-3 flex items-center gap-1.5 text-base font-semibold">
@@ -634,13 +666,13 @@ export function GroupDetailPanel({
               <form onSubmit={handleInviteMember} className="space-y-3">
                 <div className="grid gap-3 sm:grid-cols-3">
                   <label className="block text-xs font-medium">
-                    {t(isSell ? "Farmer User ID (UUID)" : "Buyer User ID (UUID)")}
+                    {t(isSell ? "Farmer phone number" : "Buyer phone number")}
                     <input
                       required
-                      type="text"
-                      value={inviteUserId}
-                      onChange={(e) => setInviteUserId(e.target.value)}
-                      placeholder="UUID"
+                      type="tel"
+                      value={invitePhone}
+                      onChange={(e) => setInvitePhone(e.target.value)}
+                      placeholder="017XXXXXXXX"
                       className={`${field} mt-1`}
                     />
                   </label>
@@ -788,7 +820,7 @@ export function GroupDetailPanel({
           </section>
         </div>
       ) : (
-        /* NON-CREATOR MEMBER / VISITOR VIEW (Private limits of others are NEVER shown) */
+        /* NON-CREATOR MEMBER / VISITOR VIEW */
         <div className="space-y-6">
           {myMemberRow && (
             <section className="space-y-3 rounded-xl border bg-card p-5 shadow-xs">
@@ -848,7 +880,6 @@ export function GroupDetailPanel({
                 </p>
               )}
 
-              {/* Invited Highlight Banner */}
               {myMemberRow.status === "invited" && currentUserId && (
                 <div className="rounded-lg border border-blue-500/40 bg-blue-500/10 p-4">
                   <p className="text-sm font-semibold text-blue-900 dark:text-blue-200">
@@ -887,7 +918,6 @@ export function GroupDetailPanel({
                 </div>
               )}
 
-              {/* Locked Commitment Feedback while status === 'joined' */}
               {myMemberRow.status === "joined" && currentUserId && (
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/40 p-3.5 text-xs">
                   <div className="flex items-center gap-2 text-muted-foreground">
@@ -919,7 +949,6 @@ export function GroupDetailPanel({
             </section>
           )}
 
-          {/* Request to Join / Rejoin Form */}
           {detail.status === "open" &&
             (!myMemberRow ||
               rejoinMode ||

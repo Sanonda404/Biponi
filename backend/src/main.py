@@ -19,6 +19,7 @@ from src.routers.tracking_router import router as tracking_router
 from src.routers.review_router import router as review_router
 from src.routers.group_buy_sell_router import router as group_deals_router
 from src.routers.geography_router import router as geography_router
+from src.routers.farmer_listing_router import router as farmer_listing_router
 
 logger = logging.getLogger(__name__)
 config = get_config()
@@ -88,3 +89,4 @@ app.include_router(tracking_router)
 app.include_router(review_router)
 app.include_router(group_deals_router)
 app.include_router(geography_router)
+app.include_router(farmer_listing_router)

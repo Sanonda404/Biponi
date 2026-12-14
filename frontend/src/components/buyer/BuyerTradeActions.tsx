@@ -41,6 +41,7 @@ export function OfferDialog({
       const thread = await tradeApi.startNegotiation(listing.listing_id, body);
       navigate(`/negotiations/${thread.thread_id}`, { state: { created: true } });
     } catch (err) {
+      console.log(err)
       if (err instanceof ApiError && err.status === 409) onConflict();
       throw err;
     }
@@ -60,6 +61,7 @@ export function OfferDialog({
             key={mode}
             mode="start"
             availableKg={listing.available_qty_kg}
+            listingId={listing.listing_id}
             unit={unitOf(listing)}
             initial={{
               price: asking ? listing.asking_price_per_kg : "",

@@ -16,6 +16,7 @@ import {
   Star,
   Truck,
   UserRound,
+  UserGroup
 } from "lucide-react";
 import { ThemeToggle } from "../theme-provider";
 import { Button } from "../ui/button";
@@ -63,6 +64,7 @@ export function MarketplaceHeader() {
         { to: "/negotiations", label: "Negotiations", icon: <MessagesSquare />, badge: waiting },
         { to: "/orders", label: "Orders", icon: <Handshake /> },
         { to: "/deliveries", label: "Deliveries", icon: <Truck /> },
+        { to: "/group-deals", label: "Group Buy", icon: <UserGroup /> },
       ]
     : liveDriver
       ? [{ to: "/", label: "Dashboard", icon: <LayoutDashboard /> }]

@@ -27,7 +27,8 @@ from src.schemas.group_buy_sell import (
     GroupSellUpdate,
     ListingPriceLimitOut,
     ListingPriceLimitUpsert,
-    NearMemberOut
+    NearMemberOut,
+    GroupDealSummaryOut
 )
 from src.services.group_buy_sell_services import (
     create_group_buy,
@@ -49,6 +50,7 @@ from src.services.group_buy_sell_services import (
     upsert_listing_price_limit,
     get_near_members_by_upazila,
     get_near_members_by_district,
+    get_all_groups_by_status
 )
 from src.core.security import get_current_user
 from src.models.models import User
@@ -242,3 +244,12 @@ def list_near_members_district(
     db: Session = Depends(get_db),
 ) -> list[NearMemberOut]:
     return get_near_members_by_district(db, current_user)
+
+# --- Router (src/routers/group_buy_sell_router.py) ---
+@router.get("/my", response_model=list[GroupDealSummaryOut])
+def list_my_groups_by_status(
+    status_filter: Optional[str] = Query(default="all", alias="status"),
+    current_user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[GroupDealSummaryOut]:
+    return get_all_groups_by_status(db, current_user, group_status=status_filter)
