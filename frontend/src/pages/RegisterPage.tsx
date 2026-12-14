@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import axios from "axios";
 import { BadgeCheck, Loader2, LogOut, Sprout, UserPlus } from "lucide-react";
-import geographyFallback from "../data/bangladesh-map.json";
 import { Button } from "../components/ui/button";
 import { LanguageSelect, useLanguage } from "../components/language-context";
 import { field } from "../components/market-ui";
@@ -19,46 +19,32 @@ import { api } from "../api/api";
 import { MARKET_ROLES, capacityError } from "../lib/account";
 import { formatBangladeshPhone } from "../lib/phone";
 
-interface DivisionNode {
-  id: string;
-  name: string;
-  bn?: string;
-}
-
-interface DistrictNode {
-  id: string;
-  division?: string;
-  division_id?: string;
-  name: string;
-  bn?: string;
-}
-
-interface UpazilaNode {
-  id: string | number;
-  code?: string;
-  district?: string;
-  district_id?: string;
-  name: string;
-  bn?: string;
-}
-
-interface UnionNode {
-  id: string | number;
-  upazila?: string;
-  upazila_code?: string;
-  upazila_id?: string | number;
-  name?: string;
+interface DivisionItem {
+  id: number | string;
+  en: string;
   bn: string;
 }
 
-interface GeographyHierarchyResponse {
-  divisions?: DivisionNode[];
-  districts: DistrictNode[];
-  upazilas: UpazilaNode[];
-  unions: UnionNode[];
+interface DistrictItem {
+  id: number | string;
+  division_id: number | string;
+  en: string;
+  bn: string;
 }
 
-const fallbackHierarchy = geographyFallback as unknown as GeographyHierarchyResponse;
+interface UpazilaItem {
+  id: number | string;
+  district_id: number | string;
+  en: string;
+  bn: string;
+}
+
+interface UnionItem {
+  id: number | string;
+  upazila_id: number | string;
+  en: string;
+  bn: string;
+}
 
 const ROLE_DESCRIPTIONS: Record<MarketRole, string> = {
   farmer: "Sell your harvest directly to buyers",
@@ -87,6 +73,18 @@ const text = (value: string) => value.trim() || null;
 const optionalNumber = (value: string) =>
   value.trim() === "" ? null : Number(value);
 
+function isCanceled(err: unknown): boolean {
+  return (
+    axios.isCancel(err) ||
+    (err instanceof Error && err.name === "CanceledError")
+  );
+}
+
+function localizedName(item: { en: string; bn: string }, lang: string): string {
+  if (lang === "bn") return item.bn || item.en;
+  return item.en || item.bn;
+}
+
 export function RegisterPage() {
   const { t, language } = useLanguage();
   const { state, applyAccount, retry, logout } = useAuth();
@@ -97,9 +95,15 @@ export function RegisterPage() {
     useState<PreferredLanguage>(language);
   const [role, setRole] = useState<MarketRole | null>(null);
 
-  const [hierarchy, setHierarchy] =
-    useState<GeographyHierarchyResponse>(fallbackHierarchy);
-  const [loadingGeo, setLoadingGeo] = useState(true);
+  const [divisions, setDivisions] = useState<DivisionItem[]>([]);
+  const [districts, setDistricts] = useState<DistrictItem[]>([]);
+  const [upazilas, setUpazilas] = useState<UpazilaItem[]>([]);
+  const [unions, setUnions] = useState<UnionItem[]>([]);
+
+  const [loadingDivisions, setLoadingDivisions] = useState(true);
+  const [loadingDistricts, setLoadingDistricts] = useState(false);
+  const [loadingUpazilas, setLoadingUpazilas] = useState(false);
+  const [loadingUnions, setLoadingUnions] = useState(false);
 
   const [divisionId, setDivisionId] = useState("");
   const [districtId, setDistrictId] = useState("");
@@ -127,107 +131,125 @@ export function RegisterPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
+  /// 1. Divisions
   useEffect(() => {
     const controller = new AbortController();
-    setLoadingGeo(true);
+    setLoadingDivisions(true);
 
     api
-      .get<GeographyHierarchyResponse>("/api/geography/hierarchy", {
+      .get<DivisionItem[]>("/api/geography/divisions", {
         signal: controller.signal,
       })
       .then(({ data }) => {
-        if (!controller.signal.aborted && data) {
-          setHierarchy({
-            divisions: data.divisions ?? fallbackHierarchy.divisions,
-            districts: Array.isArray(data.districts)
-              ? data.districts
-              : fallbackHierarchy.districts,
-            upazilas: Array.isArray(data.upazilas)
-              ? data.upazilas
-              : fallbackHierarchy.upazilas,
-            unions: Array.isArray(data.unions)
-              ? data.unions
-              : fallbackHierarchy.unions,
-          });
+        if (!controller.signal.aborted && Array.isArray(data)) {
+          setDivisions(data);
         }
       })
-      .catch(() => {
-        if (!controller.signal.aborted) {
-          setHierarchy(fallbackHierarchy);
+      .catch((err) => {
+        if (!controller.signal.aborted && !isCanceled(err)) {
+          setError("Failed to load divisions.");
         }
       })
       .finally(() => {
-        if (!controller.signal.aborted) {
-          setLoadingGeo(false);
-        }
+        if (!controller.signal.aborted) setLoadingDivisions(false);
       });
 
     return () => controller.abort();
   }, []);
 
-  const divisions = useMemo<DivisionNode[]>(() => {
-    if (Array.isArray(hierarchy.divisions) && hierarchy.divisions.length > 0) {
-      return [...hierarchy.divisions].sort((a, b) =>
-        a.name.localeCompare(b.name),
-      );
+  // 2. Districts for selected Division
+  useEffect(() => {
+    if (!divisionId) {
+      setDistricts([]);
+      return;
     }
-    const seen = new Map<string, DivisionNode>();
-    for (const d of hierarchy.districts) {
-      const divId = d.division ?? d.division_id;
-      if (divId && !seen.has(divId)) {
-        seen.set(divId, { id: divId, name: divId, bn: divId });
-      }
-    }
-    return Array.from(seen.values()).sort((a, b) =>
-      a.name.localeCompare(b.name),
-    );
-  }, [hierarchy]);
+    const controller = new AbortController();
+    setLoadingDistricts(true);
 
-  const districts = useMemo(() => {
-    return hierarchy.districts
-      .filter((d) => {
-        if (!divisionId) return true;
-        const divId = d.division ?? d.division_id;
-        return divId === divisionId;
+    api
+      .get<DistrictItem[]>("/api/geography/districts", {
+        params: { division_id: divisionId },
+        signal: controller.signal,
       })
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [hierarchy.districts, divisionId]);
-
-  const upazilas = useMemo(() => {
-    return hierarchy.upazilas
-      .filter((u) => {
-        const distKey = u.district ?? u.district_id;
-        return distKey === districtId;
-      })
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [hierarchy.upazilas, districtId]);
-
-  const selectedUpazila = useMemo(
-    () => upazilas.find((u) => String(u.id) === upazilaId),
-    [upazilas, upazilaId],
-  );
-
-  const unions = useMemo(() => {
-    if (!selectedUpazila) return [];
-    const upzIdStr = String(selectedUpazila.id);
-    const upzCode = selectedUpazila.code;
-
-    return hierarchy.unions
-      .filter((u) => {
-        if (upzCode && u.upazila_code === upzCode) return true;
-        if (upzCode && u.upazila === upzCode) return true;
-        if (u.upazila === upzIdStr) return true;
-        if (u.upazila_id !== undefined && String(u.upazila_id) === upzIdStr) {
-          return true;
+      .then(({ data }) => {
+        if (!controller.signal.aborted && Array.isArray(data)) {
+          setDistricts(data);
         }
-        return false;
       })
-      .sort((a, b) =>
-        (a.bn || a.name || "").localeCompare(b.bn || b.name || ""),
-      );
-  }, [hierarchy.unions, selectedUpazila]);
+      .catch((err) => {
+        if (!controller.signal.aborted && !isCanceled(err)) {
+          setError("Failed to load districts.");
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingDistricts(false);
+      });
 
-  const unionRequired = Boolean(selectedUpazila && unions.length > 0);
+    return () => controller.abort();
+  }, [divisionId]);
+
+  // 3. Upazilas for selected District
+  useEffect(() => {
+    if (!districtId) {
+      setUpazilas([]);
+      return;
+    }
+    const controller = new AbortController();
+    setLoadingUpazilas(true);
+
+    api
+      .get<UpazilaItem[]>("/api/geography/upazilas", {
+        params: { district_id: districtId },
+        signal: controller.signal,
+      })
+      .then(({ data }) => {
+        if (!controller.signal.aborted && Array.isArray(data)) {
+          setUpazilas(data);
+        }
+      })
+      .catch((err) => {
+        if (!controller.signal.aborted && !isCanceled(err)) {
+          setError("Failed to load upazilas.");
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingUpazilas(false);
+      });
+
+    return () => controller.abort();
+  }, [districtId]);
+
+  // 4. Unions for selected Upazila
+  useEffect(() => {
+    if (!upazilaId) {
+      setUnions([]);
+      return;
+    }
+    const controller = new AbortController();
+    setLoadingUnions(true);
+
+    api
+      .get<UnionItem[]>("/api/geography/unions", {
+        params: { upazila_id: upazilaId },
+        signal: controller.signal,
+      })
+      .then(({ data }) => {
+        if (!controller.signal.aborted && Array.isArray(data)) {
+          setUnions(data);
+        }
+      })
+      .catch((err) => {
+        if (!controller.signal.aborted && !isCanceled(err)) {
+          setError("Failed to load unions.");
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingUnions(false);
+      });
+
+    return () => controller.abort();
+  }, [upazilaId]);
+  const unionRequired = Boolean(upazilaId && unions.length > 0);
 
   function buildRequest(): RegisterRequest | string {
     const name = fullName.trim();
@@ -439,7 +461,7 @@ export function RegisterPage() {
               <label className="block text-xs font-medium">
                 {t("Division")}
                 <select
-                  disabled={loadingGeo}
+                  disabled={loadingDivisions}
                   value={divisionId}
                   onChange={(e) => {
                     setDivisionId(e.target.value);
@@ -452,8 +474,8 @@ export function RegisterPage() {
                 >
                   <option value="">{t("নির্বাচন করুন")}</option>
                   {divisions.map((div) => (
-                    <option key={div.id} value={div.id}>
-                      {t(language === "bn" && div.bn ? div.bn : div.name)}
+                    <option key={String(div.id)} value={String(div.id)}>
+                      {localizedName(div, language)}
                     </option>
                   ))}
                 </select>
@@ -462,7 +484,7 @@ export function RegisterPage() {
               <label className="block text-xs font-medium">
                 {t("District")}
                 <select
-                  disabled={loadingGeo}
+                  disabled={loadingDistricts || !divisionId}
                   value={districtId}
                   onChange={(e) => {
                     setDistrictId(e.target.value);
@@ -473,9 +495,9 @@ export function RegisterPage() {
                   className={`${field} mt-1`}
                 >
                   <option value="">{t("নির্বাচন করুন")}</option>
-                  {districts.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {t(d.name)}
+                  {districts.map((dist) => (
+                    <option key={String(dist.id)} value={String(dist.id)}>
+                      {localizedName(dist, language)}
                     </option>
                   ))}
                 </select>
@@ -485,7 +507,7 @@ export function RegisterPage() {
                 {t("Upazila")} *
                 <select
                   required
-                  disabled={loadingGeo || !districtId}
+                  disabled={loadingUpazilas || !districtId}
                   value={upazilaId}
                   onChange={(e) => {
                     setUpazilaId(e.target.value);
@@ -495,9 +517,9 @@ export function RegisterPage() {
                   className={`${field} mt-1`}
                 >
                   <option value="">{t("নির্বাচন করুন")}</option>
-                  {upazilas.map((u) => (
-                    <option key={u.id} value={String(u.id)}>
-                      {t(u.name)}
+                  {upazilas.map((upz) => (
+                    <option key={String(upz.id)} value={String(upz.id)}>
+                      {localizedName(upz, language)}
                     </option>
                   ))}
                 </select>
@@ -507,7 +529,7 @@ export function RegisterPage() {
                 {t("Union")} {unionRequired ? "*" : `(${t("if applicable")})`}
                 <select
                   required={unionRequired}
-                  disabled={loadingGeo || !selectedUpazila || unions.length === 0}
+                  disabled={loadingUnions || !upazilaId || unions.length === 0}
                   value={unionId}
                   onChange={(e) => {
                     setUnionId(e.target.value);
@@ -516,13 +538,13 @@ export function RegisterPage() {
                   className={`${field} mt-1`}
                 >
                   <option value="">
-                    {selectedUpazila && unions.length === 0
+                    {upazilaId && !loadingUnions && unions.length === 0
                       ? t("No unions listed")
                       : t("নির্বাচন করুন")}
                   </option>
-                  {unions.map((u) => (
-                    <option key={u.id} value={String(u.id)}>
-                      {t(u.bn || u.name || String(u.id))}
+                  {unions.map((un) => (
+                    <option key={String(un.id)} value={String(un.id)}>
+                      {localizedName(un, language)}
                     </option>
                   ))}
                 </select>

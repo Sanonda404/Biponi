@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from src.core.database import get_db
-from src.models.models import District, Division, Union, Upazila  # adjust import path if needed
+from src.models.models import District, Division, Union, Upazila
 
 router = APIRouter(prefix="/api/geography", tags=["geography"])
 
@@ -14,27 +14,26 @@ router = APIRouter(prefix="/api/geography", tags=["geography"])
 class DivisionOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    id: str
-    name: str
+    id: int | str
+    en: str
     bn: str
 
 
 class DistrictOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    id: str
-    division_id: str
-    name: str
+    id: int | str
+    division_id: int | str
+    en: str
     bn: str
 
 
 class UpazilaOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    id: str
-    code: str
-    district_id: str
-    name: str
+    id: int | str
+    district_id: int | str
+    en: str
     bn: str
 
 
@@ -42,19 +41,12 @@ class UnionOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int | str
-    upazila_code: str
-    name: str
+    upazila_id: int | str
+    en: str
     bn: str
 
 
-class GeographyHierarchyOut(BaseModel):
-    divisions: list[DivisionOut]
-    districts: list[DistrictOut]
-    upazilas: list[UpazilaOut]
-    unions: list[UnionOut]
-
-
-def _pick_attr(obj: Any, *names: str, default: Any = "") -> Any:
+def _pick(obj: Any, *names: str, default: Any = "") -> Any:
     for name in names:
         val = getattr(obj, name, None)
         if val is not None:
@@ -62,88 +54,82 @@ def _pick_attr(obj: Any, *names: str, default: Any = "") -> Any:
     return default
 
 
-def _to_division_out(row: Any) -> DivisionOut:
-    return DivisionOut(
-        id=str(_pick_attr(row, "id", "division_id")),
-        name=str(_pick_attr(row, "name", "name_en")),
-        bn=str(_pick_attr(row, "bn", "name_bn")),
-    )
+def _to_id(val: Any) -> int | str:
+    return val if isinstance(val, int) and not isinstance(val, bool) else str(val)
 
 
-def _to_district_out(row: Any) -> DistrictOut:
-    return DistrictOut(
-        id=str(_pick_attr(row, "id", "district_id")),
-        division_id=str(_pick_attr(row, "division_id")),
-        name=str(_pick_attr(row, "name", "name_en")),
-        bn=str(_pick_attr(row, "bn", "name_bn")),
-    )
+def _coerce_param(col: Any, raw: str) -> Any:
+    try:
+        py_type = col.type.python_type
+    except Exception:
+        py_type = str
+    if py_type is int and raw.isdigit():
+        return int(raw)
+    return raw
 
 
-def _to_upazila_out(row: Any) -> UpazilaOut:
-    raw_id = str(_pick_attr(row, "id", "upazila_id"))
-    raw_code = str(_pick_attr(row, "code", "upazila_code", default=raw_id))
-    return UpazilaOut(
-        id=raw_id,
-        code=raw_code,
-        district_id=str(_pick_attr(row, "district_id")),
-        name=str(_pick_attr(row, "name", "name_en")),
-        bn=str(_pick_attr(row, "bn", "name_bn")),
-    )
+@router.get("/divisions", response_model=list[DivisionOut])
+def get_divisions(db: Session = Depends(get_db)) -> list[DivisionOut]:
+    rows = db.scalars(select(Division)).all()
+    return [
+        DivisionOut(
+            id=_to_id(_pick(r, "id", "division_id")),
+            en=str(_pick(r, "en", "name", "name_en")),
+            bn=str(_pick(r, "bn", "name_bn", "name")),
+        )
+        for r in rows
+    ]
 
 
-def _to_union_out(row: Any) -> UnionOut:
-    raw_id = _pick_attr(row, "id", "union_id")
-    upazila_key = str(_pick_attr(row, "upazila_code", "upazila_id"))
-    return UnionOut(
-        id=raw_id if isinstance(raw_id, (int, str)) else str(raw_id),
-        upazila_code=upazila_key,
-        name=str(_pick_attr(row, "name", "name_en")),
-        bn=str(_pick_attr(row, "bn", "name_bn")),
-    )
-
-
-@router.get("/hierarchy", response_model=GeographyHierarchyOut)
-def get_geography_hierarchy(
-    division_id: str | None = Query(default=None),
-    district_id: str | None = Query(default=None),
-    upazila_id: str | None = Query(default=None),
+@router.get("/districts", response_model=list[DistrictOut])
+def get_districts(
+    division_id: str = Query(..., min_length=1),
     db: Session = Depends(get_db),
-) -> GeographyHierarchyOut:
-    all_divisions = db.scalars(select(Division)).all()
-    divisions = [_to_division_out(d) for d in all_divisions]
-
-    all_districts = db.scalars(select(District)).all()
-    districts = [
-        _to_district_out(d)
-        for d in all_districts
-        if not division_id or str(_pick_attr(d, "division_id")) == division_id
-    ]
-    allowed_district_ids = {d.id for d in districts}
-
-    all_upazilas = db.scalars(select(Upazila)).all()
-    upazilas = [
-        _to_upazila_out(u)
-        for u in all_upazilas
-        if str(_pick_attr(u, "district_id")) in allowed_district_ids
-        and (not district_id or str(_pick_attr(u, "district_id")) == district_id)
+) -> list[DistrictOut]:
+    fk_col = getattr(District, "division_id", None) or getattr(District, "division")
+    rows = db.scalars(select(District).where(fk_col == _coerce_param(fk_col, division_id))).all()
+    return [
+        DistrictOut(
+            id=_to_id(_pick(r, "id", "district_id")),
+            division_id=_to_id(_pick(r, "division_id", "division", default=division_id)),
+            en=str(_pick(r, "en", "name", "name_en")),
+            bn=str(_pick(r, "bn", "name_bn", "name")),
+        )
+        for r in rows
     ]
 
-    if upazila_id:
-        selected = next((u for u in upazilas if u.id == upazila_id or u.code == upazila_id), None)
-        allowed_upazila_keys = {selected.code, selected.id} if selected else set()
-    else:
-        allowed_upazila_keys = {u.code for u in upazilas} | {u.id for u in upazilas}
 
-    all_unions = db.scalars(select(Union)).all()
-    unions = [
-        _to_union_out(un)
-        for un in all_unions
-        if str(_pick_attr(un, "upazila_code", "upazila_id")) in allowed_upazila_keys
+@router.get("/upazilas", response_model=list[UpazilaOut])
+def get_upazilas(
+    district_id: str = Query(..., min_length=1),
+    db: Session = Depends(get_db),
+) -> list[UpazilaOut]:
+    fk_col = getattr(Upazila, "district_id", None) or getattr(Upazila, "district")
+    rows = db.scalars(select(Upazila).where(fk_col == _coerce_param(fk_col, district_id))).all()
+    return [
+        UpazilaOut(
+            id=_to_id(_pick(r, "id", "upazila_id")),
+            district_id=_to_id(_pick(r, "district_id", "district", default=district_id)),
+            en=str(_pick(r, "en", "name", "name_en")),
+            bn=str(_pick(r, "bn", "name_bn", "name")),
+        )
+        for r in rows
     ]
 
-    return GeographyHierarchyOut(
-        divisions=divisions,
-        districts=districts,
-        upazilas=upazilas,
-        unions=unions,
-    )
+
+@router.get("/unions", response_model=list[UnionOut])
+def get_unions(
+    upazila_id: str = Query(..., min_length=1),
+    db: Session = Depends(get_db),
+) -> list[UnionOut]:
+    fk_col = getattr(Union, "upazila_id", None) or getattr(Union, "upazila")
+    rows = db.scalars(select(Union).where(fk_col == _coerce_param(fk_col, upazila_id))).all()
+    return [
+        UnionOut(
+            id=_to_id(_pick(r, "id", "union_id")),
+            upazila_id=_to_id(_pick(r, "upazila_id", "upazila", default=upazila_id)),
+            en=str(_pick(r, "en", "name", "name_en")),
+            bn=str(_pick(r, "bn", "name_bn", "name")),
+        )
+        for r in rows
+    ]
