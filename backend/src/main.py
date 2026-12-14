@@ -17,6 +17,8 @@ from src.routers.transport_router import router as transport_router
 from src.routers.intelligence_router import router as intelligence_router
 from src.routers.tracking_router import router as tracking_router
 from src.routers.review_router import router as review_router
+from src.routers.group_buy_sell_router import router as group_deals_router
+from src.routers.geography_router import router as geography_router
 
 logger = logging.getLogger(__name__)
 config = get_config()
@@ -84,3 +86,5 @@ app.include_router(transport_router)
 app.include_router(intelligence_router)
 app.include_router(tracking_router)
 app.include_router(review_router)
+app.include_router(group_deals_router)
+app.include_router(geography_router)

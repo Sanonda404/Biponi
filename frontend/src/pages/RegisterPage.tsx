@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { BadgeCheck, Loader2, LogOut, Sprout, UserPlus } from "lucide-react";
-import geography from "../data/bangladesh-map.json";
+import geographyFallback from "../data/bangladesh-map.json";
 import { Button } from "../components/ui/button";
 import { LanguageSelect, useLanguage } from "../components/language-context";
 import { field } from "../components/market-ui";
@@ -15,8 +15,50 @@ import {
   type RegisterRequest,
   type VehicleType,
 } from "../lib/api";
+import { api } from "../api/api";
 import { MARKET_ROLES, capacityError } from "../lib/account";
 import { formatBangladeshPhone } from "../lib/phone";
+
+interface DivisionNode {
+  id: string;
+  name: string;
+  bn?: string;
+}
+
+interface DistrictNode {
+  id: string;
+  division?: string;
+  division_id?: string;
+  name: string;
+  bn?: string;
+}
+
+interface UpazilaNode {
+  id: string | number;
+  code?: string;
+  district?: string;
+  district_id?: string;
+  name: string;
+  bn?: string;
+}
+
+interface UnionNode {
+  id: string | number;
+  upazila?: string;
+  upazila_code?: string;
+  upazila_id?: string | number;
+  name?: string;
+  bn: string;
+}
+
+interface GeographyHierarchyResponse {
+  divisions?: DivisionNode[];
+  districts: DistrictNode[];
+  upazilas: UpazilaNode[];
+  unions: UnionNode[];
+}
+
+const fallbackHierarchy = geographyFallback as unknown as GeographyHierarchyResponse;
 
 const ROLE_DESCRIPTIONS: Record<MarketRole, string> = {
   farmer: "Sell your harvest directly to buyers",
@@ -42,7 +84,8 @@ const VEHICLE_TYPES: { value: VehicleType; label: string }[] = [
 const ALREADY_REGISTERED = "This account is already registered.";
 
 const text = (value: string) => value.trim() || null;
-const optionalNumber = (value: string) => (value.trim() === "" ? null : Number(value));
+const optionalNumber = (value: string) =>
+  value.trim() === "" ? null : Number(value);
 
 export function RegisterPage() {
   const { t, language } = useLanguage();
@@ -50,38 +93,172 @@ export function RegisterPage() {
   const phone = state.status === "needs_registration" ? state.phone : "";
 
   const [fullName, setFullName] = useState("");
-  const [preferredLanguage, setPreferredLanguage] = useState<PreferredLanguage>(language);
+  const [preferredLanguage, setPreferredLanguage] =
+    useState<PreferredLanguage>(language);
   const [role, setRole] = useState<MarketRole | null>(null);
+
+  const [hierarchy, setHierarchy] =
+    useState<GeographyHierarchyResponse>(fallbackHierarchy);
+  const [loadingGeo, setLoadingGeo] = useState(true);
+
+  const [divisionId, setDivisionId] = useState("");
   const [districtId, setDistrictId] = useState("");
   const [upazilaId, setUpazilaId] = useState("");
   const [unionId, setUnionId] = useState("");
 
-  const [farmer, setFarmer] = useState({ land: "", crops: "", informalCredit: false });
-  const [buyer, setBuyer] = useState({ businessName: "", buyerType: "" as BuyerType | "", license: "", address: "" });
-  const [driver, setDriver] = useState({ license: "", vehicleType: "" as VehicleType | "", registration: "", capacity: "" });
+  const [farmer, setFarmer] = useState({
+    land: "",
+    crops: "",
+    informalCredit: false,
+  });
+  const [buyer, setBuyer] = useState({
+    businessName: "",
+    buyerType: "" as BuyerType | "",
+    license: "",
+    address: "",
+  });
+  const [driver, setDriver] = useState({
+    license: "",
+    vehicleType: "" as VehicleType | "",
+    registration: "",
+    capacity: "",
+  });
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
-  const upazilas = geography.upazilas.filter((u) => u.district === districtId);
-  const upazila = upazilas.find((u) => u.id === upazilaId);
-  const unions = upazila ? geography.unions.filter((u) => u.upazila === upazila.code) : [];
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoadingGeo(true);
+
+    api
+      .get<GeographyHierarchyResponse>("/api/geography/hierarchy", {
+        signal: controller.signal,
+      })
+      .then(({ data }) => {
+        if (!controller.signal.aborted && data) {
+          setHierarchy({
+            divisions: data.divisions ?? fallbackHierarchy.divisions,
+            districts: Array.isArray(data.districts)
+              ? data.districts
+              : fallbackHierarchy.districts,
+            upazilas: Array.isArray(data.upazilas)
+              ? data.upazilas
+              : fallbackHierarchy.upazilas,
+            unions: Array.isArray(data.unions)
+              ? data.unions
+              : fallbackHierarchy.unions,
+          });
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setHierarchy(fallbackHierarchy);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoadingGeo(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, []);
+
+  const divisions = useMemo<DivisionNode[]>(() => {
+    if (Array.isArray(hierarchy.divisions) && hierarchy.divisions.length > 0) {
+      return [...hierarchy.divisions].sort((a, b) =>
+        a.name.localeCompare(b.name),
+      );
+    }
+    const seen = new Map<string, DivisionNode>();
+    for (const d of hierarchy.districts) {
+      const divId = d.division ?? d.division_id;
+      if (divId && !seen.has(divId)) {
+        seen.set(divId, { id: divId, name: divId, bn: divId });
+      }
+    }
+    return Array.from(seen.values()).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    );
+  }, [hierarchy]);
+
+  const districts = useMemo(() => {
+    return hierarchy.districts
+      .filter((d) => {
+        if (!divisionId) return true;
+        const divId = d.division ?? d.division_id;
+        return divId === divisionId;
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [hierarchy.districts, divisionId]);
+
+  const upazilas = useMemo(() => {
+    return hierarchy.upazilas
+      .filter((u) => {
+        const distKey = u.district ?? u.district_id;
+        return distKey === districtId;
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [hierarchy.upazilas, districtId]);
+
+  const selectedUpazila = useMemo(
+    () => upazilas.find((u) => String(u.id) === upazilaId),
+    [upazilas, upazilaId],
+  );
+
+  const unions = useMemo(() => {
+    if (!selectedUpazila) return [];
+    const upzIdStr = String(selectedUpazila.id);
+    const upzCode = selectedUpazila.code;
+
+    return hierarchy.unions
+      .filter((u) => {
+        if (upzCode && u.upazila_code === upzCode) return true;
+        if (upzCode && u.upazila === upzCode) return true;
+        if (u.upazila === upzIdStr) return true;
+        if (u.upazila_id !== undefined && String(u.upazila_id) === upzIdStr) {
+          return true;
+        }
+        return false;
+      })
+      .sort((a, b) =>
+        (a.bn || a.name || "").localeCompare(b.bn || b.name || ""),
+      );
+  }, [hierarchy.unions, selectedUpazila]);
+
+  const unionRequired = Boolean(selectedUpazila && unions.length > 0);
 
   function buildRequest(): RegisterRequest | string {
     const name = fullName.trim();
     if (name.length < 2) return "Enter your full name.";
     if (!role) return "Choose whether you are a farmer, buyer or driver.";
+
+    const parsedUpazilaId = Number(upazilaId);
+    if (!upazilaId || Number.isNaN(parsedUpazilaId)) {
+      return "Select your upazila.";
+    }
+    if (unionRequired && !unionId) {
+      return "Select your union.";
+    }
+
     const base = {
       full_name: name,
       preferred_language: preferredLanguage,
       has_smartphone: true,
+      upazila_id: parsedUpazilaId,
       union_id: unionId ? Number(unionId) : null,
     };
 
     if (role === "farmer") {
       const land = optionalNumber(farmer.land);
-      if (land !== null && (!Number.isFinite(land) || land < 0)) return "Enter a valid land size.";
-      const crops = farmer.crops.split(/[,،]/).map((c) => c.trim()).filter(Boolean).slice(0, 20);
+      if (land !== null && (!Number.isFinite(land) || land < 0))
+        return "Enter a valid land size.";
+      const crops = farmer.crops
+        .split(/[,،]/)
+        .map((c) => c.trim())
+        .filter(Boolean)
+        .slice(0, 20);
       return {
         ...base,
         role,
@@ -92,6 +269,7 @@ export function RegisterPage() {
         },
       };
     }
+
     if (role === "buyer") {
       return {
         ...base,
@@ -104,6 +282,7 @@ export function RegisterPage() {
         },
       };
     }
+
     const invalidCapacity = capacityError(driver.capacity);
     if (invalidCapacity) return invalidCapacity;
     const capacity = optionalNumber(driver.capacity);
@@ -130,14 +309,21 @@ export function RegisterPage() {
     setSubmitting(true);
     setError("");
     try {
-      // The route guard moves to the marketplace once the account is stored.
       applyAccount(await authApi.register(request));
     } catch (err) {
-      if (err instanceof ApiError && err.kind === "conflict" && err.message === ALREADY_REGISTERED) {
-        retry(); // registered in another tab: load that account instead
+      if (
+        err instanceof ApiError &&
+        err.kind === "conflict" &&
+        err.message === ALREADY_REGISTERED
+      ) {
+        retry();
         return;
       }
-      setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Something went wrong. Please try again.",
+      );
       setSubmitting(false);
     }
   }
@@ -155,9 +341,15 @@ export function RegisterPage() {
       </header>
 
       <main className="mx-auto max-w-2xl px-4 pb-16 pt-2">
-        <form onSubmit={submit} className="space-y-6 rounded-lg border bg-card p-6 shadow-sm sm:p-8" noValidate>
+        <form
+          onSubmit={submit}
+          className="space-y-6 rounded-lg border bg-card p-6 shadow-sm sm:p-8"
+          noValidate
+        >
           <div>
-            <h1 className="font-display text-3xl font-bold">{t("Complete your registration")}</h1>
+            <h1 className="font-display text-3xl font-bold">
+              {t("Complete your registration")}
+            </h1>
             <p className="mt-2 text-sm text-muted-foreground">
               {t("Tell us who you are to start using Biponi.")}
             </p>
@@ -169,7 +361,9 @@ export function RegisterPage() {
           </div>
 
           <fieldset className="space-y-2">
-            <legend className="mb-2 text-sm font-semibold">{t("I am a")}</legend>
+            <legend className="mb-2 text-sm font-semibold">
+              {t("I am a")}
+            </legend>
             <div className="grid gap-3 sm:grid-cols-3">
               {MARKET_ROLES.map((value) => {
                 const info = roleInfo[value];
@@ -178,7 +372,11 @@ export function RegisterPage() {
                 return (
                   <label
                     key={value}
-                    className={`flex cursor-pointer flex-col gap-1.5 rounded-lg border p-4 text-sm transition-colors focus-within:ring-2 focus-within:ring-ring ${active ? "border-primary bg-secondary/60" : "hover:bg-muted"}`}
+                    className={`flex cursor-pointer flex-col gap-1.5 rounded-lg border p-4 text-sm transition-colors focus-within:ring-2 focus-within:ring-ring ${
+                      active
+                        ? "border-primary bg-secondary/60"
+                        : "hover:bg-muted"
+                    }`}
                   >
                     <input
                       type="radio"
@@ -191,9 +389,15 @@ export function RegisterPage() {
                       }}
                       className="sr-only"
                     />
-                    <Icon className={`size-6 ${active ? "text-primary" : "text-muted-foreground"}`} />
+                    <Icon
+                      className={`size-6 ${
+                        active ? "text-primary" : "text-muted-foreground"
+                      }`}
+                    />
                     <span className="font-semibold">{t(info.label)}</span>
-                    <span className="text-xs text-muted-foreground">{t(ROLE_DESCRIPTIONS[value])}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {t(ROLE_DESCRIPTIONS[value])}
+                    </span>
                   </label>
                 );
               })}
@@ -216,7 +420,9 @@ export function RegisterPage() {
               {t("Preferred language")}
               <select
                 value={preferredLanguage}
-                onChange={(e) => setPreferredLanguage(e.target.value === "en" ? "en" : "bn")}
+                onChange={(e) =>
+                  setPreferredLanguage(e.target.value === "en" ? "en" : "bn")
+                }
                 className={`${field} mt-1`}
               >
                 <option value="bn">বাংলা</option>
@@ -226,60 +432,97 @@ export function RegisterPage() {
           </div>
 
           <fieldset className="space-y-3 border-t pt-4">
-            <legend className="text-sm font-semibold">{t("Location (optional)")}</legend>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <legend className="text-sm font-semibold">
+              {t("Location (Upazila & Union required)")}
+            </legend>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block text-xs font-medium">
+                {t("Division")}
+                <select
+                  disabled={loadingGeo}
+                  value={divisionId}
+                  onChange={(e) => {
+                    setDivisionId(e.target.value);
+                    setDistrictId("");
+                    setUpazilaId("");
+                    setUnionId("");
+                    setError("");
+                  }}
+                  className={`${field} mt-1`}
+                >
+                  <option value="">{t("নির্বাচন করুন")}</option>
+                  {divisions.map((div) => (
+                    <option key={div.id} value={div.id}>
+                      {t(language === "bn" && div.bn ? div.bn : div.name)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
               <label className="block text-xs font-medium">
                 {t("District")}
                 <select
+                  disabled={loadingGeo}
                   value={districtId}
                   onChange={(e) => {
                     setDistrictId(e.target.value);
                     setUpazilaId("");
                     setUnionId("");
+                    setError("");
                   }}
                   className={`${field} mt-1`}
                 >
                   <option value="">{t("নির্বাচন করুন")}</option>
-                  {[...geography.districts]
-                    .sort((a, b) => a.name.localeCompare(b.name))
-                    .map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {t(d.name)}
-                      </option>
-                    ))}
+                  {districts.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {t(d.name)}
+                    </option>
+                  ))}
                 </select>
               </label>
+
               <label className="block text-xs font-medium">
-                {t("Upazila")}
+                {t("Upazila")} *
                 <select
-                  disabled={!districtId}
+                  required
+                  disabled={loadingGeo || !districtId}
                   value={upazilaId}
                   onChange={(e) => {
                     setUpazilaId(e.target.value);
                     setUnionId("");
+                    setError("");
                   }}
                   className={`${field} mt-1`}
                 >
                   <option value="">{t("নির্বাচন করুন")}</option>
                   {upazilas.map((u) => (
-                    <option key={u.id} value={u.id}>
+                    <option key={u.id} value={String(u.id)}>
                       {t(u.name)}
                     </option>
                   ))}
                 </select>
               </label>
+
               <label className="block text-xs font-medium">
-                {t("Union")}
+                {t("Union")} {unionRequired ? "*" : `(${t("if applicable")})`}
                 <select
-                  disabled={!upazila}
+                  required={unionRequired}
+                  disabled={loadingGeo || !selectedUpazila || unions.length === 0}
                   value={unionId}
-                  onChange={(e) => setUnionId(e.target.value)}
+                  onChange={(e) => {
+                    setUnionId(e.target.value);
+                    setError("");
+                  }}
                   className={`${field} mt-1`}
                 >
-                  <option value="">{t("নির্বাচন করুন")}</option>
+                  <option value="">
+                    {selectedUpazila && unions.length === 0
+                      ? t("No unions listed")
+                      : t("নির্বাচন করুন")}
+                  </option>
                   {unions.map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {t(u.bn)}
+                    <option key={u.id} value={String(u.id)}>
+                      {t(u.bn || u.name || String(u.id))}
                     </option>
                   ))}
                 </select>
@@ -289,7 +532,9 @@ export function RegisterPage() {
 
           {role === "farmer" && (
             <fieldset className="grid gap-3 border-t pt-4 sm:grid-cols-2">
-              <legend className="text-sm font-semibold">{t("Farm details")}</legend>
+              <legend className="text-sm font-semibold">
+                {t("Farm details")}
+              </legend>
               <label className="block text-xs font-medium">
                 {t("Land size (decimal)")}
                 <input
@@ -298,7 +543,9 @@ export function RegisterPage() {
                   step="0.01"
                   inputMode="decimal"
                   value={farmer.land}
-                  onChange={(e) => setFarmer((f) => ({ ...f, land: e.target.value }))}
+                  onChange={(e) =>
+                    setFarmer((f) => ({ ...f, land: e.target.value }))
+                  }
                   className={`${field} mt-1`}
                 />
               </label>
@@ -306,7 +553,9 @@ export function RegisterPage() {
                 {t("Main crops")}
                 <input
                   value={farmer.crops}
-                  onChange={(e) => setFarmer((f) => ({ ...f, crops: e.target.value }))}
+                  onChange={(e) =>
+                    setFarmer((f) => ({ ...f, crops: e.target.value }))
+                  }
                   placeholder={t("Separate crops with commas")}
                   className={`${field} mt-1`}
                 />
@@ -316,7 +565,12 @@ export function RegisterPage() {
                   type="checkbox"
                   className="mt-1 accent-primary"
                   checked={farmer.informalCredit}
-                  onChange={(e) => setFarmer((f) => ({ ...f, informalCredit: e.target.checked }))}
+                  onChange={(e) =>
+                    setFarmer((f) => ({
+                      ...f,
+                      informalCredit: e.target.checked,
+                    }))
+                  }
                 />
                 {t("I use informal credit (dadon / mohajon)")}
               </label>
@@ -325,13 +579,17 @@ export function RegisterPage() {
 
           {role === "buyer" && (
             <fieldset className="grid gap-3 border-t pt-4 sm:grid-cols-2">
-              <legend className="text-sm font-semibold">{t("Business details")}</legend>
+              <legend className="text-sm font-semibold">
+                {t("Business details")}
+              </legend>
               <label className="block text-xs font-medium">
                 {t("Business name")}
                 <input
                   maxLength={150}
                   value={buyer.businessName}
-                  onChange={(e) => setBuyer((b) => ({ ...b, businessName: e.target.value }))}
+                  onChange={(e) =>
+                    setBuyer((b) => ({ ...b, businessName: e.target.value }))
+                  }
                   className={`${field} mt-1`}
                 />
               </label>
@@ -339,7 +597,12 @@ export function RegisterPage() {
                 {t("Buyer type")}
                 <select
                   value={buyer.buyerType}
-                  onChange={(e) => setBuyer((b) => ({ ...b, buyerType: e.target.value as BuyerType | "" }))}
+                  onChange={(e) =>
+                    setBuyer((b) => ({
+                      ...b,
+                      buyerType: e.target.value as BuyerType | "",
+                    }))
+                  }
                   className={`${field} mt-1`}
                 >
                   <option value="">{t("নির্বাচন করুন")}</option>
@@ -355,7 +618,9 @@ export function RegisterPage() {
                 <input
                   maxLength={50}
                   value={buyer.license}
-                  onChange={(e) => setBuyer((b) => ({ ...b, license: e.target.value }))}
+                  onChange={(e) =>
+                    setBuyer((b) => ({ ...b, license: e.target.value }))
+                  }
                   className={`${field} mt-1`}
                 />
               </label>
@@ -365,7 +630,9 @@ export function RegisterPage() {
                   rows={2}
                   maxLength={500}
                   value={buyer.address}
-                  onChange={(e) => setBuyer((b) => ({ ...b, address: e.target.value }))}
+                  onChange={(e) =>
+                    setBuyer((b) => ({ ...b, address: e.target.value }))
+                  }
                   className={`${field} mt-1`}
                 />
               </label>
@@ -374,13 +641,17 @@ export function RegisterPage() {
 
           {role === "driver" && (
             <fieldset className="grid gap-3 border-t pt-4 sm:grid-cols-2">
-              <legend className="text-sm font-semibold">{t("Vehicle details")}</legend>
+              <legend className="text-sm font-semibold">
+                {t("Vehicle details")}
+              </legend>
               <label className="block text-xs font-medium">
                 {t("Driving licence number")}
                 <input
                   maxLength={40}
                   value={driver.license}
-                  onChange={(e) => setDriver((d) => ({ ...d, license: e.target.value }))}
+                  onChange={(e) =>
+                    setDriver((d) => ({ ...d, license: e.target.value }))
+                  }
                   className={`${field} mt-1`}
                 />
               </label>
@@ -388,7 +659,12 @@ export function RegisterPage() {
                 {t("Vehicle type")}
                 <select
                   value={driver.vehicleType}
-                  onChange={(e) => setDriver((d) => ({ ...d, vehicleType: e.target.value as VehicleType | "" }))}
+                  onChange={(e) =>
+                    setDriver((d) => ({
+                      ...d,
+                      vehicleType: e.target.value as VehicleType | "",
+                    }))
+                  }
                   className={`${field} mt-1`}
                 >
                   <option value="">{t("নির্বাচন করুন")}</option>
@@ -404,7 +680,9 @@ export function RegisterPage() {
                 <input
                   maxLength={30}
                   value={driver.registration}
-                  onChange={(e) => setDriver((d) => ({ ...d, registration: e.target.value }))}
+                  onChange={(e) =>
+                    setDriver((d) => ({ ...d, registration: e.target.value }))
+                  }
                   className={`${field} mt-1`}
                 />
               </label>
@@ -416,7 +694,9 @@ export function RegisterPage() {
                   step="1"
                   inputMode="numeric"
                   value={driver.capacity}
-                  onChange={(e) => setDriver((d) => ({ ...d, capacity: e.target.value }))}
+                  onChange={(e) =>
+                    setDriver((d) => ({ ...d, capacity: e.target.value }))
+                  }
                   className={`${field} mt-1`}
                 />
               </label>
@@ -424,18 +704,30 @@ export function RegisterPage() {
           )}
 
           {error && (
-            <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            <p
+              role="alert"
+              className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive"
+            >
               {t(error)}
             </p>
           )}
 
           <div className="flex flex-col-reverse gap-3 border-t pt-5 sm:flex-row sm:items-center sm:justify-between">
-            <Button type="button" variant="ghost" onClick={() => void logout()} disabled={submitting}>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => void logout()}
+              disabled={submitting}
+            >
               <LogOut />
               {t("Use a different number")}
             </Button>
             <Button type="submit" size="lg" disabled={submitting}>
-              {submitting ? <Loader2 className="animate-spin" /> : <UserPlus />}
+              {submitting ? (
+                <Loader2 className="animate-spin" />
+              ) : (
+                <UserPlus />
+              )}
               {t(submitting ? "Creating account…" : "Create account")}
             </Button>
           </div>

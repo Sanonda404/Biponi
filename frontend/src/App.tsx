@@ -19,6 +19,7 @@ import { OrderPage } from "./pages/OrderPage";
 import { SamplesPage } from "./pages/SamplesPage";
 import { DeliveriesPage } from "./pages/DeliveriesPage";
 import { TransportJobPage } from "./pages/TransportJobPage";
+import { GroupDealsPage } from "./pages/GroupDealsPage";
 import { ReputationPage } from "./pages/ReputationPage";
 import { ReviewPage } from "./pages/ReviewPage";
 
@@ -95,6 +96,7 @@ export default function App() {
             <Route path="/negotiations/:threadId" element={<NegotiationPage />} />
             <Route path="/orders/:orderId" element={<OrderPage />} />
             <Route path="/deliveries" element={<DeliveriesPage />} />
+            <Route path="/group-deals" element={<GroupDealsPage/>}/>
           </Route>
           {/* Deliveries (Milestone 5): buyers, farmers and drivers; the backend checks each job */}
           <Route element={<TransportAccess />}>

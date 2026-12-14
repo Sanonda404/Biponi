@@ -141,6 +141,7 @@ class User(Base):
     full_name: Mapped[str] = mapped_column(String(120))
     role: Mapped[UserRole] = mapped_column(pg_enum(UserRole))
     preferred_language: Mapped[Optional[Language]] = mapped_column(pg_enum(Language), server_default=text("'bn'"))
+    upazila_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("upazilas.upazila_id", ondelete="SET NULL"))
     has_smartphone: Mapped[Optional[bool]] = mapped_column(Boolean, server_default=text("false"))
     union_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("unions.union_id", ondelete="SET NULL"))
     is_verified: Mapped[Optional[bool]] = mapped_column(Boolean, server_default=text("false"))
@@ -148,13 +149,13 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     # relationships
+    upazila: Mapped[Optional["Upazila"]] = relationship(foreign_keys="User.upazila_id", lazy="raise")
     union: Mapped[Optional["Union"]] = relationship(foreign_keys="User.union_id", lazy="raise")
     farmer_profile: Mapped[Optional["FarmerProfile"]] = relationship(foreign_keys="FarmerProfile.user_id", lazy="raise", uselist=False, back_populates="user", cascade="all, delete-orphan", passive_deletes=True)
     buyer_profile: Mapped[Optional["BuyerProfile"]] = relationship(foreign_keys="BuyerProfile.user_id", lazy="raise", uselist=False, back_populates="user", cascade="all, delete-orphan", passive_deletes=True)
     driver_profile: Mapped[Optional["DriverProfile"]] = relationship(foreign_keys="DriverProfile.user_id", lazy="raise", uselist=False, back_populates="user", cascade="all, delete-orphan", passive_deletes=True)
     verified_badges: Mapped[list["VerifiedBadge"]] = relationship(foreign_keys="VerifiedBadge.user_id", lazy="raise", back_populates="user", cascade="all, delete-orphan", passive_deletes=True)
     thread_participants: Mapped[list["ThreadParticipant"]] = relationship(foreign_keys="ThreadParticipant.user_id", lazy="raise", back_populates="user", cascade="all, delete-orphan", passive_deletes=True)
-    group_deal_members: Mapped[list["GroupDealMember"]] = relationship(foreign_keys="GroupDealMember.user_id", lazy="raise", back_populates="user", cascade="all, delete-orphan", passive_deletes=True)
     buyer_subscriptions: Mapped[list["BuyerSubscription"]] = relationship(foreign_keys="BuyerSubscription.user_id", lazy="raise", back_populates="user", cascade="all, delete-orphan", passive_deletes=True)
     notifications: Mapped[list["Notification"]] = relationship(foreign_keys="Notification.user_id", lazy="raise", back_populates="user", cascade="all, delete-orphan", passive_deletes=True)
     device_tokens: Mapped[list["DeviceToken"]] = relationship(foreign_keys="DeviceToken.user_id", lazy="raise", back_populates="user", cascade="all, delete-orphan", passive_deletes=True)
@@ -478,49 +479,147 @@ class ChatMessage(Base):
 # ==========================================================================
 # F. Group Buying / Selling
 # ==========================================================================
-class GroupDeal(Base):
-    __tablename__ = "group_deals"
+import uuid
+from datetime import datetime
+from decimal import Decimal
+from typing import Optional
 
-    __table_args__ = (
-        CheckConstraint("target_qty > 0", name="ck_group_deals_target_qty"),
-        CheckConstraint("num_nonnulls(crop_id, input_id) = 1", name="ck_group_deals_crop_xor_input"),
+from sqlalchemy import DateTime, ForeignKey, Numeric, Text, func
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import Mapped, mapped_column
+
+from src.core.database import Base  # adjust to your declarative Base import
+
+
+class GroupSell(Base):
+    __tablename__ = "group_sell"
+
+    group_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=func.gen_random_uuid()
+    )
+    listing_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("listings.listing_id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+    )
+    creator_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.user_id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    max_qty: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2), nullable=True)
+    cur_qty: Mapped[Decimal] = mapped_column(
+        Numeric(10, 2), nullable=False, server_default="0"
+    )
+    min_price: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    pickup_mode: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default="hub_pickup"
+    )
+    pickup_location: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="open")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
     )
 
-    group_deal_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
-    deal_type: Mapped[Optional[GroupDealDealType]] = mapped_column(pg_enum(GroupDealDealType))
-    crop_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("crops.crop_id", ondelete="SET NULL"))
-    input_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("input_items.input_id", ondelete="SET NULL"))
-    created_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"))
-    district_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("districts.district_id", ondelete="SET NULL"))
-    target_qty: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2))
-    current_qty: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2))
-    unit_price: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2))
-    deadline: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
-    status: Mapped[Optional[GroupDealStatus]] = mapped_column(pg_enum(GroupDealStatus), server_default=text("'forming'"))
 
-    # relationships
-    crop: Mapped[Optional["Crop"]] = relationship(foreign_keys="GroupDeal.crop_id", lazy="raise")
-    input: Mapped[Optional["InputItem"]] = relationship(foreign_keys="GroupDeal.input_id", lazy="raise")
-    created_by_user: Mapped["User"] = relationship(foreign_keys="GroupDeal.created_by", lazy="raise")
-    district: Mapped[Optional["District"]] = relationship(foreign_keys="GroupDeal.district_id", lazy="raise")
-    group_deal_members: Mapped[list["GroupDealMember"]] = relationship(foreign_keys="GroupDealMember.group_deal_id", lazy="raise", back_populates="group_deal", cascade="all, delete-orphan", passive_deletes=True)
+class GroupSellMember(Base):
+    __tablename__ = "group_sell_members"
 
-class GroupDealMember(Base):
-    __tablename__ = "group_deal_members"
-
-    __table_args__ = (
-        CheckConstraint("committed_qty > 0", name="ck_group_deal_members_committed_qty"),
+    group_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("group_sell.group_id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    farmer_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.user_id", ondelete="RESTRICT"),
+        primary_key=True,
+    )
+    committed_qty_kg: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    offered_min_price: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    pickup_note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default="requested"
+    )
+    joined_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
     )
 
-    group_deal_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("group_deals.group_deal_id", ondelete="CASCADE"), primary_key=True)
-    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True)
-    committed_qty: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2))
-    status: Mapped[Optional[GroupDealMemberStatus]] = mapped_column(pg_enum(GroupDealMemberStatus), server_default=text("'joined'"))
-    joined_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
-    # relationships
-    group_deal: Mapped["GroupDeal"] = relationship(foreign_keys="GroupDealMember.group_deal_id", lazy="raise", back_populates="group_deal_members")
-    user: Mapped["User"] = relationship(foreign_keys="GroupDealMember.user_id", lazy="raise", back_populates="group_deal_members")
+class GroupBuy(Base):
+    __tablename__ = "group_buy"
+
+    group_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=func.gen_random_uuid()
+    )
+    listing_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("listings.listing_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    creator_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.user_id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    order_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("orders.order_id", ondelete="SET NULL"),
+        nullable=True,
+        unique=True,
+    )
+    max_qty: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2), nullable=True)
+    cur_qty: Mapped[Decimal] = mapped_column(
+        Numeric(10, 2), nullable=False, server_default="0"
+    )
+    max_price: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    pickup_mode: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default="hub_pickup"
+    )
+    pickup_location: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="open")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class GroupBuyMember(Base):
+    __tablename__ = "group_buy_members"
+
+    group_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("group_buy.group_id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    buyer_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.user_id", ondelete="RESTRICT"),
+        primary_key=True,
+    )
+    qty_kg: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    offered_max_price: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    pickup_note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default="requested"
+    )
+    joined_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class ListingPriceLimit(Base):
+    __tablename__ = "listing_price_limits"
+
+    listing_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("listings.listing_id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    min_price_per_kg: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
 
 
 # ==========================================================================
@@ -569,7 +668,6 @@ class Order(Base):
     farmer: Mapped["User"] = relationship(foreign_keys="Order.farmer_id", lazy="raise")
     buyer: Mapped["User"] = relationship(foreign_keys="Order.buyer_id", lazy="raise")
     accepted_offer: Mapped[Optional["Offer"]] = relationship(foreign_keys="Order.accepted_offer_id", lazy="raise")
-    group_deal: Mapped[Optional["GroupDeal"]] = relationship(foreign_keys="Order.group_deal_id", lazy="raise")
 
 class TransportJob(Base):
     __tablename__ = "transport_jobs"
@@ -756,7 +854,6 @@ class FeeLedger(Base):
     # relationships
     order: Mapped[Optional["Order"]] = relationship(foreign_keys="FeeLedger.order_id", lazy="raise")
     job: Mapped[Optional["TransportJob"]] = relationship(foreign_keys="FeeLedger.job_id", lazy="raise")
-    group_deal: Mapped[Optional["GroupDeal"]] = relationship(foreign_keys="FeeLedger.group_deal_id", lazy="raise")
     charged_to_user: Mapped["User"] = relationship(foreign_keys="FeeLedger.charged_to", lazy="raise")
 
 class Dispute(Base):
