@@ -7,7 +7,7 @@ import { getApiErrorMessage } from "../api/api";
 import type {
   ActiveListingItem,
   FarmerDashboardResponse,
-} from "../types/farmer";
+} from "../types/types";
 import { DashboardNavbar } from "../components/farmer/dashboard/DashboardNavbar";
 import { CreateListingModal } from "../components/farmer/dashboard/CreateListingModal";
 import { DashboardStatsGrid } from "../components/farmer/dashboard/DashboardStatsGrid";
@@ -33,7 +33,7 @@ export function FarmerDashboardPage() {
     setError("");
 
     try {
-      const response = await farmerApi.getDashboard();
+      const response = await farmerApi.getDashboard<FarmerDashboardResponse>();
       setData(response);
     } catch (err) {
       setError(getApiErrorMessage(err, "Failed to load farmer dashboard."));

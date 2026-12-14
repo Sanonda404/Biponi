@@ -5,6 +5,9 @@ export type PreferredLanguage = "bn" | "en";
 export type BuyerType = "retailer" | "restaurant" | "chain" | "wholesaler" | "other";
 export type VehicleType = "pickup" | "mini_truck" | "truck" | "van";
 
+export type { ActiveListingItem } from "./farmer";
+import {type  ActiveListingItem } from "./farmer";
+
 export interface ApiUser {
   user_id: string;
   phone: string;
@@ -136,22 +139,6 @@ export interface MarketPriceSnapshot {
   latest_forecast_price: number | null;
   forecast_date: string | null; // ISO date string (YYYY-MM-DD)
 }
-
-export interface ActiveListingItem {
-  listing_id: string; // UUID
-  crop_id: number;
-  crop_name_en: string;
-  crop_name_bn: string;
-  /** Unit of the quantities and prices below ("kg" when absent). Never converted. */
-  selling_unit?: "kg" | "piece";
-  quantity_kg: number;
-  available_qty_kg: number;
-  asking_price_per_kg: number;
-  status: string | null;
-  harvest_date: string | null; // ISO date string (YYYY-MM-DD)
-  expires_at: string | null; // ISO datetime string
-}
-
 export interface RecentOrderItem {
   order_id: string; // UUID
   listing_id: string; // UUID

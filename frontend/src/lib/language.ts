@@ -1,26 +1,29 @@
-import basePairs from './translations.json';
-// Milestone 3: shared trade strings (shared owner) and farmer-screen strings (farmer side),
-// kept in separate files so the two sides never edit the same JSON.
-import tradePairs from './translations-trade.json';
-import farmerPairs from './translations-farmer.json';
-// Milestone 5: driver, transport and delivery strings (driver dashboard, deliveries, notifications).
-import transportPairs from './translations-transport.json';
-// Milestone 6: agricultural intelligence, maps, live tracking and theme strings.
-import intelligencePairs from './translations-intelligence.json';
-// Milestone 7: ratings, reviews, community badges and moderation.
-import reviewPairs from './translations-reviews.json';
-// App shell and UI redesign: navigation, account menu and section errors (loaded last: never overrides).
-import uiPairs from './translations-ui.json';
 import geography from '../data/bangladesh-map.json';
 export type Language = 'en' | 'bn';
-const pairs: string[][] = [
+import basePairsJson from "./translations.json";
+import tradePairsJson from "./translations-trade.json";
+import farmerPairsJson from "./translations-farmer.json";
+import transportPairsJson from "./translations-transport.json";
+import intelligencePairsJson from "./translations-intelligence.json";
+import reviewPairsJson from "./translations-reviews.json";
+import uiPairsJson from "./translations-ui.json";
+
+const basePairs = basePairsJson as [string, string][];
+const tradePairs = tradePairsJson as [string, string][];
+const farmerPairs = farmerPairsJson as [string, string][];
+const transportPairs = transportPairsJson as [string, string][];
+const intelligencePairs = intelligencePairsJson as [string, string][];
+const reviewPairs = reviewPairsJson as [string, string][];
+const uiPairs = uiPairsJson as [string, string][];
+
+const pairs: [string, string][] = [
   ...basePairs,
-  ...(tradePairs as string[][]),
-  ...(farmerPairs as string[][]),
-  ...(transportPairs as string[][]),
-  ...(intelligencePairs as string[][]),
-  ...(reviewPairs as string[][]),
-  ...(uiPairs as string[][]),
+  ...tradePairs,
+  ...farmerPairs,
+  ...transportPairs,
+  ...intelligencePairs,
+  ...reviewPairs,
+  ...uiPairs,
 ];
 const entries: [string, string][] = pairs.map(p => [p[0] ?? '', p[1] ?? '']);
 for (const place of [...geography.districts, ...geography.upazilas]) entries.push([place.name, place.bn]);

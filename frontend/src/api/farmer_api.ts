@@ -17,8 +17,8 @@ export function mapListingResponseToActiveItem(
 ): ActiveListingItem {
   return {
     ...listing,
-    crop_name_en: cropMeta?.name_en ?? listing.crop?.name_en,
-    crop_name_bn: cropMeta?.name_bn ?? listing.crop?.name_bn,
+    crop_name_en: cropMeta?.name_en ?? listing.crop?.name_en ?? "",
+    crop_name_bn: cropMeta?.name_bn ?? listing.crop?.name_bn ?? "",
   };
 }
 

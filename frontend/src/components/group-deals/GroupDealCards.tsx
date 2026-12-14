@@ -194,11 +194,11 @@ export function GroupDealCard({
           )}
         </p>
 
-        <QuantityProgressBar curQty={deal.cur_qty} maxQty={deal.max_qty} />
+        <QuantityProgressBar curQty={deal.cur_qty} maxQty={deal.max_qty ?? null} />
 
         <PickupBadge
           pickupMode={deal.pickup_mode}
-          pickupLocation={deal.pickup_location}
+          pickupLocation={deal.pickup_location ?? null}
         />
       </div>
 

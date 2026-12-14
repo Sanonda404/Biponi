@@ -27,9 +27,8 @@ import {
 } from "../../../api/farmer_api";
 import { getApiErrorMessage } from "../../../api/api";
 import { formatSeasonRange } from "../../../lib/months";
-import { groupDealsApi, type NearbyScope } from '../../../api/groupBuyApi';
+import { groupDealsApi, type NearbyScope } from "../../../api/groupBuyApi";
 import type {
-  ActiveListingItem,
   CreateListingFormState,
   CreateListingRequest,
   Crop,
@@ -39,6 +38,7 @@ import type {
   SellingUnit,
   UploadPolicy,
 } from "../../../types/farmer";
+import type { ActiveListingItem } from "../../../types/types";
 import type {
   GroupSellFormState,
   GroupSellOut,
@@ -49,6 +49,8 @@ import type {
 interface CreateListingModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  defaultDistrictId?: number | null;
+  defaultUnionId?: number | null;
   onCreated: (listing: ActiveListingItem) => void;
 }
 
@@ -440,12 +442,16 @@ export function CreateListingModal({
     }
 
     let maxQtyValue: number | null = null;
-    if (groupForm.max_qty.trim() !== "") {
-      const parsedMaxQty = Number(groupForm.max_qty);
+    const maxQty = String(groupForm.max_qty ?? "").trim();
+
+    if (maxQty !== "") {
+      const parsedMaxQty = Number(maxQty);
+
       if (!Number.isFinite(parsedMaxQty) || parsedMaxQty <= 0) {
         setGroupError(t("Maximum group quantity must be greater than 0."));
         return;
       }
+
       maxQtyValue = parsedMaxQty;
     }
 
@@ -654,7 +660,12 @@ export function CreateListingModal({
         photos,
         photo_url: photos[0]?.url ?? createdListing.photo_url ?? null,
       };
-      onCreated(mapListingResponseToActiveItem(finalListing, resolvedCropMeta));
+      const mapped = mapListingResponseToActiveItem(finalListing, resolvedCropMeta);
+      onCreated({
+        ...mapped,
+        crop_name_en: mapped.crop_name_en ?? mapped.crop?.name_en ?? "",
+        crop_name_bn: mapped.crop_name_bn ?? mapped.crop?.name_bn ?? "",
+      } as ActiveListingItem);
     }
     onOpenChange(false);
   }
@@ -681,7 +692,7 @@ export function CreateListingModal({
       open={open}
       onOpenChange={(nextOpen) => {
         if (!nextOpen) {
-          if (step === "photos" && createdListing) {
+          if (step !== "details" && createdListing) {
             finishAndClose();
             return;
           }
@@ -956,7 +967,9 @@ export function CreateListingModal({
                       {t("Category")}
                       <select
                         value={newCropCategory}
-                        onChange={(e) => setNewCropCategory(e.target.value)}
+                        onChange={(e) =>
+                          setNewCropCategory(e.target.value as CropCategory)
+                        }
                         className={`${field} mt-1`}
                       >
                         <option value="Vegetable">{t("Vegetable")}</option>
@@ -1378,7 +1391,11 @@ export function CreateListingModal({
                 type="button"
                 variant="outline"
                 disabled={submittingGroup}
-                onClick={() => void enterPhotoStep(createdListing!.listing_id)}
+                onClick={() => {
+                  if (createdListing) {
+                    void enterPhotoStep(createdListing.listing_id);
+                  }
+                }}
               >
                 {t("Skip Group & Add Photos")}
               </Button>

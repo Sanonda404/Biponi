@@ -116,7 +116,7 @@ export function GroupDetailPanel({
         if (signal?.aborted) return;
         setDetail(data);
         setGroupStatus((data.status as GroupStatus) ?? "open");
-        setMaxQtyInput(data.max_qty ?? "");
+        setMaxQtyInput(String(data.max_qty ?? ""));
         setPickupMode((data.pickup_mode as PickupMode) ?? "hub_pickup");
         setPickupLocation(data.pickup_location ?? "");
       } catch (err) {
@@ -323,13 +323,13 @@ export function GroupDetailPanel({
       if (openRejoinAfter && myMemberRow) {
         if (isSell) {
           const r = myMemberRow as GroupSellMemberOut;
-          setReqQty(r.committed_qty_kg);
-          setReqPriceLimit(r.offered_min_price);
+          setReqQty(String(r.committed_qty_kg));
+          setReqPriceLimit(String(r.offered_min_price));
           setReqPickupNote(r.pickup_note ?? "");
         } else {
           const r = myMemberRow as GroupBuyMemberOut;
-          setReqQty(r.qty_kg);
-          setReqPriceLimit(r.offered_max_price);
+          setReqQty(String(r.qty_kg));
+          setReqPriceLimit(String(r.offered_max_price));
           setReqPickupNote(r.pickup_note ?? "");
         }
         setRejoinMode(true);
@@ -420,11 +420,11 @@ export function GroupDetailPanel({
           </div>
         </div>
 
-        <QuantityProgressBar curQty={detail.cur_qty} maxQty={detail.max_qty} />
+        <QuantityProgressBar curQty={detail.cur_qty} maxQty={String(detail.max_qty??"")} />
 
         <PickupBadge
           pickupMode={detail.pickup_mode}
-          pickupLocation={detail.pickup_location}
+          pickupLocation={String(detail.pickup_location ?? "")}
         />
 
         <p className="text-xs text-muted-foreground">
