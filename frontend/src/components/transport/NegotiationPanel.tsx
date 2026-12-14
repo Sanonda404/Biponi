@@ -9,6 +9,7 @@ import { formatDateTime } from "../../lib/trade-format";
 import { validateFareOffer, vehicleLabel } from "../../lib/transport-format";
 import { transportApi } from "../../lib/transport-api";
 import { useJobAction } from "../../hooks/use-job-action";
+import { ReputationDialog } from "../reviews/ReputationPanel";
 import type { TransportJobDetail, TransportNegotiation, TransportOffer, TransportOfferBody } from "../../lib/transport-types";
 
 const field = "mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm";
@@ -112,6 +113,14 @@ function NegotiationCard({ jobId, negotiation, onChange }: { jobId: string; nego
   return (
     <article className="space-y-3 rounded-lg border bg-card p-4" aria-label={`${t("Negotiation with")} ${negotiation.driver.full_name}`} data-job={jobId}>
       <DriverLine driver={negotiation.driver} />
+      {/* Milestone 7: the requester and order parties see the driver's reviews before choosing */}
+      {!negotiation.is_me && (
+        <ReputationDialog
+          subject={{ kind: "transport_offer", transport_offer_id: latest.offer_id }}
+          name={negotiation.driver.full_name}
+          label="Driver reviews"
+        />
+      )}
       <ol className="space-y-2" aria-label={t("Offer history")}>
         {negotiation.offers.map((offer) => (
           <OfferRow key={offer.offer_id} offer={offer} driverName={name} />

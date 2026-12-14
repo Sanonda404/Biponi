@@ -44,7 +44,7 @@ function HighlightStrip({
 }) {
   return (
     <section aria-label={title} className="space-y-3">
-      <h2 className="flex items-center gap-2 font-display text-xl font-semibold">
+      <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
         <span className="text-primary">{icon}</span>
         {title}
       </h2>
@@ -114,11 +114,11 @@ export function BuyerDashboard() {
     <>
       <BuyerWelcome user={auth.user} profile={profile} home={home} />
 
-      <main className="mx-auto max-w-7xl space-y-8 px-4 py-6 sm:px-6">
+      <main className="mx-auto max-w-7xl space-y-6 px-4 py-5 sm:px-6 sm:py-6">
         <TradeSummaryStrip state={summary.state} role="buyer" />
 
-        <section aria-labelledby="find-crops" className="space-y-4 rounded-lg border bg-card p-4 sm:p-5">
-          <h2 id="find-crops" className="font-display text-xl font-semibold">
+        <section aria-labelledby="find-crops" className="space-y-3 rounded-lg border bg-card p-4">
+          <h2 id="find-crops" className="text-sm font-semibold">
             {t("Find crops")}
           </h2>
           <SearchForm key={query.q} value={query.q} onSearch={(q) => apply({ q })} />
@@ -147,7 +147,7 @@ export function BuyerDashboard() {
         <section ref={resultsRef} aria-labelledby="results" className="scroll-mt-24 space-y-4">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h2 id="results" className="font-display text-2xl font-semibold">
+              <h2 id="results" className="font-display text-xl font-semibold sm:text-2xl">
                 {t(filtered ? "Search results" : "Available crops")}
               </h2>
               {data && (

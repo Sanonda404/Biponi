@@ -36,6 +36,8 @@ TRANSPORT_MIGRATION = MIGRATIONS / "004_transport_and_delivery.sql"
 TRANSPORT_ROLLBACK = MIGRATIONS / "004_transport_and_delivery_rollback.sql"
 INTELLIGENCE_MIGRATION = MIGRATIONS / "005_agricultural_intelligence_and_tracking.sql"
 INTELLIGENCE_ROLLBACK = MIGRATIONS / "005_agricultural_intelligence_and_tracking_rollback.sql"
+REVIEWS_MIGRATION = MIGRATIONS / "006_ratings_reviews_and_trust.sql"
+REVIEWS_ROLLBACK = MIGRATIONS / "006_ratings_reviews_and_trust_rollback.sql"
 
 requires_postgres = pytest.mark.skipif(not PG_URL, reason="BIPONI_PG_TEST_URL not set")
 
@@ -107,11 +109,12 @@ def build_database(
     apply_listing_migration: bool | None = None,
     apply_transport_migration: bool | None = None,
     apply_intelligence_migration: bool | None = None,
+    apply_reviews_migration: bool | None = None,
 ) -> None:
     """Fresh schema: 000 initial schema, seed rows, then 001 (firebase_uid), 002 (trade),
-    003 (listing description, selling unit, photo metadata), 004 (transport and delivery) and
-    005 (agricultural intelligence and live tracking). Each of 003, 004 and 005 follows the one
-    before it unless told otherwise."""
+    003 (listing description, selling unit, photo metadata), 004 (transport and delivery),
+    005 (agricultural intelligence and live tracking) and 006 (ratings, reviews and community
+    trust). Each of 003 to 006 follows the one before it unless told otherwise."""
     assert_throwaway(engine.url.render_as_string(hide_password=False))
     raw = engine.raw_connection()
     try:
@@ -135,8 +138,11 @@ def build_database(
         transport = listing if apply_transport_migration is None else apply_transport_migration
         if transport:
             conn.execute(TRANSPORT_MIGRATION.read_text(encoding="utf-8"))
-        if transport if apply_intelligence_migration is None else apply_intelligence_migration:
+        intelligence = transport if apply_intelligence_migration is None else apply_intelligence_migration
+        if intelligence:
             conn.execute(INTELLIGENCE_MIGRATION.read_text(encoding="utf-8"))
+        if intelligence if apply_reviews_migration is None else apply_reviews_migration:
+            conn.execute(REVIEWS_MIGRATION.read_text(encoding="utf-8"))
     finally:
         _release(raw)
 

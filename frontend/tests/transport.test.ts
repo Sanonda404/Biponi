@@ -287,7 +287,9 @@ test("without permissions the negotiation has no action buttons", () => {
     })),
     permissions: noPermissions,
   };
-  assert.deepEqual(buttons(render(h(NegotiationPanel, { job, onChange: noop }))), []);
+  // Milestone 7: "Driver reviews" only opens the driver's reputation (read-only, changes nothing).
+  const actions = buttons(render(h(NegotiationPanel, { job, onChange: noop }))).filter((label) => label !== "Driver reviews");
+  assert.deepEqual(actions, []);
 });
 
 test("a prospective driver gets the first-offer form", () => {
@@ -341,6 +343,8 @@ test("the driver dashboard shows database counts, earnings and what blocks work"
     }),
   );
   assert.match(summary, /৳11,200/);
-  assert.match(summary, /1 \/ 0/);
+  // Earnings come only from completed deliveries; the work counts moved onto the list tabs.
+  assert.match(summary, /From completed deliveries only/);
+  assert.match(summary, /৳2,800/);
   assert.match(render(h(DemoDriverNotice)), /Delivery work is live only/);
 });

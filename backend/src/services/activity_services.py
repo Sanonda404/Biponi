@@ -1,4 +1,5 @@
-"""Dashboard reads: the trade summary (S1) and a buyer's activity on one listing (B2)."""
+"""Dashboard reads: the trade summary (S1), a buyer's activity on one listing (B2) and a
+farmer's summary of one of their own listings (F3)."""
 
 from __future__ import annotations
 
@@ -7,7 +8,16 @@ from uuid import UUID
 from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
-from src.models.models import ChatMessage, Listing, NegotiationThread, Offer, Order, SampleRequest, ThreadParticipant
+from src.models.models import (
+    ChatMessage,
+    Crop,
+    Listing,
+    NegotiationThread,
+    Offer,
+    Order,
+    SampleRequest,
+    ThreadParticipant,
+)
 from src.models.models import User as UserModel
 from src.schemas.enums import (
     NegotiationThreadStatus,
@@ -17,11 +27,20 @@ from src.schemas.enums import (
     SampleRequestStatus,
     UserRole,
 )
-from src.schemas.trade import ActivityOrder, ListingActivity, TradeSummary
+from src.schemas.trade import ActivityOrder, FarmerListingSummary, ListingActivity, TradeSummary
 from src.services.sample_services import OUTSTANDING, sample_views
-from src.services.trade_common import E_LISTING, not_found
+from src.services.trade_common import (
+    E_LISTING,
+    LISTING_REF_COLUMNS,
+    cover_photos,
+    db_clock,
+    listing_ref,
+    not_found,
+)
 
 TRADE = NegotiationThreadThreadType.TRADE
+# Same rule as the farmer dashboard's earnings: money counts once the delivery is done.
+EARNED = (OrderStatus.DELIVERED, OrderStatus.COMPLETED)
 
 
 def trade_summary(db: Session, me: UserModel) -> TradeSummary:
@@ -107,4 +126,37 @@ def my_listing_activity(db: Session, me: UserModel, listing_id: UUID) -> Listing
         outstanding_sample=samples[0] if samples else None,
         orders=[ActivityOrder(order_id=o.order_id, status=getattr(o.status, "value", o.status),
                               confirmed_at=o.confirmed_at) for o in orders],
+    )
+
+
+def farmer_listing_summary(db: Session, me: UserModel, listing_id: UUID) -> FarmerListingSummary:
+    """F3: only the listing's own farmer; anyone else's listing answers 404 like a missing one.
+    Cancelled, sold-out and expired listings still answer, so their history stays visible."""
+    row = db.execute(
+        select(*LISTING_REF_COLUMNS)
+        .select_from(Listing)
+        .join(Crop, Crop.crop_id == Listing.crop_id)
+        .where(Listing.listing_id == listing_id, Listing.farmer_id == me.user_id)
+    ).first()
+    if row is None:
+        raise not_found(E_LISTING)
+    orders_count, earned = db.execute(
+        select(
+            func.count().filter(Order.status != OrderStatus.CANCELLED),
+            func.coalesce(func.sum(Order.total_amount).filter(Order.status.in_(EARNED)), 0),
+        ).where(Order.listing_id == listing_id)
+    ).one()
+    threads, open_threads = db.execute(
+        select(
+            func.count(),
+            func.count().filter(NegotiationThread.status == NegotiationThreadStatus.OPEN),
+        ).where(NegotiationThread.listing_id == listing_id, NegotiationThread.thread_type == TRADE)
+    ).one()
+    return FarmerListingSummary(
+        listing_id=listing_id,
+        listing=listing_ref(row, db_clock(db), cover_photos(db, [listing_id])),
+        total_earned_bdt=earned,
+        orders_count=orders_count,
+        negotiations_count=threads,
+        open_negotiations_count=open_threads,
     )

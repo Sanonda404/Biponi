@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Bell, CheckCheck } from "lucide-react";
 import { useLanguage } from "../language-context";
 import { Button } from "../ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { cn } from "../../lib/utils";
 import { useLiveResource } from "../../hooks/use-live-resource";
 import { badgeCount, formatDateTime } from "../../lib/trade-format";
@@ -44,23 +45,19 @@ export function NotificationBell() {
   }
 
   return (
-    <div className="relative">
-      <Button
-        variant="ghost"
-        aria-label={t("Notifications")}
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-      >
-        <Bell />
-        {unread && (
-          <span className="rounded-full bg-primary px-1.5 text-[11px] font-semibold leading-5 text-primary-foreground">
-            {t(unread)}
-            <span className="sr-only"> {t("unread")}</span>
-          </span>
-        )}
-      </Button>
-      {open && (
-        <div className="absolute right-0 z-30 mt-2 w-80 max-w-[90vw] rounded-lg border bg-card p-2 shadow-lg" role="dialog" aria-label={t("Notifications")}>
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button variant="ghost" aria-label={t("Notifications")} className="relative px-2.5">
+          <Bell />
+          {unread && (
+            <span className="absolute right-0.5 top-0.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] font-semibold leading-4 text-primary-foreground">
+              {t(unread)}
+              <span className="sr-only"> {t("unread")}</span>
+            </span>
+          )}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" sideOffset={6} collisionPadding={8} className="w-80 max-w-[calc(100vw-1rem)] p-2" aria-label={t("Notifications")}>
           <div className="flex items-center justify-between px-2 py-1">
             <span className="text-sm font-semibold">{t("Notifications")}</span>
             {data && data.unread > 0 && (
@@ -88,8 +85,7 @@ export function NotificationBell() {
               </li>
             ))}
           </ul>
-        </div>
-      )}
-    </div>
+      </PopoverContent>
+    </Popover>
   );
 }

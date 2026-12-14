@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, CheckCircle2, Loader2, Lock, LogOut, Save } from "lucide-react";
+import { ArrowLeft, CheckCircle2, ChevronRight, Loader2, Lock, LogOut, Save, Star } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { useLanguage } from "../components/language-context";
 import { BuyerShell } from "../components/buyer/BuyerShell";
@@ -513,6 +513,21 @@ export function AccountSettingsPage() {
         >
           <ArrowLeft className="size-4" />
           {t(backLabel)}
+        </Link>
+
+        {/* Milestone 7: reviews received and written, community badges */}
+        <Link
+          to="/reputation"
+          className="flex items-center gap-3 rounded-lg border bg-card p-4 transition-colors hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Star className="size-5 shrink-0 fill-amber-500 text-amber-500" aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">{t("My reputation")}</span>
+            <span className="block text-xs text-muted-foreground">
+              {t("Your rating, community badges and the reviews you received and wrote.")}
+            </span>
+          </span>
+          <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
         </Link>
 
         {isFarmer ? (

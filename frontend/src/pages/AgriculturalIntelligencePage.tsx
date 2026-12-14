@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { ArrowRight, Eraser, Info, Layers, Map as MapIcon, Satellite } from "lucide-react";
+import { AlertTriangle, Eraser, Info, Layers, Map as MapIcon, RefreshCw, Satellite, SlidersHorizontal } from "lucide-react";
 import { useLanguage } from "../components/language-context";
 import { useMarket } from "../components/guard/market-context";
 import { BuyerShell } from "../components/buyer/BuyerShell";
@@ -82,6 +82,7 @@ export function AgriculturalIntelligencePage() {
   const [params, setParams] = useSearchParams();
   const state = useMemo(() => parseIntelligenceParams(params), [params]);
   const [period, setPeriod] = useState<string | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const satellite = useMemo(() => satelliteSource(), []);
 
   const update = useCallback(
@@ -256,85 +257,89 @@ export function AgriculturalIntelligencePage() {
     );
   }
 
+  const filterSummary = [cropText, t(UNITS.find((u) => u.value === unit)!.label), t(windowLabel)].join(" · ");
+
   return (
     <BuyerShell>
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
-        <header className="space-y-2">
-          <h1 className="font-display text-3xl font-bold sm:text-4xl">{t("Agricultural intelligence")}</h1>
-          <p className="max-w-3xl text-sm text-muted-foreground">
+      <main className="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6">
+        <header>
+          <h1 className="font-display text-2xl font-bold sm:text-3xl">{t("Agricultural intelligence")}</h1>
+          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
             {t(
               "See where a crop can be bought now and where it has been traded, from live Biponi listings and orders. Choose an area to find its listings.",
             )}
           </p>
-          <ol className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-muted-foreground" aria-label={t("How it works")}>
-            {["Map", "Crop analysis", "Listings", "Negotiation", "Order"].map((step, i) => (
-              <li key={step} className="flex items-center gap-1.5">
-                {i > 0 && <ArrowRight className="size-3" aria-hidden />}
-                <span className="rounded-full bg-secondary px-2.5 py-0.5 text-secondary-foreground">{t(step)}</span>
-              </li>
-            ))}
-          </ol>
         </header>
 
-        <div className="grid gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
-          <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start" aria-label={t("Filters")}>
-            <section className="space-y-2">
-              <h2 className="text-sm font-semibold">{t("Crop")}</h2>
-              <CropSelector
-                crops={cropList}
-                value={crop_id}
-                onChange={(id) => update({ crop_id: id })}
-                error={crops.state.status === "error" ? crops.state.error.message : null}
-                onRetry={crops.reload}
-              />
-            </section>
-            <section className="space-y-2">
-              <h2 className="text-sm font-semibold">{t("Selling unit")}</h2>
-              <Segmented label="Selling unit" value={unit} options={UNITS} onChange={(v) => update({ unit: v })} size="sm" />
-              <p className="text-xs text-muted-foreground">{t("Kilograms and pieces are never added together.")}</p>
-            </section>
-            <section className="space-y-2">
-              <h2 className="text-sm font-semibold">{t("Trade period")}</h2>
-              <select
-                value={window}
-                onChange={(event) => update({ window: event.target.value as IntelligenceState["window"] })}
-                className="w-full rounded-md border bg-background px-2.5 py-1.5 text-sm"
-                aria-label={t("Trade period")}
-              >
-                {TRADE_WINDOWS.map((w) => (
-                  <option key={w.value} value={w.value}>
-                    {t(w.label)}
-                  </option>
-                ))}
-              </select>
-            </section>
-            {(hasSelection(selection) || crop_id !== null) && (
-              <Button variant="outline" size="sm" className="w-full" onClick={() => update({ crop_id: null, selection: upTo(selection, "country") }, true)}>
-                <Eraser />
-                {t("Clear filters")}
-              </Button>
-            )}
-          </aside>
+        <div className="grid gap-5 lg:grid-cols-[16rem_minmax(0,1fr)]">
+          <div className="lg:sticky lg:top-[4.5rem] lg:self-start">
+            {/* Phones and tablets: filters fold away so the map comes first. */}
+            <button
+              type="button"
+              className="flex w-full items-center justify-between gap-3 rounded-lg border bg-card px-3 py-2.5 text-left text-sm lg:hidden"
+              aria-expanded={filtersOpen}
+              aria-controls="intel-filters"
+              onClick={() => setFiltersOpen((open) => !open)}
+            >
+              <span className="min-w-0">
+                <span className="block font-semibold">{t("Filters")}</span>
+                <span className="block truncate text-xs text-muted-foreground">{filterSummary}</span>
+              </span>
+              <SlidersHorizontal className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+            </button>
+            <aside
+              id="intel-filters"
+              className={`${filtersOpen ? "mt-3 block" : "hidden"} space-y-4 lg:mt-0 lg:block`}
+              aria-label={t("Filters")}
+            >
+              <section className="space-y-2">
+                <h2 className="text-sm font-semibold">{t("Crop")}</h2>
+                <CropSelector
+                  crops={cropList}
+                  value={crop_id}
+                  onChange={(id) => update({ crop_id: id })}
+                  error={crops.state.status === "error" ? crops.state.error.message : null}
+                  onRetry={crops.reload}
+                />
+              </section>
+              <section className="space-y-2">
+                <h2 className="text-sm font-semibold">{t("Selling unit")}</h2>
+                <Segmented label="Selling unit" value={unit} options={UNITS} onChange={(v) => update({ unit: v })} size="sm" />
+                <p className="text-xs text-muted-foreground">{t("Kilograms and pieces are never added together.")}</p>
+              </section>
+              <section className="space-y-2">
+                <h2 className="text-sm font-semibold">{t("Trade period")}</h2>
+                <select
+                  value={window}
+                  onChange={(event) => update({ window: event.target.value as IntelligenceState["window"] })}
+                  className="h-9 w-full rounded-md border bg-background px-2.5 text-sm"
+                  aria-label={t("Trade period")}
+                >
+                  {TRADE_WINDOWS.map((w) => (
+                    <option key={w.value} value={w.value}>
+                      {t(w.label)}
+                    </option>
+                  ))}
+                </select>
+              </section>
+              {(hasSelection(selection) || crop_id !== null) && (
+                <Button variant="outline" size="sm" className="w-full" onClick={() => update({ crop_id: null, selection: upTo(selection, "country") }, true)}>
+                  <Eraser />
+                  {t("Clear filters")}
+                </Button>
+              )}
+            </aside>
+          </div>
 
-          <div className="min-w-0 space-y-5">
-            <AnalyticsCards
-              overview={overview.state.status === "success" ? overview.state.data : null}
-              unit={unit}
-              windowLabel={windowLabel}
-            />
-            {overview.state.status === "error" && <p className="text-sm text-destructive">{t(overview.state.error.message)}</p>}
-
+          <div className="min-w-0 space-y-6">
             <section aria-label={t("Map")} className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Segmented
                   label="Map type"
                   value={state.mode}
                   options={MODES}
                   onChange={(mode) => update({ mode, page: state.page })}
                 />
-                <PlaceSearch onPick={(hit) => select(selectionForPlace(hit))} />
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
                 {state.mode === "admin" ? (
                   <Segmented label="Map view" value={state.adminView} options={ADMIN_VIEWS} onChange={(v) => update({ adminView: v, page: state.page })} size="sm" />
                 ) : (
@@ -343,19 +348,25 @@ export function AgriculturalIntelligencePage() {
                 {!hasSelection(selection) && (
                   <Segmented label="Show" value={state.national} options={NATIONAL} onChange={(v) => update({ national: v, page: state.page })} size="sm" />
                 )}
+                <div className="w-full sm:ml-auto sm:w-auto">
+                  <PlaceSearch onPick={(hit) => select(selectionForPlace(hit))} />
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <MapBreadcrumbs crumbs={crumbs} />
                 <span className="flex items-center gap-1 text-xs text-muted-foreground">
                   {state.mode === "admin" ? <MapIcon className="size-3.5" /> : <Satellite className="size-3.5" />}
                   <Layers className="size-3.5" />
                   {t(LEVEL_LABELS[level])}
                 </span>
               </div>
-              <MapBreadcrumbs crumbs={crumbs} />
 
               <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_17rem]">
                 <div className="min-w-0 space-y-2">
-                  {areas.state.status === "error" ? (
-                    <ErrorNotice error={areas.state.error} onRetry={areas.reload} title="Could not load map figures" />
-                  ) : layer.status === "error" ? (
+                  {areas.state.status === "error" && (
+                    <SectionError title="Could not load map figures" error={areas.state.error} onRetry={areas.reload} />
+                  )}
+                  {layer.status === "error" ? (
                     <ErrorNotice error={layer.error} onRetry={hierarchy.reload} title="Could not load the map" />
                   ) : (
                     <GeoMap
@@ -404,6 +415,9 @@ export function AgriculturalIntelligencePage() {
                       onClear={() => select(upTo(selection, "country"))}
                     />
                   )}
+                  {focus && focusStats.state.status === "error" && (
+                    <SectionError title="Could not load this area's figures" error={focusStats.state.error} onRetry={focusStats.reload} />
+                  )}
                   <AreaList
                     rows={listRows}
                     level={level}
@@ -416,7 +430,17 @@ export function AgriculturalIntelligencePage() {
               </div>
             </section>
 
-            <div className="grid gap-5 xl:grid-cols-2">
+            {overview.state.status === "error" ? (
+              <SectionError title="Could not load the summary" error={overview.state.error} onRetry={overview.reload} />
+            ) : (
+              <AnalyticsCards
+                overview={overview.state.status === "success" ? overview.state.data : null}
+                unit={unit}
+                windowLabel={windowLabel}
+              />
+            )}
+
+            <div className="grid items-start gap-5 xl:grid-cols-2">
               <DistrictRanking
                 metric={state.metric}
                 onMetric={(metric) => update({ metric, page: state.page })}
@@ -457,5 +481,25 @@ export function AgriculturalIntelligencePage() {
         </div>
       </main>
     </BuyerShell>
+  );
+}
+
+/** A compact, retryable notice for one section; the rest of the page keeps working. */
+function SectionError({ title, error, onRetry }: { title: string; error: Error; onRetry: () => void }) {
+  const { t } = useLanguage();
+  return (
+    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/40 bg-card px-4 py-3 text-sm">
+      <span className="flex min-w-0 items-start gap-2">
+        <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
+        <span className="min-w-0">
+          <span className="block font-medium">{t(title)}</span>
+          <span className="block text-xs text-muted-foreground">{t(error.message)}</span>
+        </span>
+      </span>
+      <Button variant="outline" size="sm" onClick={onRetry}>
+        <RefreshCw />
+        {t("Try again")}
+      </Button>
+    </div>
   );
 }

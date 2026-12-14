@@ -269,6 +269,9 @@ class Party(_Out):
     full_name: str
     is_verified: bool
     avg_rating: Dec | None = None
+    # Milestone 7: counted reviews and active community badges (reputation, not identity).
+    review_count: int = 0
+    community_badges: list[Literal["trusted_farmer", "trusted_buyer", "reliable_driver"]] = Field(default_factory=list)
 
 
 class ListingRef(_Out):
@@ -419,6 +422,20 @@ class ListingActivity(_Out):
     open_thread_id: UUID | None = None
     outstanding_sample: SampleOut | None = None
     orders: list[ActivityOrder]
+
+
+class FarmerListingSummary(_Out):
+    """F3: how one of the calling farmer's own listings is doing.
+
+    Money is unit-free; the listing's quantities and prices are in listing.selling_unit.
+    """
+
+    listing_id: UUID
+    listing: ListingRef
+    total_earned_bdt: Dec  # orders delivered or completed (the farmer dashboard's rule)
+    orders_count: int  # orders on the listing that are not cancelled
+    negotiations_count: int
+    open_negotiations_count: int
 
 
 class TradeSummary(_Out):

@@ -8,7 +8,7 @@ import type { ReturnState } from "../../lib/marketplace-query";
 import type { ListingPage } from "../../lib/marketplace-types";
 import { ListingCard } from "./ListingCard";
 
-const GRID = "grid items-stretch gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
+const GRID = "grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
 
 export function ListingCardSkeleton() {
   return (

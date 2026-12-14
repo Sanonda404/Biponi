@@ -1,7 +1,6 @@
 import { Link } from "react-router-dom";
 import { ArrowRight, BadgeCheck, CalendarDays, Clock, MapPin, Sprout } from "lucide-react";
 import { useLanguage } from "../language-context";
-import { Button } from "../ui/button";
 import {
   categoryLabel,
   cropName,
@@ -18,7 +17,12 @@ import { formatQuantity, perUnitLabel, unitOf } from "../../lib/units";
 import { ListingDescription } from "../listing/ListingDescription";
 import { ListingStatusBadge } from "../listing/ListingStatusBadge";
 import { ListingPhoto } from "./ListingPhoto";
+import { ReputationInline } from "../reviews/ReputationInline";
 
+/**
+ * One listing in the marketplace grid. The whole card is the target (the "View details" link
+ * stretches over it), so there is one link per card for keyboards and screen readers.
+ */
 export function ListingCard({ listing, returnState }: { listing: ListingCardData; returnState?: ReturnState }) {
   const { t, language } = useLanguage();
   const name = cropName(listing.crop, language);
@@ -27,76 +31,89 @@ export function ListingCard({ listing, returnState }: { listing: ListingCardData
   const unit = unitOf(listing);
 
   return (
-    <article className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-card" data-testid="listing-card">
+    <article
+      className="group relative flex min-w-0 flex-col overflow-hidden rounded-lg border bg-card transition-colors focus-within:border-primary hover:border-primary/50"
+      data-testid="listing-card"
+    >
       <div className="relative">
         <ListingPhoto
           url={listing.photo_url}
           alt={name}
           category={listing.crop.category}
-          className="aspect-16/10 w-full"
+          className="aspect-[2/1] w-full [&_svg]:size-10"
         />
-        <span className="absolute left-3 top-3 rounded bg-card px-2.5 py-1 text-xs font-medium">
+        <span className="absolute left-2.5 top-2.5 rounded bg-card px-2 py-0.5 text-xs font-medium">
           {t(categoryLabel(listing.crop.category))}
         </span>
         {listing.status && listing.status !== "active" && (
-          <ListingStatusBadge status={listing.status} className="absolute bottom-3 right-3" />
+          <ListingStatusBadge status={listing.status} className="absolute bottom-2.5 right-2.5" />
         )}
         {grade && (
-          <span className="absolute right-3 top-3 rounded bg-primary px-2 py-1 text-xs font-medium text-primary-foreground">
+          <span className="absolute right-2.5 top-2.5 rounded bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">
             {t(grade)}
           </span>
         )}
         {isUpcoming(listing.available_from) && (
-          <span className="absolute bottom-3 left-3 flex items-center gap-1 rounded bg-accent px-2 py-1 text-xs font-medium text-accent-foreground">
+          <span className="absolute bottom-2.5 left-2.5 flex items-center gap-1 rounded bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             <Clock className="size-3.5" />
             {t("Available from")} {t(formatDate(listing.available_from))}
           </span>
         )}
       </div>
 
-      <div className="flex flex-1 flex-col gap-3 p-4">
-        <div className="min-w-0">
-          <h3 className="truncate font-display text-xl font-semibold">{name}</h3>
-          <p className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-            <Sprout className="size-3.5 shrink-0" />
-            <span className="truncate">{listing.farmer.full_name}</span>
-            {listing.farmer.is_verified && (
-              <BadgeCheck className="size-3.5 shrink-0 text-primary" aria-label={t("Verified farmer")} />
-            )}
+      <div className="flex flex-1 flex-col gap-2.5 p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="truncate font-display text-lg font-semibold leading-tight">{name}</h3>
+            <p className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+              <Sprout className="size-3.5 shrink-0" />
+              <span className="truncate">{listing.farmer.full_name}</span>
+              {listing.farmer.is_verified && (
+                <BadgeCheck className="size-3.5 shrink-0 text-primary" aria-label={t("Verified farmer")} />
+              )}
+            </p>
+            {/* Milestone 7: the whole card is a link, so the badge explanation is its description */}
+            <ReputationInline
+              className="mt-1"
+              average={listing.farmer.avg_rating}
+              count={listing.farmer.review_count}
+              badges={listing.farmer.community_badges}
+              interactive={false}
+            />
+          </div>
+          <p className="shrink-0 text-right text-lg font-semibold leading-tight text-primary">
+            {t(formatTaka(listing.asking_price_per_kg))}
+            <span className="block text-xs font-normal text-muted-foreground">{t(perUnitLabel(unit))}</span>
           </p>
         </div>
 
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <p className="text-xl font-semibold text-primary">
-            {t(formatTaka(listing.asking_price_per_kg))}
-            <span className="text-xs font-normal text-muted-foreground"> {t(perUnitLabel(unit))}</span>
-          </p>
-          <p className="text-sm font-medium">
-            {t(formatQuantity(listing.available_qty_kg, unit))} {t("available")}
-          </p>
-        </div>
+        <p className="text-sm font-medium">
+          {t(formatQuantity(listing.available_qty_kg, unit))} {t("available")}
+        </p>
 
         <ListingDescription text={listing.description} variant="short" />
 
-        <div className="flex flex-wrap gap-x-3 gap-y-1 border-y py-2 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1">
-            <MapPin className="size-3.5" />
-            {place || t("Location not set")}
+        <div className="mt-auto flex flex-wrap gap-x-3 gap-y-1 border-t pt-2.5 text-xs text-muted-foreground">
+          <span className="flex min-w-0 items-center gap-1">
+            <MapPin className="size-3.5 shrink-0" />
+            <span className="truncate">{place || t("Location not set")}</span>
           </span>
           {listing.harvest_date && (
             <span className="flex items-center gap-1">
-              <CalendarDays className="size-3.5" />
+              <CalendarDays className="size-3.5 shrink-0" />
               {t("Harvested")} {t(formatDate(listing.harvest_date))}
             </span>
           )}
         </div>
 
-        <Button asChild className="mt-auto w-full">
-          <Link to={listingPath(listing.listing_id)} state={returnState}>
-            {t("View details")}
-            <ArrowRight />
-          </Link>
-        </Button>
+        <Link
+          to={listingPath(listing.listing_id)}
+          state={returnState}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-primary after:absolute after:inset-0 after:content-[''] focus-visible:outline-none group-hover:underline"
+        >
+          {t("View details")}
+          <ArrowRight className="size-4" />
+        </Link>
       </div>
     </article>
   );

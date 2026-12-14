@@ -328,12 +328,12 @@ export function VoiceAssistant({ role }: { role: Role }) {
     return (
       <Button
         variant="outline"
-        className="fixed bottom-4 right-4 z-40 flex h-24 w-20 flex-col gap-0 rounded-lg bg-card p-1 shadow-lg sm:h-28 sm:w-24"
+        className="assistant-launcher fixed bottom-4 right-4 z-40 h-auto gap-2 rounded-full bg-card py-1 pl-1 pr-3 shadow-md"
         onClick={openAssistant}
         aria-label={t("সহচরী বার্তালাপ খুলুন")}
         title={t("সহচরী বার্তালাপ")}
       >
-        <span className="block size-16 sm:size-20">
+        <span className="block size-10 overflow-hidden rounded-full">
           <FarmerAvatar large />
         </span>
         <span className="font-bengali text-sm font-semibold text-primary">
@@ -345,7 +345,7 @@ export function VoiceAssistant({ role }: { role: Role }) {
 
   return (
     <section
-      className="fixed inset-x-3 bottom-3 z-50 mx-auto flex max-h-[90vh] max-w-md flex-col overflow-hidden rounded-xl border bg-card shadow-2xl sm:inset-x-auto sm:bottom-5 sm:right-5 sm:w-96"
+      className="assistant-panel fixed inset-x-3 bottom-3 z-50 mx-auto flex max-h-[90vh] max-w-md flex-col overflow-hidden rounded-xl border bg-card shadow-2xl sm:inset-x-auto sm:bottom-5 sm:right-5 sm:w-96"
       aria-label={t("সহচরী বার্তালাপ")}
     >
       <header className="flex items-center gap-3 border-b bg-secondary/50 p-4">

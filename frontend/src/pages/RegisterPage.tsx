@@ -16,7 +16,7 @@ import {
   type VehicleType,
 } from "../lib/api";
 import { api } from "../api/api";
-import { MARKET_ROLES } from "../lib/account";
+import { MARKET_ROLES, capacityError } from "../lib/account";
 import { formatBangladeshPhone } from "../lib/phone";
 
 interface DivisionNode {
@@ -283,9 +283,9 @@ export function RegisterPage() {
       };
     }
 
+    const invalidCapacity = capacityError(driver.capacity);
+    if (invalidCapacity) return invalidCapacity;
     const capacity = optionalNumber(driver.capacity);
-    if (capacity !== null && (!Number.isFinite(capacity) || capacity < 0))
-      return "Enter a valid capacity.";
     return {
       ...base,
       role,

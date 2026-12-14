@@ -24,6 +24,8 @@ import { formatQuantity, perUnitLabel, unitOf } from "../../lib/units";
 import { ListingDescription } from "../listing/ListingDescription";
 import { ListingImageGallery } from "../listing/ListingImageGallery";
 import { ListingStatusBadge } from "../listing/ListingStatusBadge";
+import { ReputationDialog } from "../reviews/ReputationPanel";
+import { TrustBadges } from "../reviews/TrustBadge";
 
 const mapUrl = ({ lat, lng }: Coordinates) =>
   `https://www.google.com/maps/search/?api=1&query=${lat.toFixed(6)},${lng.toFixed(6)}`;
@@ -79,10 +81,14 @@ export function ListingDetailView({ listing, actions }: { listing: ListingDetail
   const unit = unitOf(listing);
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-      <ListingImageGallery photos={listing.photos} alt={name} category={listing.crop.category} />
+    // Phones: photo, price, buying panel, details, farmer and place. Desktop: the buying panel sits
+    // beside the photo (above the fold), farmer and place below the photo.
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-start lg:gap-x-8">
+      <div className="min-w-0 lg:col-start-1 lg:row-start-1">
+        <ListingImageGallery photos={listing.photos} alt={name} category={listing.crop.category} />
+      </div>
 
-      <div className="min-w-0 space-y-5">
+      <div className="min-w-0 space-y-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
         <div>
           <div className="flex flex-wrap gap-2 text-xs font-medium">
             <span className="rounded bg-secondary px-2.5 py-1 text-secondary-foreground">
@@ -96,13 +102,16 @@ export function ListingDetailView({ listing, actions }: { listing: ListingDetail
               </span>
             )}
           </div>
-          <h1 className="mt-3 font-display text-3xl font-bold sm:text-4xl">{name}</h1>
+          <h1 className="mt-2 font-display text-3xl font-bold sm:text-4xl">{name}</h1>
           {otherName && otherName !== name && <p className="text-sm text-muted-foreground">{otherName}</p>}
-          <p className="mt-3 text-3xl font-semibold text-primary">
+          <p className="mt-2 text-3xl font-semibold text-primary">
             {t(formatTaka(listing.asking_price_per_kg))}
             <span className="text-sm font-normal text-muted-foreground"> {t(perUnitLabel(unit))}</span>
           </p>
         </div>
+
+
+        {actions}
 
         {listing.description && (
           <section aria-label={t("Description")} className="rounded-lg border bg-card p-4">
@@ -123,7 +132,9 @@ export function ListingDetailView({ listing, actions }: { listing: ListingDetail
           {listing.created_at && <Fact label={t("Listed on")} value={t(formatDate(listing.created_at))} />}
           {listing.expires_at && <Fact label={t("Offer ends")} value={t(formatDate(listing.expires_at))} />}
         </dl>
+      </div>
 
+      <div className="min-w-0 space-y-4 lg:col-start-1 lg:row-start-2">
         <Panel title={t("Farmer")} icon={<Sprout className="size-4" />}>
           <p className="flex items-center gap-1.5 font-semibold">
             {listing.farmer.full_name}
@@ -141,6 +152,12 @@ export function ListingDetailView({ listing, actions }: { listing: ListingDetail
                 {t(rating.toFixed(1))} / {t(5)}
               </span>
             )}
+            {/* Milestone 7: number of reviews, opening the farmer's reviews (checked by the backend) */}
+            <ReputationDialog
+              subject={{ kind: "listing", listing_id: listing.listing_id }}
+              name={listing.farmer.full_name}
+              count={listing.farmer.review_count}
+            />
             {listing.farmer.member_since && (
               <span>
                 {t("Member since")} {t(formatDate(listing.farmer.member_since))}
@@ -151,6 +168,11 @@ export function ListingDetailView({ listing, actions }: { listing: ListingDetail
               {t(`${listing.farmer.active_listings} active listings`)}
             </span>
           </div>
+          {listing.farmer.community_badges && listing.farmer.community_badges.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              <TrustBadges badges={listing.farmer.community_badges} />
+            </div>
+          )}
         </Panel>
 
         <Panel title={t("Location")} icon={<MapPin className="size-4" />}>
@@ -177,8 +199,6 @@ export function ListingDetailView({ listing, actions }: { listing: ListingDetail
             {point.coordinates && <MapLink coordinates={point.coordinates} />}
           </Panel>
         )}
-
-        {actions}
       </div>
     </div>
   );

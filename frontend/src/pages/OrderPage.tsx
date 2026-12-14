@@ -7,6 +7,7 @@ import { ErrorNotice, Notice } from "../components/buyer/ListingResults";
 import { OrderSummary } from "../components/trade/OrderSummary";
 import { OrderTransportSection } from "../components/transport/OrderTransportSection";
 import { TradePageFrame } from "../components/trade/TradePageFrame";
+import { OrderReviewsSection } from "../components/reviews/OrderReviewsSection";
 import { Skeleton } from "../components/ui/skeleton";
 import { useLiveResource } from "../hooks/use-live-resource";
 import { ApiError } from "../lib/api";
@@ -103,12 +104,8 @@ export function OrderPage() {
       />
     );
   } else {
-    content = (
-      <>
-        <OrderSummary order={order.state.data} onChange={order.setData} onConflict={order.refresh} />
-        <OrderTransportSection key={`${order.state.data.order_id}-${order.state.data.status}`} order={order.state.data} />
-      </>
-    );
+    // The transport section was built here but then overwritten by the block below (merge
+    // 44a9261), so it never showed; it is rendered again under the summary.
     content = (
       <div className="space-y-3">
         <div className="flex items-center justify-between">
@@ -121,6 +118,9 @@ export function OrderPage() {
           onChange={order.setData}
           onConflict={order.refresh}
         />
+        <OrderTransportSection key={`${order.state.data.order_id}-${order.state.data.status}`} order={order.state.data} />
+        {/* Milestone 7: who can be reviewed for this order, and why not yet */}
+        <OrderReviewsSection key={`reviews-${order.state.data.order_id}-${order.state.data.status}`} orderId={order.state.data.order_id} />
       </div>
     );
   }

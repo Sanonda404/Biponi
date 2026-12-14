@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import { AlertTriangle, Loader2, LogOut, RefreshCw, Sprout } from "lucide-react";
 import { Button } from "../ui/button";
@@ -34,7 +34,7 @@ export function AuthLoadingScreen() {
   );
 }
 
-function SignOutButton() {
+export function SignOutButton() {
   const { t } = useLanguage();
   const { logout } = useAuth();
   const [busy, setBusy] = useState(false);
@@ -120,7 +120,7 @@ export function RegistrationOnly() {
 
 
 function MarketplaceShell() {
-  const { t, setLanguage } = useLanguage();
+  const { t, setLanguage, remembered } = useLanguage();
   const { state } = useAuth();
   const user = state.status === "authenticated" ? state.user : null;
   const account = useMemo(
@@ -128,12 +128,21 @@ function MarketplaceShell() {
     [user],
   );
 
-  // Start in the language the person chose at registration; they can still switch.
+  // The account's language applies when the person signs in (unless this device already has a
+  // choice) and whenever they change it in Account settings. A switch in the header sticks:
+  // setLanguage is stable, so this does not re-run on every render.
   const preferred = user?.preferred_language;
   const userId = user?.user_id;
+  const applied = useRef<{ userId: string; preferred: string } | null>(null);
   useEffect(() => {
-    if (preferred) setLanguage(preferred);
-  }, [userId, preferred, setLanguage]);
+    if (!preferred || !userId) return;
+    const last = applied.current;
+    if (last?.userId === userId && last.preferred === preferred) return;
+    applied.current = { userId, preferred };
+    const firstForUser = last?.userId !== userId;
+    if (firstForUser && remembered) return;
+    setLanguage(preferred);
+  }, [userId, preferred, remembered, setLanguage]);
 
   if (!user) return null;
   if (!account) {
@@ -143,7 +152,13 @@ function MarketplaceShell() {
         <p className="mt-2 text-sm text-muted-foreground">
           {t("This account type is not available in the marketplace app.")}
         </p>
-        <div className="mt-6 flex justify-center">
+        <div className="mt-6 flex flex-wrap justify-center gap-2">
+          {/* Milestone 7: moderators work in the review moderation dashboard */}
+          {user.role === "admin" && (
+            <Button asChild>
+              <Link to="/admin/reviews">{t("Open review moderation")}</Link>
+            </Button>
+          )}
           <SignOutButton />
         </div>
       </StatusShell>
@@ -163,6 +178,39 @@ export function MarketplaceAccess() {
       <MarketplaceShell />
     </AreaGuard>
   );
+}
+
+/**
+ * Moderator pages (Milestone 7): signed in AND an admin account. The role comes from the
+ * backend account (never from the browser), and every moderation API checks it again.
+ */
+export function AdminAccess() {
+  return (
+    <AreaGuard area="app">
+      <AdminOnly />
+    </AreaGuard>
+  );
+}
+
+function AdminOnly() {
+  const { t } = useLanguage();
+  const { state } = useAuth();
+  const user = state.status === "authenticated" ? state.user : null;
+  if (!user) return null;
+  if (user.role !== "admin") {
+    return (
+      <StatusShell>
+        <h1 className="font-display text-2xl font-semibold">{t("Moderators only")}</h1>
+        <p className="mt-2 text-sm text-muted-foreground">{t("This page is only available to Biponi moderators.")}</p>
+        <div className="mt-6 flex justify-center">
+          <Button asChild>
+            <Link to="/">{t("Go to your dashboard")}</Link>
+          </Button>
+        </div>
+      </StatusShell>
+    );
+  }
+  return <Outlet />;
 }
 
 /**

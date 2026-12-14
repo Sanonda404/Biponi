@@ -31,6 +31,7 @@ from src.models.models import (
 )
 from src.schemas.enums import CropCategory, ListingMediaMediaType, ListingStatus
 from src.services.geometry import geometry_position
+from src.services.reputation_brief import reputation_brief
 from src.schemas.marketplace import (
     DEFAULT_PAGE_SIZE,
     CollectionPointOut,
@@ -172,6 +173,7 @@ _CARD_COLUMNS = (
     UserModel.full_name.label("farmer_name"),
     UserModel.is_verified.label("farmer_verified"),
     UserModel.avg_rating.label("farmer_rating"),
+    Listing.farmer_id.label("farmer_user_id"),  # Milestone 7: for the reputation brief; never returned
     UnionModel.union_id,
     UnionModel.name_en.label("union_name_en"),
     UnionModel.name_bn.label("union_name_bn"),
@@ -289,6 +291,7 @@ def search_listings(db: Session, filters: ListingFilters) -> ListingPage:
         ).all()
 
     media = _media_for(db, [row.listing_id for row in rows])
+    brief = reputation_brief(db, [row.farmer_user_id for row in rows])
     items = [
         ListingCard(
             **_card_fields(row),
@@ -296,6 +299,8 @@ def search_listings(db: Session, filters: ListingFilters) -> ListingPage:
                 full_name=row.farmer_name,
                 is_verified=bool(row.farmer_verified),
                 avg_rating=row.farmer_rating,
+                review_count=brief[row.farmer_user_id][0],
+                community_badges=brief[row.farmer_user_id][1],
             ),
             photo_url=_cover_photo(media.get(row.listing_id, [])),
         )
@@ -336,6 +341,7 @@ def get_listing_detail(db: Session, listing_id: UUID) -> ListingDetail:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=LISTING_NOT_FOUND)
 
     media = _media_for(db, [row.listing_id]).get(row.listing_id, [])
+    brief = reputation_brief(db, [row.farmer_user_id])[row.farmer_user_id]
     collection_point = None
     if row.point_id is not None:
         collection_point = CollectionPointOut(
@@ -351,6 +357,8 @@ def get_listing_detail(db: Session, listing_id: UUID) -> ListingDetail:
             full_name=row.farmer_name,
             is_verified=bool(row.farmer_verified),
             avg_rating=row.farmer_rating,
+            review_count=brief[0],
+            community_badges=brief[1],
             member_since=row.farmer_since.date() if row.farmer_since else None,
             active_listings=row.farmer_active or 0,
         ),

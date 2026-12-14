@@ -17,7 +17,6 @@ import { Button } from "../ui/button";
 import { Skeleton } from "../ui/skeleton";
 import { ErrorNotice, Notice } from "../buyer/ListingResults";
 import { ActionError, SuccessNote } from "../trade/TradeBits";
-import { StatusChips } from "../trade/TradePageFrame";
 import { TransportJobCard } from "../transport/TransportJobCard";
 import { useLiveResource } from "../../hooks/use-live-resource";
 import { authApi } from "../../lib/api";
@@ -56,12 +55,12 @@ const DRIVER_EMPTY: Record<DriverTab, string> = {
 function Stat({ label, value, icon }: { label: string; value: string; icon: ReactNode }) {
   const { t } = useLanguage();
   return (
-    <div className="rounded-lg border bg-card p-4">
-      <p className="flex items-center gap-2 text-xs text-muted-foreground">
+    <div className="min-w-0 rounded-lg border bg-card px-4 py-3">
+      <p className="flex items-center gap-1.5 text-xs text-muted-foreground [&_svg]:shrink-0">
         {icon}
-        {t(label)}
+        <span className="truncate">{t(label)}</span>
       </p>
-      <p className="mt-1 text-2xl font-semibold">{value}</p>
+      <p className="mt-1 text-xl font-semibold sm:text-2xl">{t(value)}</p>
     </div>
   );
 }
@@ -106,10 +105,10 @@ export function DriverProfileCard({ profile, onChanged }: { profile: DriverProfi
 
   const verified = profile.verification_status === "verified";
   return (
-    <section className="space-y-3 rounded-lg border bg-card p-4 sm:p-5" aria-labelledby="driver-profile">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <section className="space-y-3 rounded-lg border bg-card p-4" aria-labelledby="driver-profile">
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
-          <h2 id="driver-profile" className="font-display text-xl font-semibold">
+          <h2 id="driver-profile" className="text-lg font-semibold">
             {profile.full_name}
           </h2>
           <p className="mt-1 flex items-center gap-1.5 text-sm">
@@ -123,8 +122,9 @@ export function DriverProfileCard({ profile, onChanged }: { profile: DriverProfi
           </p>
           {profile.home_area && <p className="text-xs text-muted-foreground">{locationLabel(profile.home_area, language)}</p>}
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
           <Button
+            className="col-span-2 sm:col-auto"
             variant={profile.is_available ? "default" : "outline"}
             disabled={busy !== null}
             onClick={toggleAvailability}
@@ -173,19 +173,87 @@ export function DriverProfileCard({ profile, onChanged }: { profile: DriverProfi
   );
 }
 
+/** Earnings come only from completed deliveries (agreed fares); work counts sit on the tabs below. */
 export function DriverDashboardSummary({ dashboard }: { dashboard: DriverDashboard }) {
+  const { t } = useLanguage();
   const { counts: c, earnings: e } = dashboard;
   const wallet = <Wallet className="size-4" />;
   return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-      <Stat label="Available requests" value={String(c.available_requests)} icon={<Inbox className="size-4" />} />
-      <Stat label="Offers waiting" value={String(c.pending_offers)} icon={<Truck className="size-4" />} />
-      <Stat label="Assigned / active" value={`${c.assigned} / ${c.active}`} icon={<MapPin className="size-4" />} />
-      <Stat label="Completed deliveries" value={String(c.completed)} icon={<BadgeCheck className="size-4" />} />
-      <Stat label="Total earnings" value={formatTaka(e.total_bdt)} icon={wallet} />
-      <Stat label="Earned this month" value={formatTaka(e.this_month_bdt)} icon={wallet} />
-      <Stat label="Average fare" value={e.average_fare_bdt ? formatTaka(e.average_fare_bdt) : "—"} icon={wallet} />
-      <Stat label="Cancelled" value={String(c.cancelled)} icon={<AlertTriangle className="size-4" />} />
+    <section aria-labelledby="driver-earnings" className="space-y-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="driver-earnings" className="text-sm font-semibold">
+          {t("Earnings")}
+        </h2>
+        <p className="text-xs text-muted-foreground">{t("From completed deliveries only")}</p>
+      </div>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Stat label="Earned this month" value={formatTaka(e.this_month_bdt)} icon={wallet} />
+        <Stat label="Total earnings" value={formatTaka(e.total_bdt)} icon={wallet} />
+        <Stat label="Completed deliveries" value={String(c.completed)} icon={<BadgeCheck className="size-4" />} />
+        <Stat label="Average fare" value={e.average_fare_bdt ? formatTaka(e.average_fare_bdt) : "—"} icon={wallet} />
+      </div>
+    </section>
+  );
+}
+
+const TAB_COUNT: Record<DriverTab, (c: DriverDashboard["counts"]) => number> = {
+  requests: (c) => c.available_requests,
+  offers: (c) => c.pending_offers,
+  assigned: (c) => c.assigned,
+  in_progress: (c) => c.active,
+  completed: (c) => c.completed,
+  cancelled: (c) => c.cancelled,
+};
+
+/** Work in progress first: an active delivery, then one waiting to start, else open requests. */
+function firstTab(c: DriverDashboard["counts"] | null): DriverTab {
+  if (c?.active) return "in_progress";
+  if (c?.assigned) return "assigned";
+  return "requests";
+}
+
+function DriverTabs({
+  value,
+  counts,
+  onChange,
+}: {
+  value: DriverTab;
+  counts: DriverDashboard["counts"] | null;
+  onChange: (tab: DriverTab) => void;
+}) {
+  const { t } = useLanguage();
+  return (
+    <div
+      role="group"
+      aria-label={t("Delivery lists")}
+      className="-mx-4 flex gap-1 overflow-x-auto border-b px-4 sm:mx-0 sm:px-0"
+    >
+      {DRIVER_TABS.map((option) => {
+        const active = option.value === value;
+        const count = counts ? TAB_COUNT[option.value](counts) : null;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={active}
+            onClick={() => onChange(option.value)}
+            className={`-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
+              active ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {t(option.label)}
+            {count !== null && count > 0 && (
+              <span
+                className={`rounded-full px-1.5 text-[11px] font-semibold leading-5 ${
+                  active ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
+                }`}
+              >
+                {t(String(count))}
+              </span>
+            )}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -199,7 +267,7 @@ function JobList({ tab }: { tab: DriverTab }) {
     return (
       <div role="status" aria-label={t("Loading deliveries…")} className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {[0, 1, 2].map((i) => (
-          <Skeleton key={i} className="h-56 w-full" />
+          <Skeleton key={i} className="h-48 w-full" />
         ))}
       </div>
     );
@@ -245,39 +313,43 @@ function JobList({ tab }: { tab: DriverTab }) {
  */
 export function DriverView() {
   const { t } = useLanguage();
-  const [tab, setTab] = useState<DriverTab>("requests");
+  const [chosen, setChosen] = useState<DriverTab | null>(null);
   const dashboard = useLiveResource("driver-dashboard", (signal) => transportApi.driverDashboard(signal), {
     pollMs: 60_000,
   });
+  const counts = dashboard.state.status === "success" ? dashboard.state.data.counts : null;
+  const tab = chosen ?? firstTab(counts);
 
   return (
     <div className="space-y-5">
-      <h1 className="font-display text-3xl font-bold">{t("Driver dashboard")}</h1>
+      <h1 className="font-display text-2xl font-bold sm:text-3xl">{t("Driver dashboard")}</h1>
       {dashboard.state.status === "loading" && (
         <div role="status" aria-label={t("Loading dashboard…")} className="space-y-3">
-          <Skeleton className="h-36 w-full" />
-          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-28 w-full" />
+          <Skeleton className="h-20 w-full" />
         </div>
       )}
       {dashboard.state.status === "error" && (
         <ErrorNotice error={dashboard.state.error} onRetry={dashboard.reload} title="Could not load your dashboard" />
       )}
       {dashboard.state.status === "success" && (
-        <>
-          <DriverProfileCard profile={dashboard.state.data.profile} onChanged={dashboard.refresh} />
-          <DriverDashboardSummary dashboard={dashboard.state.data} />
-        </>
+        <DriverProfileCard profile={dashboard.state.data.profile} onChanged={dashboard.refresh} />
       )}
-      <StatusChips<DriverTab>
-        label="Delivery lists"
-        options={DRIVER_TABS}
-        value={tab}
-        onChange={(value) => {
-          setTab(value ?? "requests");
-          dashboard.refresh();
-        }}
-      />
-      <JobList key={tab} tab={tab} />
+      {/* Lists wait for the counts so the first list shown is the right one (errors fall back to requests). */}
+      {dashboard.state.status !== "loading" && (
+        <section aria-label={t("Deliveries")} className="space-y-4">
+          <DriverTabs
+            value={tab}
+            counts={counts}
+            onChange={(value) => {
+              setChosen(value);
+              dashboard.refresh();
+            }}
+          />
+          <JobList key={tab} tab={tab} />
+        </section>
+      )}
+      {dashboard.state.status === "success" && <DriverDashboardSummary dashboard={dashboard.state.data} />}
     </div>
   );
 }

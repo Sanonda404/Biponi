@@ -38,6 +38,7 @@ from src.schemas.enums import (
 from src.schemas.marketplace import CropSummary
 from src.schemas.trade import OFFER_LIFETIME_HOURS, ListingRef, Party
 from src.services.listing_services import LISTING_NOT_FOUND, _cover_photo, _media_for
+from src.services.reputation_brief import reputation_brief
 
 # Roles that take part in trade in Milestone 3. Drivers, agents and admins get 403.
 TRADE_ROLES = (UserRole.BUYER, UserRole.FARMER)
@@ -286,8 +287,10 @@ def parties(db: Session, user_ids: list[UUID]) -> dict[UUID, Party]:
         select(UserModel.user_id, UserModel.full_name, UserModel.is_verified, UserModel.avg_rating)
         .where(UserModel.user_id.in_(ids))
     ).all()
+    brief = reputation_brief(db, ids)  # Milestone 7: review count and community badges
     return {
-        row.user_id: Party(full_name=row.full_name, is_verified=bool(row.is_verified), avg_rating=row.avg_rating)
+        row.user_id: Party(full_name=row.full_name, is_verified=bool(row.is_verified), avg_rating=row.avg_rating,
+                           review_count=brief[row.user_id][0], community_badges=brief[row.user_id][1])
         for row in rows
     }
 

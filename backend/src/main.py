@@ -5,6 +5,7 @@ from fastapi import FastAPI, APIRouter
 from fastapi.middleware.cors import CORSMiddleware
 
 from src.core.config import get_config
+from src.core.errors import UnhandledErrorMiddleware
 from src.core.firebase import FirebaseConfigurationError, get_firebase_app
 from src.routers.auth_router import router as auth_router
 from src.routers.listing_router import router as listing_router
@@ -15,6 +16,7 @@ from src.routers.trade_router import router as trade_router
 from src.routers.transport_router import router as transport_router
 from src.routers.intelligence_router import router as intelligence_router
 from src.routers.tracking_router import router as tracking_router
+from src.routers.review_router import router as review_router
 from src.routers.group_buy_sell_router import router as group_deals_router
 from src.routers.geography_router import router as geography_router
 
@@ -36,6 +38,10 @@ app = FastAPI(
     title="Biponi Backend API",
     lifespan=lifespan,
 )
+
+# Added first, so it runs INSIDE CORSMiddleware (the last one added is the outermost):
+# an unexpected error still reaches the browser as a readable 500 with CORS headers.
+app.add_middleware(UnhandledErrorMiddleware)
 
 # Bearer tokens travel in the Authorization header, not cookies, so credentials are
 # not needed; origins are always an explicit list.
@@ -70,6 +76,8 @@ app.include_router(listing_router)
 #   intelligence_router    /api/intelligence/... (Milestone 6, read-only aggregations)
 #   tracking_router        /api/transport/jobs/{id}/tracking..., /api/orders/{id}/delivery-location
 #                          (Milestone 6 live tracking and delivery point)
+#   review_router          /api/reviews..., /api/orders/{id}/reviews, /api/reputation...,
+#                          /api/admin/review... (Milestone 7 ratings, reviews, trust)
 app.include_router(farmer_router)
 app.include_router(crop_router)
 app.include_router(trade_router)
@@ -77,5 +85,6 @@ app.include_router(me_router)
 app.include_router(transport_router)
 app.include_router(intelligence_router)
 app.include_router(tracking_router)
+app.include_router(review_router)
 app.include_router(group_deals_router)
 app.include_router(geography_router)

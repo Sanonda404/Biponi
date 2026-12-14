@@ -7,6 +7,10 @@ import farmerPairs from './translations-farmer.json';
 import transportPairs from './translations-transport.json';
 // Milestone 6: agricultural intelligence, maps, live tracking and theme strings.
 import intelligencePairs from './translations-intelligence.json';
+// Milestone 7: ratings, reviews, community badges and moderation.
+import reviewPairs from './translations-reviews.json';
+// App shell and UI redesign: navigation, account menu and section errors (loaded last: never overrides).
+import uiPairs from './translations-ui.json';
 import geography from '../data/bangladesh-map.json';
 export type Language = 'en' | 'bn';
 const pairs: string[][] = [
@@ -15,6 +19,8 @@ const pairs: string[][] = [
   ...(farmerPairs as string[][]),
   ...(transportPairs as string[][]),
   ...(intelligencePairs as string[][]),
+  ...(reviewPairs as string[][]),
+  ...(uiPairs as string[][]),
 ];
 const entries: [string, string][] = pairs.map(p => [p[0] ?? '', p[1] ?? '']);
 for (const place of [...geography.districts, ...geography.upazilas]) entries.push([place.name, place.bn]);

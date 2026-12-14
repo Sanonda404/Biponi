@@ -112,40 +112,41 @@
 }
 
 .dark {
-  /* Milestone 6: deep field green with warm highlights (was the default slate palette). */
+  /* Calm, low-chroma charcoal-green: surfaces step up in lightness, the brand green stays muted
+     (no neon). Text contrast stays above WCAG AA on every surface. */
   color-scheme: dark;
-  --background: oklch(0.17 0.02 155);
-  --foreground: oklch(0.95 0.012 110);
-  --card: oklch(0.215 0.025 155);
-  --card-foreground: oklch(0.95 0.012 110);
-  --popover: oklch(0.225 0.027 155);
-  --popover-foreground: oklch(0.95 0.012 110);
-  --primary: oklch(0.74 0.15 145);
-  --primary-foreground: oklch(0.18 0.035 150);
-  --secondary: oklch(0.285 0.04 150);
-  --secondary-foreground: oklch(0.94 0.02 115);
-  --muted: oklch(0.255 0.022 155);
-  --muted-foreground: oklch(0.74 0.03 125);
+  --background: oklch(0.185 0.01 155);
+  --foreground: oklch(0.93 0.008 110);
+  --card: oklch(0.225 0.012 155);
+  --card-foreground: oklch(0.93 0.008 110);
+  --popover: oklch(0.245 0.013 155);
+  --popover-foreground: oklch(0.93 0.008 110);
+  --primary: oklch(0.7 0.105 148);
+  --primary-foreground: oklch(0.17 0.02 150);
+  --secondary: oklch(0.29 0.03 150);
+  --secondary-foreground: oklch(0.92 0.015 115);
+  --muted: oklch(0.26 0.012 155);
+  --muted-foreground: oklch(0.73 0.018 125);
   --accent: oklch(0.37 0.07 75);
   --accent-foreground: oklch(0.95 0.04 85);
   --destructive: oklch(0.704 0.191 22.216);
   --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(1 0 0 / 12%);
-  --input: oklch(1 0 0 / 17%);
-  --ring: oklch(0.62 0.13 145);
-  --chart-1: oklch(0.72 0.17 145);
+  --border: oklch(1 0 0 / 11%);
+  --input: oklch(1 0 0 / 16%);
+  --ring: oklch(0.6 0.09 148);
+  --chart-1: oklch(0.7 0.105 148);
   --chart-2: oklch(0.78 0.14 80);
   --chart-3: oklch(0.7 0.12 200);
   --chart-4: oklch(0.68 0.19 30);
   --chart-5: oklch(0.75 0.1 300);
-  --sidebar: oklch(0.2 0.024 155);
-  --sidebar-foreground: oklch(0.95 0.012 110);
-  --sidebar-primary: oklch(0.74 0.15 145);
-  --sidebar-primary-foreground: oklch(0.18 0.035 150);
-  --sidebar-accent: oklch(0.285 0.04 150);
-  --sidebar-accent-foreground: oklch(0.95 0.012 110);
-  --sidebar-border: oklch(1 0 0 / 12%);
-  --sidebar-ring: oklch(0.62 0.13 145);
+  --sidebar: oklch(0.21 0.011 155);
+  --sidebar-foreground: oklch(0.93 0.008 110);
+  --sidebar-primary: oklch(0.7 0.105 148);
+  --sidebar-primary-foreground: oklch(0.17 0.02 150);
+  --sidebar-accent: oklch(0.29 0.03 150);
+  --sidebar-accent-foreground: oklch(0.93 0.008 110);
+  --sidebar-border: oklch(1 0 0 / 11%);
+  --sidebar-ring: oklch(0.6 0.09 148);
 }
 
 @layer base {
@@ -188,7 +189,11 @@ html { scroll-behavior: smooth; }
 :lang(bn) body { line-height: 1.65; }
 body { transition: background-color .2s ease, color .2s ease; }
 .geo-map { background: var(--map-water); }
-.geo-map.leaflet-container { font: inherit; }
+/* Leaflet panes and controls use z-index 400-1000: keep them inside the map's own stacking
+   context so they never paint over the sticky app header, menus or dialogs. */
+.leaflet-container { isolation: isolate; z-index: 0; }
+.geo-map .leaflet-container { font: inherit; background: var(--map-water); }
+.leaflet-container .leaflet-control-attribution { font-size: 11px; line-height: 1.4; }
 .geo-map .leaflet-tooltip { background: var(--popover); color: var(--popover-foreground); border-color: var(--border); box-shadow: 0 4px 16px oklch(0 0 0 / 18%); border-radius: calc(var(--radius) - 2px); }
 .geo-map .leaflet-tooltip-top::before { border-top-color: var(--popover); }
 .dark .leaflet-bar a, .dark .leaflet-bar a:hover { background: var(--card); color: var(--foreground); border-color: var(--border); }
@@ -201,6 +206,17 @@ body { transition: background-color .2s ease, color .2s ease; }
   html { scroll-behavior: auto; }
   body { transition: none; }
   .fade-up { animation: none; }
+}
+/* App shell: phones and tablets get a bottom tab bar (see MarketplaceHeader); keep content and the
+   floating assistant clear of it. Desktop (lg, 1024px+) has no bottom bar. */
+body:has(.app-bottom-nav) { padding-bottom: calc(3.5rem + env(safe-area-inset-bottom)); }
+body:has(.app-bottom-nav) .assistant-launcher,
+body:has(.app-bottom-nav) .assistant-panel { bottom: calc(4.25rem + env(safe-area-inset-bottom)); }
+body:has(.app-bottom-nav) .assistant-panel { max-height: calc(100dvh - 9rem); }
+@media (min-width: 1024px) {
+  body:has(.app-bottom-nav) { padding-bottom: 0; }
+  body:has(.app-bottom-nav) .assistant-launcher { bottom: 1rem; }
+  body:has(.app-bottom-nav) .assistant-panel { bottom: 1.25rem; max-height: 90vh; }
 }
 .crop-analysis { font-family: "Noto Sans Bengali", var(--font-sans); }
 .map-surface { height: 660px; }

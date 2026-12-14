@@ -40,6 +40,10 @@ export interface FarmerPublic {
   full_name: string;
   is_verified: boolean;
   avg_rating: string | null;
+  /** Counted (public) reviews; optional only for older servers. */
+  review_count?: number;
+  /** Community reputation badges (never identity verification). */
+  community_badges?: string[];
 }
 
 export interface FarmerPublicDetail extends FarmerPublic {

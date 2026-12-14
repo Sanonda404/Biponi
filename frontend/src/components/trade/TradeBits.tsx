@@ -1,6 +1,6 @@
 // Small presentational pieces shared by the trade screens (buyer and farmer).
 import type { ReactNode } from "react";
-import { AlertTriangle, BadgeCheck, CheckCircle2, Clock, Star } from "lucide-react";
+import { AlertTriangle, BadgeCheck, CheckCircle2, Clock } from "lucide-react";
 import { useLanguage } from "../language-context";
 import { cn } from "../../lib/utils";
 import { cropName, formatTaka, gradeLabel } from "../../lib/marketplace-query";
@@ -8,6 +8,7 @@ import { formatQuantity, perUnitLabel, unitOf } from "../../lib/units";
 import { statusInfo, timeLeft, type StatusKind, type Tone } from "../../lib/trade-format";
 import type { ListingRef, Party } from "../../lib/trade-types";
 import { ListingPhoto } from "../buyer/ListingPhoto";
+import { ReputationInline } from "../reviews/ReputationInline";
 
 const TONES: Record<Tone, string> = {
   neutral: "bg-muted text-muted-foreground",
@@ -28,10 +29,12 @@ export function TradeStatusBadge({ kind, status }: { kind: StatusKind; status: s
   );
 }
 
-/** Counterparty name with verification and rating (public profile only). */
-export function PartyLine({ party, role }: { party: Party; role: string }) {
+/**
+ * Counterparty name with identity verification, rating, number of reviews and community
+ * badges (public profile only). `reviews` is an optional "See reviews" control.
+ */
+export function PartyLine({ party, role, reviews }: { party: Party; role: string; reviews?: ReactNode }) {
   const { t } = useLanguage();
-  const rating = party.avg_rating ? Number(party.avg_rating) : null;
   return (
     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
       <span className="text-muted-foreground">{t(role)}:</span>
@@ -42,12 +45,8 @@ export function PartyLine({ party, role }: { party: Party; role: string }) {
           {t("Verified")}
         </span>
       )}
-      {rating !== null && Number.isFinite(rating) && (
-        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-          <Star className="size-3 fill-current text-amber-500" />
-          {t(rating.toFixed(1))}
-        </span>
-      )}
+      <ReputationInline average={party.avg_rating} count={party.review_count} badges={party.community_badges} />
+      {reviews}
     </p>
   );
 }

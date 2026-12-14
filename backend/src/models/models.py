@@ -880,6 +880,30 @@ class Rating(Base):
         UniqueConstraint('order_id', 'rater_id', 'ratee_id', name="uq_ratings_order_id_rater_id_ratee_id"),
         CheckConstraint("score BETWEEN 1 AND 5", name="ck_ratings_score"),
         CheckConstraint("rater_id <> ratee_id", name="ck_ratings_rater_ne_ratee"),
+        # migration 006
+        CheckConstraint("title IS NULL OR char_length(title) BETWEEN 1 AND 80", name="ck_ratings_title_length"),
+        CheckConstraint("comment IS NULL OR char_length(comment) BETWEEN 1 AND 2000", name="ck_ratings_comment_length"),
+        CheckConstraint(
+            "(rater_role IS NULL OR rater_role IN ('farmer', 'buyer', 'driver'))"
+            " AND (ratee_role IS NULL OR ratee_role IN ('farmer', 'buyer', 'driver'))"
+            " AND (rater_role IS NULL OR ratee_role IS NULL OR rater_role <> ratee_role)",
+            name="ck_ratings_roles"),
+        CheckConstraint(
+            "rater_role IS NULL OR ratee_role IS NULL"
+            " OR (rater_role = 'driver' OR ratee_role = 'driver') = (job_id IS NOT NULL)",
+            name="ck_ratings_driver_job"),
+        CheckConstraint("status IN ('published', 'hidden')", name="ck_ratings_status"),
+        CheckConstraint("(status = 'hidden') = (hidden_at IS NOT NULL)", name="ck_ratings_hidden_matches_status"),
+        CheckConstraint(
+            "(response IS NULL) = (responded_at IS NULL)"
+            " AND (response IS NULL OR char_length(response) BETWEEN 1 AND 1000)",
+            name="ck_ratings_response"),
+        CheckConstraint("hidden_reason IS NULL OR char_length(hidden_reason) BETWEEN 1 AND 500",
+                        name="ck_ratings_hidden_reason_length"),
+        Index("ux_ratings_job_rater_ratee", "job_id", "rater_id", "ratee_id", unique=True,
+              postgresql_where=text("job_id IS NOT NULL"), sqlite_where=text("job_id IS NOT NULL")),
+        Index("ix_ratings_ratee_created", "ratee_id", text("created_at DESC")),
+        Index("ix_ratings_rater_created", "rater_id", text("created_at DESC")),
     )
 
     rating_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
@@ -889,11 +913,157 @@ class Rating(Base):
     score: Mapped[Optional[int]] = mapped_column(SmallInteger)
     comment: Mapped[Optional[str]] = mapped_column(Text)
     created_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # migration 006. Roles are the parties' roles in the transaction ('farmer', 'buyer',
+    # 'driver'), recorded by the server; NULL only on rows written before 006. A review that
+    # involves the driver carries the transport job it is about.
+    title: Mapped[Optional[str]] = mapped_column(String(80))
+    rater_role: Mapped[Optional[str]] = mapped_column(String(20))
+    ratee_role: Mapped[Optional[str]] = mapped_column(String(20))
+    job_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("transport_jobs.job_id", ondelete="RESTRICT"))
+    status: Mapped[str] = mapped_column(String(20), server_default=text("'published'"), default="published")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    edited_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    response: Mapped[Optional[str]] = mapped_column(Text)
+    responded_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    hidden_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    hidden_by: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="SET NULL"))
+    hidden_reason: Mapped[Optional[str]] = mapped_column(Text)
 
     # relationships
     order: Mapped["Order"] = relationship(foreign_keys="Rating.order_id", lazy="raise")
     rater: Mapped["User"] = relationship(foreign_keys="Rating.rater_id", lazy="raise")
     ratee: Mapped["User"] = relationship(foreign_keys="Rating.ratee_id", lazy="raise")
+    job: Mapped[Optional["TransportJob"]] = relationship(foreign_keys="Rating.job_id", lazy="raise")
+    category_scores: Mapped[list["RatingCategoryScore"]] = relationship(
+        foreign_keys="RatingCategoryScore.rating_id", lazy="raise", back_populates="rating",
+        cascade="all, delete-orphan", passive_deletes=True)
+    media: Mapped[list["ReviewMedia"]] = relationship(
+        foreign_keys="ReviewMedia.rating_id", lazy="raise", back_populates="rating",
+        cascade="all, delete-orphan", passive_deletes=True, order_by="ReviewMedia.position")
+
+
+class RatingCategoryScore(Base):
+    """Per-category stars of one review (migration 006)."""
+    __tablename__ = "rating_category_scores"
+
+    __table_args__ = (
+        CheckConstraint("score BETWEEN 1 AND 5", name="ck_rating_category_scores_score"),
+        CheckConstraint(
+            "category IN ('crop_quality', 'product_freshness', 'quantity_accuracy', 'packaging', 'communication',"
+            " 'payment_reliability', 'order_coordination', 'professionalism',"
+            " 'punctuality', 'product_handling', 'delivery_reliability')",
+            name="ck_rating_category_scores_category"),
+    )
+
+    rating_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("ratings.rating_id", ondelete="CASCADE"), primary_key=True)
+    category: Mapped[str] = mapped_column(String(40), primary_key=True)
+    score: Mapped[int] = mapped_column(SmallInteger)
+
+    rating: Mapped["Rating"] = relationship(foreign_keys="RatingCategoryScore.rating_id", lazy="raise", back_populates="category_scores")
+
+
+class ReviewMedia(Base):
+    """A review photo in Supabase Storage, uploaded through the backend only (migration 006)."""
+    __tablename__ = "review_media"
+
+    __table_args__ = (
+        UniqueConstraint("storage_path", name="uq_review_media_storage_path"),
+        UniqueConstraint("rating_id", "position", name="uq_review_media_position"),
+        UniqueConstraint("rating_id", "content_sha256", name="uq_review_media_sha256"),
+        CheckConstraint("content_type IN ('image/jpeg', 'image/png', 'image/webp')", name="ck_review_media_content_type"),
+        CheckConstraint("byte_size BETWEEN 1 AND 5242880", name="ck_review_media_byte_size"),
+        CheckConstraint("content_sha256 ~ '^[0-9a-f]{64}$'", name="ck_review_media_sha256"),
+        CheckConstraint("position BETWEEN 0 AND 2", name="ck_review_media_position"),
+        CheckConstraint(r"storage_path ~ '^reviews/[0-9a-f-]{36}/[0-9a-f-]{36}\.(jpg|png|webp)$'",
+                        name="ck_review_media_storage_path"),
+    )
+
+    media_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    rating_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("ratings.rating_id", ondelete="CASCADE"))
+    uploaded_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"))
+    storage_path: Mapped[str] = mapped_column(Text)
+    storage_url: Mapped[str] = mapped_column(Text)
+    content_type: Mapped[str] = mapped_column(String(40))
+    byte_size: Mapped[int] = mapped_column(Integer)
+    content_sha256: Mapped[str] = mapped_column(String(64))
+    position: Mapped[int] = mapped_column(SmallInteger)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    rating: Mapped["Rating"] = relationship(foreign_keys="ReviewMedia.rating_id", lazy="raise", back_populates="media")
+
+
+class ReviewReport(Base):
+    """A user's report that a review is fake, abusive, ... (migration 006)."""
+    __tablename__ = "review_reports"
+
+    __table_args__ = (
+        UniqueConstraint("rating_id", "reporter_id", name="uq_review_reports_rating_reporter"),
+        CheckConstraint("reason IN ('fake', 'abusive', 'spam', 'irrelevant', 'misleading_photographs', 'other')",
+                        name="ck_review_reports_reason"),
+        CheckConstraint("details IS NULL OR char_length(details) BETWEEN 1 AND 1000", name="ck_review_reports_details"),
+        CheckConstraint("status IN ('open', 'dismissed', 'actioned')", name="ck_review_reports_status"),
+        CheckConstraint("(status = 'open') = (resolved_at IS NULL)", name="ck_review_reports_resolved"),
+        Index("ix_review_reports_status_created", "status", "created_at"),
+    )
+
+    report_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    rating_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("ratings.rating_id", ondelete="CASCADE"))
+    reporter_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"))
+    reason: Mapped[str] = mapped_column(String(40))
+    details: Mapped[Optional[str]] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(20), server_default=text("'open'"), default="open")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    resolved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    resolved_by: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="SET NULL"))
+
+
+class ReviewModerationEvent(Base):
+    """Append-only history of moderation decisions (migration 006): one row per hide or
+    restore, written in the same transaction as the change. A database trigger refuses
+    UPDATE, DELETE and TRUNCATE on this table."""
+    __tablename__ = "review_moderation_events"
+
+    __table_args__ = (
+        CheckConstraint("action IN ('hide', 'restore')", name="ck_review_moderation_events_action"),
+        CheckConstraint("reason IS NULL OR char_length(reason) BETWEEN 1 AND 500",
+                        name="ck_review_moderation_events_reason"),
+        CheckConstraint("action <> 'hide' OR reason IS NOT NULL", name="ck_review_moderation_events_hide_reason"),
+        Index("ix_review_moderation_events_rating_created", "rating_id", "created_at"),
+    )
+
+    event_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    rating_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("ratings.rating_id", ondelete="RESTRICT"))
+    moderator_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"))
+    action: Mapped[str] = mapped_column(String(20))
+    reason: Mapped[Optional[str]] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class CommunityBadge(Base):
+    """Trusted Farmer / Trusted Buyer / Reliable Driver, earned from reviews and kept by the
+    server (migration 006). Community reputation, NOT identity verification: separate from
+    verified_badges and users.is_verified, which nothing here changes."""
+    __tablename__ = "community_badges"
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "badge_type", name="uq_community_badges_user_type"),
+        CheckConstraint("badge_type IN ('trusted_farmer', 'trusted_buyer', 'reliable_driver')", name="ck_community_badges_type"),
+        CheckConstraint("status IN ('active', 'revoked')", name="ck_community_badges_status"),
+        CheckConstraint("(status = 'revoked') = (revoked_at IS NOT NULL)", name="ck_community_badges_revoked"),
+        CheckConstraint("review_count >= 0 AND counterparty_count >= 0 AND average_rating BETWEEN 0 AND 5",
+                        name="ck_community_badges_counts"),
+    )
+
+    badge_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="CASCADE"))
+    badge_type: Mapped[str] = mapped_column(String(40))
+    status: Mapped[str] = mapped_column(String(20), server_default=text("'active'"), default="active")
+    earned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    revoked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    review_count: Mapped[int] = mapped_column(Integer)
+    average_rating: Mapped[Decimal] = mapped_column(Numeric(3, 2))
+    counterparty_count: Mapped[int] = mapped_column(Integer)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 # ==========================================================================

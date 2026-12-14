@@ -1,0 +1,17 @@
+[
+  ["The Biponi server is temporarily unavailable. Please try again in a moment.", "বিপণি সার্ভার এই মুহূর্তে পাওয়া যাচ্ছে না। একটু পরে আবার চেষ্টা করুন।"],
+  ["The server could not complete this request. Please try again later.", "সার্ভার এই অনুরোধটি সম্পন্ন করতে পারেনি। পরে আবার চেষ্টা করুন।"],
+  ["More", "আরও"],
+  ["Account menu", "অ্যাকাউন্ট মেনু"],
+  ["Main menu", "প্রধান মেনু"],
+  ["Language", "ভাষা"],
+  ["unread", "অপঠিত"],
+  ["Earnings", "আয়"],
+  ["From completed deliveries only", "শুধু সম্পন্ন ডেলিভারি থেকে"],
+  ["Could not load the summary", "সারসংক্ষেপ লোড করা যায়নি"],
+  ["Could not load this area's figures", "এই এলাকার তথ্য লোড করা যায়নি"],
+  ["This feature is not available yet because the Biponi database is missing an update. Please try again later or contact support.", "বিপণির ডেটাবেসে একটি হালনাগাদ বাকি আছে, তাই এই সুবিধাটি এখনো চালু হয়নি। পরে আবার চেষ্টা করুন বা সহায়তায় যোগাযোগ করুন।"],
+  ["Enter the capacity in kilograms, for example 1500.", "ধারণক্ষমতা কেজিতে লিখুন, যেমন ১৫০০।"],
+  ["Capacity can have at most 2 decimal places.", "ধারণক্ষমতায় দশমিকের পরে সর্বোচ্চ ২টি অঙ্ক দেওয়া যায়।"],
+  ["Capacity is too large.", "ধারণক্ষমতা অনেক বেশি।"]
+]

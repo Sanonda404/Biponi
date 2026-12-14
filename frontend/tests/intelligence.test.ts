@@ -504,5 +504,5 @@ test("the agricultural intelligence route is registered and the old crop map red
   const app = readFileSync("src/App.tsx", "utf8");
   assert.match(app, /path="\/agricultural-intelligence"/);
   assert.match(app, /path="\/crop-map" element=\{<Navigate to="\/agricultural-intelligence" replace \/>\}/);
-  assert.match(readFileSync("src/components/marketplace/MarketPlaceHeader.tsx", "utf8"), /to="\/agricultural-intelligence"/);
+  assert.match(readFileSync("src/components/marketplace/MarketPlaceHeader.tsx", "utf8"), /to: "\/agricultural-intelligence"/);
 });

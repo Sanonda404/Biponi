@@ -39,3 +39,17 @@ export function personFromAccount(user: ApiUser & { role: MarketRole }): Person 
     phone: user.phone,
   };
 }
+
+/**
+ * Vehicle capacity as typed in a form: null when empty or valid, else the message to show.
+ * Mirrors the backend (driver_profiles.capacity_kg NUMERIC(10,2), never negative), so the
+ * person sees the problem before submitting instead of a server validation error.
+ */
+export function capacityError(raw: string): string | null {
+  const value = raw.trim();
+  if (value === "") return null;
+  if (!/^\d+(\.\d+)?$/.test(value)) return "Enter the capacity in kilograms, for example 1500.";
+  if (!/^\d+(\.\d{1,2})?$/.test(value)) return "Capacity can have at most 2 decimal places.";
+  if (Number(value) > 99_999_999.99) return "Capacity is too large.";
+  return null;
+}
