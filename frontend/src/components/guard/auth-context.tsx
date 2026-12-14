@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { onIdTokenChanged, signOut } from "firebase/auth";
 import { auth } from "../../lib/firebase";
-import { authApi, type AuthUserResponse } from "../../lib/api";
+import { authApi, type AuthUserResponse, type SessionResponse } from "../../lib/api";
 import { AuthContext, type AuthContextValue, type AuthState } from "../../hooks/use-auth";
 
 const SESSION_ERROR = "Something went wrong. Please try again.";
@@ -29,20 +29,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     resolvedUid.current = null;
     setState({ status: "loading" });
 
-    authApi
-      .session()
+    Promise.resolve(authApi.session() as unknown as Promise<SessionResponse | undefined>)
       .then((session) => {
         if (requestGeneration !== generation.current) return;
+        if (!session || !session.status) {
+          throw new Error(SESSION_ERROR);
+        }
         resolvedUid.current = uid;
         setState(
           session.status === "registered"
-            ? { status: "authenticated", user: session.user, profile: session.profile }
+            ? {
+                status: "authenticated",
+                user: session.user,
+                profile: session.profile,
+                address: session.address,
+              }
             : { status: "needs_registration", phone: session.phone },
         );
       })
       .catch((error: unknown) => {
         if (requestGeneration !== generation.current) return;
-        setState({ status: "error", message: error instanceof Error ? error.message : SESSION_ERROR });
+        setState({
+          status: "error",
+          message: error instanceof Error ? error.message : SESSION_ERROR,
+        });
       })
       .finally(() => {
         if (requestGeneration === generation.current) pendingUid.current = null;
@@ -73,7 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     generation.current += 1;
     pendingUid.current = null;
     resolvedUid.current = uid;
-    setState({ status: "authenticated", user: account.user, profile: account.profile });
+    setState({ status: "authenticated", user: account.user, profile: account.profile, address: account.address });
   }, []);
 
   const retry = useCallback(() => {

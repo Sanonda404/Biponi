@@ -1,11 +1,11 @@
 import { createContext, useContext } from "react";
-import type { ApiProfile, ApiUser, AuthUserResponse } from "../lib/api";
+import type { ApiProfile, ApiUser, Address, AuthUserResponse } from "../lib/api";
 
 export type AuthState =
   | { status: "loading" }
   | { status: "unauthenticated" }
   | { status: "needs_registration"; phone: string }
-  | { status: "authenticated"; user: ApiUser; profile: ApiProfile | null }
+  | { status: "authenticated"; user: ApiUser; profile: ApiProfile | null, address : Address | null }
   /** Signed in with Firebase, but the Biponi session could not be resolved. */
   | { status: "error"; message: string };
 

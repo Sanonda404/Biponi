@@ -17,6 +17,7 @@ export interface ApiUser {
   role: AccountRole;
   preferred_language: PreferredLanguage | null;
   has_smartphone: boolean | null;
+  upazila_id : number | null;
   union_id: number | null;
   is_verified: boolean | null;
   /** Decimals arrive as strings to keep their precision. */
@@ -50,14 +51,26 @@ export interface DriverProfile {
 
 export type ApiProfile = FarmerProfile | BuyerProfile | DriverProfile;
 
+export interface Address {
+  division_en : string
+  division_bn : string
+  district_en : string
+  district_bn : string
+  upazila_en : string
+  upazila_bn : string
+  union_en : string | null
+  union_bn : string | null
+}
+
 export interface AuthUserResponse {
   user: ApiUser;
   profile: ApiProfile | null;
+  address: Address | null;
 }
 
 export type SessionResponse =
-  | { status: "registered"; phone: string; user: ApiUser; profile: ApiProfile | null }
-  | { status: "needs_registration"; phone: string; user: null; profile: null };
+  | { status: "registered"; phone: string; user: ApiUser; profile: ApiProfile | null; address : Address | null}
+  | { status: "needs_registration"; phone: string; user: null; profile: null; address : null };
 
 export interface FarmerProfileInput {
   land_size_decimal?: number | null;
@@ -282,8 +295,8 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}, 
 
 export const authApi = {
   /** Verify the Firebase session with the backend; links an existing account by phone. */
-  session: (signal?: AbortSignal) =>
-    apiRequest<SessionResponse>("/api/auth/session", { method: "POST", signal }),
+  session: (signal?: AbortSignal) =>{
+    return apiRequest<SessionResponse>("/api/auth/session", { method: "POST", signal })},
   register: (body: RegisterRequest) =>
     apiRequest<AuthUserResponse>("/api/auth/register", { method: "POST", body }),
   me: () => apiRequest<AuthUserResponse>("/api/auth/me"),

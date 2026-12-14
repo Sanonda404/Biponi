@@ -70,6 +70,7 @@ class User(BaseModel):
     role: UserRole
     preferred_language: Language | None = None
     has_smartphone: bool | None = None
+    upazila_id : int
     union_id: int | None = None
     is_verified: bool | None = None
     avg_rating: Decimal | None = None
@@ -199,6 +200,15 @@ RegisterRequest = Annotated[
     Field(discriminator="role"),
 ]
 
+class Address(BaseModel):
+    division_en : str
+    division_bn : str
+    district_en : str
+    district_bn : str
+    upazila_en : str
+    upazila_bn : str
+    union_en : str | None
+    union_bn : str | None
 
 class UserUpdate(BaseModel):
     """Fields a user may change on their own account (PATCH /api/auth/me).
@@ -211,12 +221,14 @@ class UserUpdate(BaseModel):
     full_name: TrimmedStr | None = Field(None, min_length=2, max_length=120)
     preferred_language: Language | None = None
     has_smartphone: bool | None = None
+    upazila_id : int | None = None
     union_id: int | None = Field(None, gt=0)
 
 
 class AuthUserResponse(BaseModel):
     user: User
     profile: UserProfile | None = None
+    address : Address | None
 
 
 class SessionResponse(BaseModel):
@@ -224,6 +236,7 @@ class SessionResponse(BaseModel):
     phone: str
     user: User | None = None
     profile: UserProfile | None = None
+    address : Address | None = None
 
 
 class VerifiedBadgeCreate(BaseModel):

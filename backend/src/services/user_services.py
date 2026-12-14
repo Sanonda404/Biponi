@@ -1,5 +1,5 @@
 import uuid
-from typing import Any
+from typing import Any, Optional
 
 from fastapi import HTTPException, status
 from fastapi.exceptions import RequestValidationError
@@ -13,7 +13,9 @@ from src.models.models import (
     DriverProfile as DriverProfileModel,
     FarmerProfile as FarmerProfileModel,
     Union as UnionModel,
+    Upazila as UpazilaModel,
     User as UserModel,
+    Division, District
 )
 from src.schemas.enums import UserRole
 from src.schemas.user import (
@@ -27,6 +29,7 @@ from src.schemas.user import (
     ProfileFields,
     UserCreate,
     UserUpdate,
+    Address
 )
 
 ProfileModel = FarmerProfileModel | BuyerProfileModel | DriverProfileModel
@@ -66,6 +69,67 @@ def _user_by_uid(db: Session, uid: str) -> UserModel | None:
 
 def _union_exists(db: Session, union_id: int) -> bool:
     return db.scalar(select(UnionModel.union_id).where(UnionModel.union_id == union_id)) is not None
+
+def _upazila_exists(db: Session, upazila_id: int) -> bool:
+    return db.scalar(select(UpazilaModel).where(UpazilaModel.upazila_id == upazila_id)) is not None
+
+def get_address(db: Session, upazila_id: int | None, union_id: int | None) -> Address | None:
+    if union_id is None and upazila_id is None:
+        return None
+    row = db.execute(
+        select(
+            Division.name_en.label("division_en"),
+            Division.name_bn.label("division_bn"),
+            District.name_en.label("district_en"),
+            District.name_bn.label("district_bn"),
+            UpazilaModel.name_en.label("upazila_en"),
+            UpazilaModel.name_bn.label("upazila_bn"),
+        )
+        .select_from(UpazilaModel)
+        .join(District, District.district_id == UpazilaModel.district_id)
+        .join(Division, Division.division_id == District.division_id)
+        .where(UpazilaModel.upazila_id == upazila_id)
+    ).mappings().first()
+
+    if row is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Upazila not found.",
+        )
+
+    union_en: Optional[str] = None
+    union_bn: Optional[str] = None
+
+    if union_id is not None:
+        union_row = db.execute(
+            select(
+                UnionModel.name_en.label("union_en"),
+                UnionModel.name_bn.label("union_bn"),
+            ).where(
+                UnionModel.union_id == union_id,
+                UnionModel.upazila_id == upazila_id,
+            )
+        ).mappings().first()
+
+        if union_row is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Union not found for the specified upazila.",
+            )
+
+        union_en = union_row["union_en"]
+        union_bn = union_row["union_bn"]
+
+    return Address(
+        division_en=row["division_en"],
+        division_bn=row["division_bn"],
+        district_en=row["district_en"],
+        district_bn=row["district_bn"],
+        upazila_en=row["upazila_en"],
+        upazila_bn=row["upazila_bn"],
+        union_en=union_en,
+        union_bn=union_bn,
+    )
 
 
 def _sync_verified_phone(db: Session, user: UserModel, phone: str) -> None:
@@ -218,6 +282,9 @@ def update_user_account(db: Session, user: UserModel, changes: UserUpdate) -> Us
             )
     if data.get("union_id") is not None and not _union_exists(db, data["union_id"]):
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=UNKNOWN_UNION)
+    
+    if data.get("upazila_id") is not None and not _upazila_exists(db, data["union_id"]):
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=UNKNOWN_UNION)
 
     for key, value in data.items():
         setattr(user, key, value)

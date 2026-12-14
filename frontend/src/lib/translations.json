@@ -2715,6 +2715,8 @@
   ["Failed to upload photo.", "ছবি আপলোড করতে ব্যর্থ হয়েছে।"],
   ["Failed to remove photo.", "ছবি মুছতে ব্যর্থ হয়েছে।"],
   ["Failed to reorder photos.", "ছবির ক্রম পরিবর্তন করতে ব্যর্থ হয়েছে।"],
-  ["Sole Sell", "একক বিক্রি"]
+  ["Sole Sell", "একক বিক্রি"],
+  ["Update address", "ঠিকানা হালনাগাদ"],
+  ["Current address", "বর্তমান ঠিকানা"]
 ]
 ]

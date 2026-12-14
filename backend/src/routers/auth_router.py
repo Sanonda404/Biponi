@@ -26,6 +26,7 @@ from src.services.user_services import (
     resolve_user_from_claims,
     update_user_account,
     update_user_profile,
+    get_address
 )
 
 router = APIRouter(tags=["auth"], prefix="/api/auth")
@@ -44,8 +45,9 @@ def _profile_out(user: UserModel, profile: Any | None) -> UserProfile | None:
     return schema.model_validate(profile)
 
 
-def _auth_user_response(user: UserModel, profile: Any | None) -> AuthUserResponse:
-    return AuthUserResponse(user=User.model_validate(user), profile=_profile_out(user, profile))
+def _auth_user_response(user: UserModel, profile: Any | None, db:Session) -> AuthUserResponse:
+    return AuthUserResponse(user=User.model_validate(user), profile=_profile_out(user, profile), address=
+                            get_address(db, user.upazila_id, user.union_id))
 
 
 # Handlers are plain `def`: the SQLAlchemy session is synchronous, so FastAPI runs them
@@ -70,6 +72,7 @@ def create_session(
         phone=user.phone,
         user=User.model_validate(user),
         profile=_profile_out(user, profile),
+        address = get_address(db, user.upazila_id, user.union_id)
     )
 
 
@@ -84,7 +87,7 @@ def register(
     Phone and Firebase UID come from the verified token, never from the body.
     """
     user, profile = register_user(db, identity, payload)
-    return _auth_user_response(user, profile)
+    return _auth_user_response(user, profile, db)
 
 
 @router.get("/me", response_model=AuthUserResponse)
@@ -92,7 +95,7 @@ def read_me(
     user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> AuthUserResponse:
-    return _auth_user_response(user, get_user_profile(db, user))
+    return _auth_user_response(user, get_user_profile(db, user),db)
 
 
 @router.patch("/me", response_model=AuthUserResponse)
@@ -106,7 +109,7 @@ def update_me(
     role, phone, Firebase UID, verification status and rating cannot be changed here.
     """
     user = update_user_account(db, user, changes)
-    return _auth_user_response(user, get_user_profile(db, user))
+    return _auth_user_response(user, get_user_profile(db, user), db)
 
 
 @router.put("/me/profile", response_model=AuthUserResponse)
@@ -120,4 +123,4 @@ def replace_my_profile(
     Fields of another role's profile are rejected with 422.
     """
     profile = update_user_profile(db, user, payload)
-    return _auth_user_response(user, profile)
+    return _auth_user_response(user, profile, db)
