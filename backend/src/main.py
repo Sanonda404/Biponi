@@ -22,6 +22,9 @@ from src.routers.review_router import router as review_router
 from src.routers.group_buy_sell_router import router as group_deals_router
 from src.routers.geography_router import router as geography_router
 from src.routers.farmer_listing_router import router as farmer_listing_router
+from src.routers.payment_router import router as payment_router
+from src.routers.wallet_router import router as wallet_router
+from src.routers.finance_admin_router import router as finance_admin_router
 
 logger = logging.getLogger(__name__)
 config = get_config()
@@ -83,6 +86,10 @@ app.include_router(listing_router)
 #                          (Milestone 6 live tracking and delivery point)
 #   review_router          /api/reviews..., /api/orders/{id}/reviews, /api/reputation...,
 #                          /api/admin/review... (Milestone 7 ratings, reviews, trust)
+#   payment_router         /api/payments..., /api/orders/{id}/payment(s)..., /api/orders/{id}/cod...,
+#                          /api/orders/{id}/confirm-receipt, /api/orders/{id}/refund-requests
+#   wallet_router          /api/wallet... (farmer and driver earnings, payout number, withdrawals)
+#   finance_admin_router   /api/admin/finance... (migration 009 payments, COD, refunds, payouts)
 app.include_router(farmer_router)
 app.include_router(crop_router)
 app.include_router(trade_router)
@@ -94,3 +101,6 @@ app.include_router(review_router)
 app.include_router(group_deals_router)
 app.include_router(geography_router)
 app.include_router(farmer_listing_router)
+app.include_router(payment_router)
+app.include_router(wallet_router)
+app.include_router(finance_admin_router)

@@ -40,6 +40,7 @@ from src.services.trade_common import (
     parties,
     write_transaction,
 )
+from src.services import payment_hooks
 from src.services.transport_services import cancel_for_order
 
 # Statuses from which either party may still cancel (no delivery under way).
@@ -174,6 +175,7 @@ def cancel_order(db: Session, me: UserModel, order_id: UUID, body: CancelOrderIn
         if len(cancelled) != 1:
             raise conflict(E_NOT_CANCELLABLE)
         quantity = cancelled[0].quantity_kg
+        payment_hooks.order_cancelled(db, order_id, me.user_id)  # close payments, queue refunds
         # Only now, in the same transaction, does the stock go back.
         db.execute(
             update(Listing)
