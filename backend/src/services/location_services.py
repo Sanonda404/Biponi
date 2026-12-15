@@ -2,8 +2,8 @@
 
 Only the authenticated user's own row is changed; the user is never taken from the body.
 The three ids must form one chain in the geography tables, so a union can never be stored
-under a district or upazila it does not belong to. Only users.union_id is stored: the
-upazila and district always follow from it.
+under a district or upazila it does not belong to. users.union_id and users.upazila_id
+(migration 007) are stored together; the district follows from them.
 """
 
 from __future__ import annotations
@@ -63,7 +63,7 @@ def set_my_location(db: Session, me: UserModel, body: MyLocationIn) -> MyLocatio
     with write_transaction(db):
         check_location_chain(db, body.union_id, upazila_id=body.upazila_id, district_id=body.district_id)
         db.execute(
-            update(UserModel).where(UserModel.user_id == me.user_id).values(union_id=body.union_id)
+            update(UserModel).where(UserModel.user_id == me.user_id).values(union_id=body.union_id, upazila_id=body.upazila_id)
             .execution_options(synchronize_session=False)
         )
     return MyLocation(location=home_location(db, body.union_id))

@@ -22,6 +22,7 @@ DRIVER = {
     "full_name": "Sumon Ali",
     "preferred_language": "bn",
     "has_smartphone": True,
+    "upazila_id": 1,
     "union_id": 101,
     "profile": {
         "license_no": "DK-01-2345",
@@ -68,12 +69,13 @@ def test_driver_validation_errors_are_422_not_500(pg_engine, pg_client_factory):
 
 
 def test_database_without_migration_004_gives_a_clear_503_and_stores_nothing(pg_engine, pg_client_factory):
-    build_database(pg_engine, SEED, apply_transport_migration=False)
+    # Only 004 is missing: 007 (users.upazila_id) needs nothing from 004-006.
+    build_database(pg_engine, SEED, apply_transport_migration=False, apply_group_deals_migration=True)
     client, _ = pg_client_factory(pg_engine)
     response = _register(client)
     assert response.status_code == 503
-    assert response.json() == {"detail": DATABASE_OUTDATED}
+    assert response.json() == {"detail": DATABASE_OUTDATED, "code": "DATABASE_OUTDATED"}
     assert _users_with_phone(pg_engine) == 0  # user and profile are one transaction
     # Farmers and buyers are unaffected by migration 004.
-    farmer = {"role": "farmer", "full_name": "Rahima Khatun", "preferred_language": "bn"}
+    farmer = {"role": "farmer", "full_name": "Rahima Khatun", "preferred_language": "bn", "upazila_id": 1}
     assert _register(client, farmer).status_code == 201

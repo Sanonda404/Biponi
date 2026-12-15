@@ -21,6 +21,7 @@ import type {
   GroupSellUpdate,
   ListingPriceLimitOut,
   ListingPriceLimitUpsert,
+  NearMember,
   NearMemberOut,
 } from "../types/groupDeals";
 
@@ -101,11 +102,12 @@ export const groupDealsApi = {
     groupId: string,
     memberMin: string | number,
     signal?: AbortSignal,
+    qty?: string | number | null,
   ): Promise<GroupSellPreviewOut> {
     const { data } = await api.get<GroupSellPreviewOut>(
       `/api/group-deals/sell/${encodeURIComponent(groupId)}/preview`,
       {
-        params: { member_min: memberMin },
+        params: { member_min: memberMin, ...(qty ? { qty } : {}) },
         signal,
       },
     );
@@ -192,11 +194,12 @@ export const groupDealsApi = {
     groupId: string,
     memberMax: string | number,
     signal?: AbortSignal,
+    qty?: string | number | null,
   ): Promise<GroupBuyPreviewOut> {
     const { data } = await api.get<GroupBuyPreviewOut>(
       `/api/group-deals/buy/${encodeURIComponent(groupId)}/preview`,
       {
-        params: { member_max: memberMax },
+        params: { member_max: memberMax, ...(qty ? { qty } : {}) },
         signal,
       },
     );
@@ -238,6 +241,24 @@ export const groupDealsApi = {
   },
 
   // --- Listing Price Limit ---
+  // --- People with your role near you (to invite; name and area only) ---
+  async nearMembers(area: "upazila" | "district", signal?: AbortSignal): Promise<NearMember[]> {
+    const { data } = await api.get<NearMember[]>(`/api/group-deals/near_members/${area}`, { signal });
+    return data;
+  },
+
+  // --- Listing Price Limit (the listing's own farmer only) ---
+  async getListingPriceLimit(
+    listingId: string,
+    signal?: AbortSignal,
+  ): Promise<ListingPriceLimitOut | null> {
+    const { data } = await api.get<ListingPriceLimitOut | null>(
+      `/api/group-deals/listings/${encodeURIComponent(listingId)}/price-limit`,
+      { signal },
+    );
+    return data;
+  },
+
   async upsertListingPriceLimit(
     listingId: string,
     payload: ListingPriceLimitUpsert,

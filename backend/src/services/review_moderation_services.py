@@ -42,7 +42,7 @@ from src.services.review_common import (
     reviewer,
 )
 from src.services.review_views import build, review_row, review_select
-from src.services.trade_common import page_count, write_transaction
+from src.services.trade_common import db_clock, page_count, write_transaction
 
 
 def get_review(db: Session, admin: UserModel, rating_id: UUID) -> ModeratorReviewOut:
@@ -60,7 +60,7 @@ def _change(db: Session, admin: UserModel, rating_id: UUID, *, hide: bool, reaso
         lock_user(db, row.ratee_id)
         db.execute(select(Rating.rating_id).where(Rating.rating_id == rating_id).with_for_update()).one()
         row = review_row(db, rating_id)
-        now = func.clock_timestamp()
+        now = db_clock(db)
         if hide:
             if row.status == HIDDEN:
                 raise conflict(E_ALREADY_HIDDEN)

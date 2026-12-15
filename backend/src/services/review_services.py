@@ -67,7 +67,7 @@ from src.services.review_common import (
     people,
 )
 from src.services.review_views import build, build_one, review_row, review_select
-from src.services.trade_common import _constraint, page_count, write_transaction
+from src.services.trade_common import _constraint, db_clock, page_count, write_transaction
 
 # A unique violation means a competing request won the race: same answer as the check.
 REVIEW_GUARDS = {
@@ -141,7 +141,7 @@ def create_review(db: Session, me: UserModel, body: CreateReviewIn) -> ReviewOut
         lock_user(db, first.ratee_id)
         target = eligibility.resolve_target(db, me.user_id, body.order_id, body.ratee_role, body.job_id)
         check_categories(target.rater_role, target.ratee_role, body.categories)
-        now = func.clock_timestamp()
+        now = db_clock(db)
         rating_id = db.execute(
             insert(Rating).values(
                 order_id=target.order_id, job_id=target.job_id,
@@ -221,7 +221,7 @@ def edit_review(db: Session, me: UserModel, rating_id: UUID, body: ReviewContent
         check_editable(row)
         eligibility.check_still_open(db, row.order_id)
         check_categories(row.rater_role, row.ratee_role, body.categories)
-        now = func.clock_timestamp()
+        now = db_clock(db)
         db.execute(
             update(Rating).where(Rating.rating_id == rating_id)
             .values(score=body.score, title=body.title, comment=body.comment, edited_at=now, updated_at=now)
@@ -246,7 +246,7 @@ def respond(db: Session, me: UserModel, rating_id: UUID, body: ResponseIn) -> Re
             raise conflict(E_HIDDEN)
         if row.response is not None:
             raise conflict(E_ALREADY_RESPONDED)
-        now = func.clock_timestamp()
+        now = db_clock(db)
         db.execute(
             update(Rating).where(Rating.rating_id == rating_id, Rating.response.is_(None))
             .values(response=body.text, responded_at=now, updated_at=now)

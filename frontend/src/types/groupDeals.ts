@@ -11,6 +11,23 @@ export type GroupMemberStatus =
 
 export type GroupDealMode = "sell" | "buy";
 
+/**
+ * What a member status update may set. The server decides who may set what:
+ * the creator approves (requested -> joined), declines a request, removes a member
+ * (joined -> declined) or takes back an invitation (invited -> withdrawn); a member accepts
+ * or declines their own invitation and withdraws their own request or membership.
+ */
+export type GroupMemberAction = "joined" | "declined" | "withdrawn";
+
+/** Someone with your role near you, to invite (name and area only; the server never sends a phone). */
+export interface NearMember {
+  user_id: string;
+  full_name: string;
+  role: string;
+  district_id: number | null;
+  upazila_id: number | null;
+}
+
 export type GroupRelationship =
   | "creator"
   | "joined"
@@ -89,7 +106,7 @@ export interface GroupSellMemberInvite {
 }
 
 export interface GroupSellMemberStatusUpdate {
-  status: GroupMemberStatus;
+  status: GroupMemberAction;
 }
 
 export interface GroupSellMemberOut {
@@ -108,15 +125,21 @@ export interface GroupSellDetailOut extends GroupSellOut {
   members: GroupSellMemberOut[];
 }
 
+/**
+ * What adding one farmer would do (computed by the server, changes nothing). The group floor
+ * is the highest minimum among the creator and joined farmers. floor_above_asking warns that
+ * it would be above the listing's asking price; the price never changes by itself.
+ */
 export interface GroupSellPreviewOut {
-  current_group_min: string | null;
-  new_group_min: string | null;
-  current_asking: string | null;
-  new_asking: string | null;
-  asking_will_rise: boolean | null;
-  current_qty: string | null;
-  max_qty?: string | number | null;
-  pickup_mode: string | null;
+  current_group_min: string;
+  new_group_min: string;
+  asking_price: string;
+  floor_above_asking: boolean;
+  current_qty: string;
+  new_qty: string;
+  max_qty: string | null;
+  exceeds_max_qty: boolean;
+  pickup_mode: string;
   pickup_location: string | null;
 }
 
@@ -168,7 +191,7 @@ export interface GroupBuyMemberInvite {
 }
 
 export interface GroupBuyMemberStatusUpdate {
-  status: GroupMemberStatus;
+  status: GroupMemberAction;
 }
 
 export interface GroupBuyMemberOut {
@@ -187,13 +210,22 @@ export interface GroupBuyDetailOut extends GroupBuyOut {
   members: GroupBuyMemberOut[];
 }
 
+/**
+ * What adding one buyer would do (computed by the server, changes nothing). The group ceiling
+ * is the lowest maximum among joined buyers. order_price_conflict warns that the listing's
+ * asking price is above it; the price never changes by itself.
+ */
 export interface GroupBuyPreviewOut {
-  current_group_max: string | null;
-  new_group_max: string | null;
-  order_price_conflict: boolean | null;
-  current_qty: string | null;
-  max_qty?: string | number | null;
-  pickup_mode: string | null;
+  current_group_max: string;
+  new_group_max: string;
+  asking_price: string;
+  order_price_conflict: boolean;
+  current_qty: string;
+  new_qty: string;
+  max_qty: string | null;
+  exceeds_max_qty: boolean;
+  exceeds_available: boolean;
+  pickup_mode: string;
   pickup_location: string | null;
 }
 
