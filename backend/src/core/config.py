@@ -1,6 +1,7 @@
 import os
 from functools import lru_cache
-
+import json
+from pathlib import Path
 from dotenv import load_dotenv
 
 # Local development origins plus the deployed frontend. Override with CORS_ORIGINS
@@ -53,6 +54,15 @@ class Config:
         self.FIREBASE_CREDENTIALS_PATH = (os.getenv("FIREBASE_CREDENTIALS_PATH") or "").strip() or None
         # Revocation checks need working credentials and add a network call per request.
         self.FIREBASE_CHECK_REVOKED = _as_bool(os.getenv("FIREBASE_CHECK_REVOKED"), default=False)
+        
+        self.FIREBASE_CREDENTIALS_JSON = (os.getenv("FIREBASE_CREDENTIALS_JSON") or "").strip() or None
+        self.firebase_credentials_dict: dict[str, object] | None = None
+        if self.FIREBASE_CREDENTIALS_JSON:
+            parsed = json.loads(self.FIREBASE_CREDENTIALS_JSON)
+            if isinstance(parsed.get("private_key"), str):
+                parsed["private_key"] = parsed["private_key"].replace("\\n", "\n")
+            self.firebase_credentials_dict = parsed
+            self.FIREBASE_CREDENTIALS_PATH = None
 
         # Listing photos (Milestone 4): Supabase Storage, used ONLY by the backend. The
         # service-role key must never reach the browser or the logs. Unset = uploads off (503).
