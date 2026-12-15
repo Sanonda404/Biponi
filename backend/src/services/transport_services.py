@@ -49,7 +49,7 @@ from src.schemas.transport import (
     TransportRequestIn,
     TransportSummaryOut,
 )
-from src.services import tracking_services
+from src.services import payment_hooks, tracking_services
 from src.services.notification_services import notify
 from src.services.trade_common import (
     E_ORDER,
@@ -470,6 +470,7 @@ def accept_offer(db: Session, me: UserModel, offer_id: UUID) -> TransportJobDeta
             job_id=job.job_id, progress_pct=0, previous_pct=None, driver_id=offer.driver_id,
             note=None, reported_at=func.clock_timestamp(),
         ))
+        payment_hooks.driver_assigned(db, order_ids, offer.driver_id)  # COD amount now includes the fare
 
         crop = crop_name(db, job.job_id)
         buyers, farmers = job_parties(db, job.job_id)
@@ -535,6 +536,7 @@ def cancel_job(db: Session, me: UserModel, job_id: UUID, body: CancelTransportIn
                 update(Order).where(Order.order_id.in_(order_ids), Order.status == OrderStatus.AWAITING_DRIVER)
                 .values(status=OrderStatus.CONFIRMED).execution_options(synchronize_session=False)
             )
+        payment_hooks.transport_cancelled(db, order_ids)  # a waiting COD payment drops the fare
         notify(db, [*buyers, *farmers, job.driver_id, *waiting], exclude=me.user_id,
                type=NotificationType.ORDER_UPDATE, title="Transport cancelled",
                body=f"{crop_name(db, job_id)}: {body.reason or 'no reason given'}.", ref_id=job_id)

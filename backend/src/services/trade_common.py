@@ -82,6 +82,12 @@ UNIQUE_GUARDS = {
     "ux_offers_one_pending_per_thread": E_STALE,
     "ux_orders_one_per_accepted_offer": E_OFFER_ANSWERED,
     "ux_sample_requests_one_outstanding": E_SAMPLE_EXISTS,
+    # migration 009 (payments)
+    "ux_order_payments_one_live": "A payment for this order is already in progress.",
+    "uq_order_payments_idempotency_key": "This request was already used for a different payment.",
+    "ux_refunds_one_open_per_payment": "A refund for this payment is already in progress.",
+    "ux_payout_requests_one_open": "You already have a withdrawal in progress.",
+    "uq_payout_requests_idempotency_key": "This request was already used for a different withdrawal.",
 }
 
 

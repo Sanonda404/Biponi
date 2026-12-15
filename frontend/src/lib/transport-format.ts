@@ -2,6 +2,7 @@
 // wording. Every returned string is an English translation key for t(). Fares shown in
 // forms are checked here only for quick feedback: the server validates everything again.
 
+import { paymentNotificationTarget } from "./payment-format";
 import { addDays, dhakaToday, toHundredths } from "./trade-format";
 import { TRANSPORT_LIMITS } from "./transport-types";
 import { reviewNotificationTarget } from "./review-format";
@@ -248,12 +249,18 @@ export function isDriverTab(value: string | null): value is DriverTab {
 // ---------------------------------------------------------------------------
 export const jobPath = (jobId: string) => `/transport/${encodeURIComponent(jobId)}`;
 
-/** Where a notification leads (only references the app knows how to open). */
-export function notificationTarget(note: Pick<Notification, "ref_type" | "ref_id">): string | null {
+/**
+ * Where a notification leads (only references the app knows how to open). With the reader's
+ * role, payment, wallet and order notifications link too (see paymentNotificationTarget).
+ */
+export function notificationTarget(note: Pick<Notification, "ref_type" | "ref_id">, role?: string | null): string | null {
   if (note.ref_type === "transport_job" && note.ref_id) return jobPath(note.ref_id);
   // Group Deals: invitations, requests and approvals open the group.
   if (note.ref_type === "group_sell" && note.ref_id) return `/group-deals/sell/${encodeURIComponent(note.ref_id)}`;
   if (note.ref_type === "group_buy" && note.ref_id) return `/group-deals/buy/${encodeURIComponent(note.ref_id)}`;
+  // Payments (migration 009): orders, wallet, withdrawals and the admin finance console.
+  const payment = paymentNotificationTarget(note, role);
+  if (payment) return payment;
   // Milestone 7: new reviews and responses open the review; badge changes open the reputation page.
   return reviewNotificationTarget(note);
 }

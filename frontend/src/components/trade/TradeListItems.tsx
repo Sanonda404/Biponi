@@ -5,6 +5,9 @@ import { formatTaka } from "../../lib/marketplace-query";
 import { formatQuantity, unitOf } from "../../lib/units";
 import { formatDateTime, roleLabel } from "../../lib/trade-format";
 import type { Order, Thread } from "../../lib/trade-types";
+import type { OrderPaymentBadge } from "../../lib/payment-types";
+import { orderPaymentStateInfo } from "../../lib/payment-format";
+import { StatusPill } from "../payments/PaymentBits";
 import { ExpiryIndicator, ListingRefSummary, TradeStatusBadge } from "./TradeBits";
 
 /** One negotiation in a list: crop, counterparty, latest offer, waiting-on-you hint. */
@@ -57,8 +60,8 @@ export function ThreadListItem({ thread }: { thread: Thread }) {
   );
 }
 
-/** One order in a list. */
-export function OrderListItem({ order }: { order: Order }) {
+/** One order in a list, with its payment state when payments are switched on. */
+export function OrderListItem({ order, payment }: { order: Order; payment?: OrderPaymentBadge }) {
   const { t } = useLanguage();
   const other = roleLabel(order.my_role === "buyer" ? "farmer" : "buyer");
   return (
@@ -73,7 +76,10 @@ export function OrderListItem({ order }: { order: Order }) {
               {t(other)}: <span className="font-medium text-foreground">{order.counterparty.full_name}</span>
             </p>
           </ListingRefSummary>
-          <TradeStatusBadge kind="order" status={order.status} />
+          <span className="flex flex-wrap items-center gap-1.5">
+            <TradeStatusBadge kind="order" status={order.status} />
+            {payment && payment.state !== "not_applicable" && <StatusPill info={orderPaymentStateInfo(payment.state)} />}
+          </span>
         </div>
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
           <span className="font-semibold">

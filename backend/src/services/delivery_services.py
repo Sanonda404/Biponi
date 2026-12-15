@@ -19,7 +19,7 @@ from src.models.models import User as UserModel
 from src.schemas.enums import NotificationType, OrderStatus, TransportJobStatus
 from src.schemas.transport import PROGRESS_LABELS, ProgressIn, TransportJobDetail, next_progress
 from src.services.delivery_milestones import pickup_arrival_allowed
-from src.services import tracking_services
+from src.services import payment_hooks, tracking_services
 from src.services.notification_services import notify
 from src.services.trade_common import conflict, forbidden, not_found, write_transaction
 from src.services.transport_common import (
@@ -96,6 +96,8 @@ def report_progress(db: Session, me: UserModel, job_id: UUID, body: ProgressIn) 
             raise conflict(E_DELIVERED)
         if body.progress_pct != expected:
             raise conflict(E_PROGRESS_STEP.format(n=expected))
+        if body.progress_pct == 100:
+            payment_hooks.before_delivery_complete(db, order_ids)  # COD cash must be collected first
 
         located = body.lat is not None and body.lng is not None
         values = dict(
@@ -135,6 +137,7 @@ def report_progress(db: Session, me: UserModel, job_id: UUID, body: ProgressIn) 
                        Order.status.in_([OrderStatus.AWAITING_DRIVER, OrderStatus.IN_TRANSIT]))
                 .values(status=OrderStatus.DELIVERED).execution_options(synchronize_session=False)
             )
+            payment_hooks.delivered(db, order_ids, me.user_id)  # share out fully paid orders
 
         buyers, farmers = job_parties(db, job_id)
         crop = crop_name(db, job_id)
