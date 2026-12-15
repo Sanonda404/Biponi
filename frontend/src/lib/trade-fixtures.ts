@@ -24,7 +24,6 @@ export const fixtureListing: ListingRef = {
   listing_id: "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
   // The real catalogue row (production crops table): Potato is crop 45, sold by the maund.
   crop: { crop_id: 45, name_en: "Potato", name_bn: "আলু", category: "vegetable", default_unit: "maund" },
-  grade: "A",
   asking_price_per_kg: "25.00",
   available_qty_kg: "1500.00",
   // Potato is usually sold by the maund; Biponi lists maund crops in kg.

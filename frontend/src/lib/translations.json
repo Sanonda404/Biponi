@@ -2606,7 +2606,6 @@
   ],
   ["View listing", "পোস্ট দেখুন"],
   ["Group Buy", "যৌথ ক্রয়"],
-  [
   ["Create New Listing", "নতুন তালিকা তৈরি করুন"],
   ["Set Up Group Sell", "গ্রুপ সেল সেটআপ করুন"],
   ["Add Listing Photos", "তালিকার ছবি যুক্ত করুন"],
@@ -2718,5 +2717,4 @@
   ["Sole Sell", "একক বিক্রি"],
   ["Update address", "ঠিকানা হালনাগাদ"],
   ["Current address", "বর্তমান ঠিকানা"]
-]
 ]

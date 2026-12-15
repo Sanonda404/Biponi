@@ -627,7 +627,9 @@ def test_crops_for_any_registered_user(trade):
 
 def test_farmer_creates_edits_and_lists_listings(trade):
     client, Session = trade
-    body = {"crop_id": 2, "quantity_kg": "300", "asking_price_per_kg": "42.50", "grade": "A"}
+    body = {"crop_id": 2, "quantity_kg": "300", "asking_price_per_kg": "42.50"}
+    # grade is no longer part of a listing (commit eb5b387): sending it is refused like any unknown field.
+    assert call(client, "POST", "/api/farmer/listings", F, json={**body, "grade": "A"}).status_code == 422
     assert call(client, "POST", "/api/farmer/listings", F, json={**body, "farmer_id": FARMER_2}).status_code == 422
     assert call(client, "POST", "/api/farmer/listings", F, json={**body, "status": "sold"}).status_code == 422
     assert call(client, "POST", "/api/farmer/listings", F, json={**body, "crop_id": 99}).json()["detail"] == \
@@ -643,8 +645,8 @@ def test_farmer_creates_edits_and_lists_listings(trade):
     assert created["status"] == "active" and created["is_available"]
     assert created["location"]["union"]["id"] == 1001  # the farmer's own union
     assert created["permissions"] == {"can_edit": True, "can_cancel": True}
-    owner = sql(Session, "SELECT farmer_id::text, created_via FROM listings WHERE listing_id = :l", l=created["listing_id"])[0]
-    assert tuple(owner) == (FARMER, "app")
+    owner = sql(Session, "SELECT farmer_id::text FROM listings WHERE listing_id = :l", l=created["listing_id"])[0]
+    assert tuple(owner) == (FARMER,)
     # buyers can find it in the marketplace
     assert call(client, "GET", f"/api/listings/{created['listing_id']}", B).status_code == 200
 
@@ -657,9 +659,10 @@ def test_farmer_creates_edits_and_lists_listings(trade):
 
     _order(client, quantity="250")  # on POTATO: 250 committed
     edited = call(client, "PATCH", f"/api/farmer/listings/{POTATO}", F,
-                  json={"available_qty_kg": "100", "asking_price_per_kg": "27", "grade": "B"}).json()
+                  json={"available_qty_kg": "100", "asking_price_per_kg": "27"}).json()
     assert (edited["quantity_kg"], edited["available_qty_kg"], edited["committed_qty_kg"]) == ("350.00", "100.00", "250.00")
-    assert (edited["asking_price_per_kg"], edited["grade"]) == ("27.00", "B")
+    assert (edited["asking_price_per_kg"], edited["grade"]) == ("27.00", None)
+    assert call(client, "PATCH", f"/api/farmer/listings/{POTATO}", F, json={"grade": "B"}).status_code == 422
     assert edited["counts"]["confirmed_orders"] == 1
     assert_stock_invariant(Session)
     assert call(client, "PATCH", f"/api/farmer/listings/{POTATO}", F, json={"farmer_id": FARMER_2}).status_code == 422
@@ -771,7 +774,7 @@ def test_full_lifecycle(trade):
     client, Session = trade
     # 1. farmer creates a listing
     listing = call(client, "POST", "/api/farmer/listings", F2,
-                   json={"crop_id": 1, "quantity_kg": "800", "asking_price_per_kg": "30", "grade": "A"}).json()
+                   json={"crop_id": 1, "quantity_kg": "800", "asking_price_per_kg": "30"}).json()
     lid = listing["listing_id"]
     # 2. buyer discovers it in the marketplace
     found = call(client, "GET", "/api/listings?q=Potato", B).json()["items"]

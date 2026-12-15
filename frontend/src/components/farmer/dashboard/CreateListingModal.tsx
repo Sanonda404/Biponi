@@ -6,7 +6,6 @@ import {
   ImagePlus,
   Loader2,
   Plus,
-  Sparkles,
   Trash2,
   UserPlus,
   Users,
@@ -32,7 +31,6 @@ import type {
   CreateListingFormState,
   CreateListingRequest,
   Crop,
-  CropCategory,
   FarmerListing,
   ListingPhoto,
   SellingUnit,
@@ -105,12 +103,10 @@ export function CreateListingModal({
   const [loadingCrops, setLoadingCrops] = useState(false);
   const [cropSearch, setCropSearch] = useState("");
   const [dropdownOpen, setDropdownOpen] = useState(false);
-  const [showAddCropBox, setShowAddCropBox] = useState(false);
 
   const [form, setForm] = useState<CreateListingFormState>(() =>
     createInitialListingForm(),
   );
-  const [newCropCategory, setNewCropCategory] = useState<CropCategory>("Vegetable");
 
   const [submitting, setSubmitting] = useState(false);
   const [submitStepLabel, setSubmitStepLabel] = useState("");
@@ -161,7 +157,6 @@ export function CreateListingModal({
     setSelectedFarmerIds([]);
     setMemberCommittedQty({});
     setCropSearch("");
-    setShowAddCropBox(false);
 
     farmerApi
       .listCrops(undefined, controller.signal)
@@ -239,12 +234,6 @@ export function CreateListingModal({
     );
   }, [crops, cropSearch]);
 
-  const shouldShowNewCropFields =
-    showAddCropBox ||
-    (form.crop_id === "" &&
-      cropSearch.trim().length > 0 &&
-      exactMatchCrop === null);
-
   function handleSelectCrop(crop: Crop) {
     const unit: SellingUnit = crop.default_unit === "piece" ? "piece" : "kg";
     setForm((prev) => ({
@@ -255,7 +244,6 @@ export function CreateListingModal({
       selling_unit: unit,
     }));
     setCropSearch(`${crop.name_bn} (${crop.name_en})`);
-    setShowAddCropBox(false);
     setDropdownOpen(false);
     setError("");
   }
@@ -279,7 +267,6 @@ export function CreateListingModal({
         custom_crop_name_en: matched.name_en,
         custom_crop_name_bn: matched.name_bn,
       }));
-      setShowAddCropBox(false);
     } else {
       setForm((prev) => ({
         ...prev,
@@ -359,36 +346,20 @@ export function CreateListingModal({
           name_bn: exactMatchCrop.name_bn,
         };
       } else {
-        const nameEn = form.custom_crop_name_en.trim() || cropSearch.trim();
-        const nameBn = form.custom_crop_name_bn.trim() || nameEn;
-
-        if (!nameEn) {
-          setError(t("Please select an existing crop or enter a new crop name."));
-          setSubmitting(false);
-          return;
-        }
-
-        setSubmitStepLabel(t("Adding new crop to catalog..."));
-        const createdCrop = await farmerApi.createCrop({
-          name_en: nameEn,
-          name_bn: nameBn,
-          category: newCropCategory,
-          default_unit: form.selling_unit,
-        });
-
-        setCrops((prev) => [...prev, createdCrop]);
-        resolvedCropId = createdCrop.crop_id;
-        cropMeta = {
-          name_en: createdCrop.name_en,
-          name_bn: createdCrop.name_bn,
-        };
+        // The crop catalogue is maintained centrally by Biponi: a listing always uses
+        // an existing crop, never one created from this form.
+        setError(t("Crops are maintained centrally by Biponi. Choose the closest crop from the list."));
+        setSubmitting(false);
+        return;
       }
+
+      const sellingUnit: SellingUnit = form.selling_unit;
 
       setSubmitStepLabel(t("Publishing listing..."));
       const cleanedDescription = form.description.trim();
       const listingPayload: CreateListingRequest = {
         crop_id: resolvedCropId,
-        selling_unit: form.selling_unit,
+        selling_unit: sellingUnit,
         description: cleanedDescription ? cleanedDescription : null,
         quantity_kg: qty,
         available_qty_kg: qty,
@@ -764,7 +735,7 @@ export function CreateListingModal({
             </div>
 
             <form onSubmit={handleCreateListingSubmit} className="space-y-4">
-              {/* Searchable Crop Dropdown + Add New Crop */}
+              {/* Searchable crop dropdown (the catalogue is maintained centrally) */}
               <div className="relative">
                 <div className="flex items-center justify-between gap-2">
                   <label
@@ -773,23 +744,6 @@ export function CreateListingModal({
                   >
                     {t("Crop")}
                   </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowAddCropBox((prev) => !prev);
-                      setDropdownOpen(false);
-                      setForm((prev) => ({
-                        ...prev,
-                        crop_id: "",
-                        custom_crop_name_en:
-                          prev.custom_crop_name_en || cropSearch.trim(),
-                      }));
-                    }}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-                  >
-                    <Plus className="size-3.5" />
-                    {t("Add new crop")}
-                  </button>
                 </div>
 
                 <div className="relative mt-1">
@@ -803,9 +757,7 @@ export function CreateListingModal({
                     placeholder={
                       loadingCrops
                         ? t("Loading crops...")
-                        : t(
-                            "Search existing crops (EN / BN) or type a new crop name...",
-                          )
+                        : t("Search crops (English or Bangla)...")
                     }
                     className={`${field} pr-9`}
                   />
@@ -834,22 +786,9 @@ export function CreateListingModal({
                         <p className="text-muted-foreground">
                           {t("No matching crop found.")}
                         </p>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setShowAddCropBox(true);
-                            setDropdownOpen(false);
-                            setForm((prev) => ({
-                              ...prev,
-                              crop_id: "",
-                              custom_crop_name_en: cropSearch.trim(),
-                            }));
-                          }}
-                          className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
-                        >
-                          <Plus className="size-3.5" />
-                          {t("Add as a new crop")}
-                        </button>
+                        <p className="text-muted-foreground">
+                          {t("Crops are maintained centrally by Biponi. Choose the closest crop from the list.")}
+                        </p>
                       </div>
                     ) : (
                       filteredCrops.map((crop) => {
@@ -920,68 +859,6 @@ export function CreateListingModal({
                   </div>
                 )}
               </div>
-
-              {shouldShowNewCropFields && (
-                <div className="space-y-3 rounded-lg border border-primary/30 bg-primary/5 p-3.5">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-primary">
-                    <Sparkles className="size-3.5" />
-                    <span>
-                      {t(
-                        "New crop — it will be added to crops first, then used for this listing.",
-                      )}
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    <label className="block text-xs font-medium">
-                      {t("English Name")}
-                      <input
-                        value={form.custom_crop_name_en}
-                        onChange={(e) =>
-                          setForm((prev) => ({
-                            ...prev,
-                            custom_crop_name_en: e.target.value,
-                          }))
-                        }
-                        placeholder="e.g. Bottle Gourd"
-                        className={`${field} mt-1`}
-                      />
-                    </label>
-
-                    <label className="block text-xs font-medium">
-                      {t("Bangla Name")}
-                      <input
-                        value={form.custom_crop_name_bn}
-                        onChange={(e) =>
-                          setForm((prev) => ({
-                            ...prev,
-                            custom_crop_name_bn: e.target.value,
-                          }))
-                        }
-                        placeholder="যেমন: লাউ"
-                        className={`${field} mt-1`}
-                      />
-                    </label>
-
-                    <label className="block text-xs font-medium">
-                      {t("Category")}
-                      <select
-                        value={newCropCategory}
-                        onChange={(e) =>
-                          setNewCropCategory(e.target.value as CropCategory)
-                        }
-                        className={`${field} mt-1`}
-                      >
-                        <option value="Vegetable">{t("Vegetable")}</option>
-                        <option value="Grain">{t("Grain")}</option>
-                        <option value="Fruit">{t("Fruit")}</option>
-                        <option value="Spice">{t("Spice")}</option>
-                        <option value="Other">{t("Other")}</option>
-                      </select>
-                    </label>
-                  </div>
-                </div>
-              )}
 
               {/* Selling Unit, Quantity & Asking Price */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">

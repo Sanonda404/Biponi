@@ -48,7 +48,7 @@ def seed_user(db, *, phone, role=UserRole.FARMER, firebase_uid=None, name="Seede
 
 
 def register(client, token="new-token", **overrides):
-    body = {"role": "farmer", "full_name": "Rahima Khatun", "preferred_language": "bn"}
+    body = {"role": "farmer", "full_name": "Rahima Khatun", "preferred_language": "bn", "upazila_id": 1}
     body.update(overrides)
     return client.post("/api/auth/register", json=body, headers=bearer(token))
 
@@ -68,6 +68,7 @@ def test_valid_token_for_new_phone_needs_registration(client, fake_verifier):
         "phone": NEW_PHONE,
         "user": None,
         "profile": None,
+        "address": None,
     }
     assert fake_verifier.calls[0] == {"check_revoked": False, "clock_skew_seconds": 10}
 
@@ -266,7 +267,7 @@ def test_concurrent_duplicate_registration_rolls_back(db_session, monkeypatch):
     monkeypatch.setattr(user_services, "resolve_user_from_claims", lambda db, identity: None)
 
     db = TestingSessionLocal()
-    payload = FarmerRegistration(role=UserRole.FARMER, full_name="Racer")
+    payload = FarmerRegistration(role=UserRole.FARMER, full_name="Racer", upazila_id=1)
     with pytest.raises(Exception) as caught:
         user_services.register_user(db, FirebaseIdentity(uid="uid-new", phone=NEW_PHONE), payload)
     assert getattr(caught.value, "status_code", None) == 409
@@ -569,3 +570,137 @@ def test_real_sdk_rejects_malformed_tokens_with_401(real_firebase_client, token)
     response = real_firebase_client.post("/api/auth/session", headers=bearer(token))
     assert response.status_code == 401
     assert response.json()["detail"] == "Invalid authentication token."
+
+
+# ---------------------------------------------------------------------------
+# Registration location (migration 007): real database ids, checked together
+# ---------------------------------------------------------------------------
+def _add_upazila(db, upazila_id: int, union_id: int) -> None:
+    from sqlalchemy import text
+
+    db.execute(text("INSERT INTO upazilas (upazila_id, district_id, name_en, name_bn)"
+                    " VALUES (:z, 1, 'Muradnagar', 'মুরাদনগর')"), {"z": upazila_id})
+    db.execute(text("INSERT INTO unions (union_id, upazila_id, name_en, name_bn) VALUES (:u, :z, 'Akubpur', 'আকুবপুর')"),
+               {"u": union_id, "z": upazila_id})
+    db.commit()
+
+
+def test_registration_stores_the_chosen_upazila_and_union(client, db_session):
+    response = register(client, upazila_id=1, union_id=101)
+    assert response.status_code == 201, response.text
+    assert (response.json()["user"]["upazila_id"], response.json()["user"]["union_id"]) == (1, 101)
+    user = db_session.scalar(select(User))
+    assert (user.upazila_id, user.union_id) == (1, 101)
+
+
+def test_registration_without_a_union_keeps_the_upazila(client, db_session):
+    response = register(client, upazila_id=1)
+    assert response.status_code == 201, response.text
+    assert db_session.scalar(select(User.upazila_id)) == 1
+
+
+@pytest.mark.parametrize("overrides", [{"upazila_id": None}, {"upazila_id": 0}, {"upazila_id": "abc"}])
+def test_registration_needs_a_valid_upazila_id(client, db_session, overrides):
+    body = {"role": "farmer", "full_name": "Rahima Khatun", "preferred_language": "bn"} | overrides
+    response = client.post("/api/auth/register", json=body, headers=bearer("new-token"))
+    assert response.status_code == 422
+    missing = client.post("/api/auth/register", json={"role": "farmer", "full_name": "Rahima Khatun"},
+                          headers=bearer("new-token"))
+    assert missing.status_code == 422
+    assert count(db_session, User) == 0
+
+
+def test_registration_refuses_an_unknown_upazila(client, db_session):
+    response = register(client, upazila_id=999)
+    assert response.status_code == 422
+    assert response.json()["detail"] == "Unknown upazila. Please choose your location again."
+    assert count(db_session, User) == 0
+
+
+def test_registration_refuses_a_union_from_another_upazila(client, db_session):
+    _add_upazila(db_session, 2, 202)
+    response = register(client, upazila_id=1, union_id=202)
+    assert response.status_code == 422
+    assert response.json()["detail"] == "This union is not in the chosen upazila. Please choose your location again."
+    assert count(db_session, User) == 0 and count(db_session, FarmerProfile) == 0
+    assert register(client, upazila_id=2, union_id=202).status_code == 201
+
+
+@pytest.mark.parametrize("role, profile", [
+    ("farmer", {"land_size_decimal": 120, "main_crops": ["Potato"]}),
+    ("buyer", {"business_name": "Dhaka Fresh Mart", "buyer_type": "retailer"}),
+    ("driver", {"license_no": "DK-77", "vehicle_type": "pickup", "vehicle_reg_no": "DHAKA-77", "capacity_kg": 1500}),
+])
+def test_each_role_registers_with_its_location(client, db_session, role, profile):
+    response = register(client, role=role, upazila_id=1, union_id=101, profile=profile)
+    assert response.status_code == 201, response.text
+    data = response.json()
+    assert data["user"]["role"] == role and data["user"]["upazila_id"] == 1
+    assert data["profile"]["user_id"] == data["user"]["user_id"]
+
+
+def test_changing_the_union_moves_the_upazila_with_it(client, db_session):
+    _add_upazila(db_session, 2, 202)
+    assert register(client, upazila_id=1, union_id=101).status_code == 201
+    response = client.patch("/api/auth/me", json={"union_id": 202}, headers=bearer("new-token"))
+    assert response.status_code == 200, response.text
+    assert (response.json()["user"]["upazila_id"], response.json()["user"]["union_id"]) == (2, 202)
+    # upazila_id itself is not something the account form can set on its own.
+    assert client.patch("/api/auth/me", json={"upazila_id": 1}, headers=bearer("new-token")).status_code == 422
+
+
+# ---------------------------------------------------------------------------
+# Account address: the names behind the user's location ids, for display only
+# ---------------------------------------------------------------------------
+def test_registration_returns_the_address_in_both_languages(client, db_session):
+    response = register(client, upazila_id=1, union_id=101)
+    assert response.status_code == 201, response.text
+    assert response.json()["address"] == {
+        "division_en": "Chattogram", "division_bn": "চট্টগ্রাম",
+        "district_en": "Cumilla", "district_bn": "কুমিল্লা",
+        "upazila_en": "Debidwar", "upazila_bn": "দেবিদ্বার",
+        "union_en": "Subil", "union_bn": "সুবিল",
+    }
+    me = client.get("/api/auth/me", headers=bearer("new-token")).json()
+    assert me["address"]["union_en"] == "Subil"
+
+
+def test_address_without_a_union_names_the_upazila(client, db_session):
+    assert register(client, upazila_id=1).status_code == 201
+    address = client.get("/api/auth/me", headers=bearer("new-token")).json()["address"]
+    assert (address["upazila_en"], address["union_en"], address["union_bn"]) == ("Debidwar", None, None)
+
+
+def test_account_from_before_migration_007_still_loads(client, db_session):
+    # Accounts made before users.upazila_id existed have only a union: the address
+    # follows the union to its upazila, and signing in must never fail over it.
+    legacy = seed_user(db_session, phone=LEGACY_PHONE, firebase_uid=None, name="SMS Farmer")
+    legacy.union_id, legacy.upazila_id = 101, None
+    db_session.commit()
+    response = client.post("/api/auth/session", headers=bearer("legacy-token"))
+    assert response.status_code == 200, response.text
+    assert response.json()["user"]["upazila_id"] is None
+    assert response.json()["address"]["upazila_en"] == "Debidwar"
+
+
+def test_a_location_missing_from_the_geography_tables_gives_no_address(client, db_session):
+    legacy = seed_user(db_session, phone=LEGACY_PHONE, firebase_uid=None, name="SMS Farmer")
+    legacy.union_id, legacy.upazila_id = None, None
+    db_session.commit()
+    response = client.post("/api/auth/session", headers=bearer("legacy-token"))
+    assert response.status_code == 200, response.text
+    assert response.json()["address"] is None
+
+
+def test_upazila_and_union_can_change_together(client, db_session):
+    _add_upazila(db_session, 2, 202)
+    assert register(client, upazila_id=1, union_id=101).status_code == 201
+    response = client.patch("/api/auth/me", json={"upazila_id": 2, "union_id": 202}, headers=bearer("new-token"))
+    assert response.status_code == 200, response.text
+    assert response.json()["address"]["upazila_en"] == "Muradnagar"
+    moved_without_union = client.patch("/api/auth/me", json={"upazila_id": 1, "union_id": None},
+                                       headers=bearer("new-token"))
+    assert moved_without_union.status_code == 200, moved_without_union.text
+    assert (moved_without_union.json()["user"]["upazila_id"], moved_without_union.json()["user"]["union_id"]) == (1, None)
+    assert client.patch("/api/auth/me", json={"upazila_id": 999}, headers=bearer("new-token")).status_code == 422
+    assert client.patch("/api/auth/me", json={"upazila_id": 0}, headers=bearer("new-token")).status_code == 422

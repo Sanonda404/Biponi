@@ -128,6 +128,29 @@ class FakeVerifier:
 @pytest.fixture
 def db_session():
     with engine.begin() as connection:
+        # The account responses name the user's division and district (get_address).
+        connection.execute(text(
+            "CREATE TABLE divisions (division_id INTEGER PRIMARY KEY,"
+            " name_en VARCHAR(80), name_bn VARCHAR(80), geom BLOB)"
+        ))
+        connection.execute(text(
+            "INSERT INTO divisions (division_id, name_en, name_bn) VALUES (1, 'Chattogram', 'চট্টগ্রাম')"
+        ))
+        connection.execute(text(
+            "CREATE TABLE districts (district_id INTEGER PRIMARY KEY, division_id INTEGER,"
+            " name_en VARCHAR(80), name_bn VARCHAR(80), geom BLOB)"
+        ))
+        connection.execute(text(
+            "INSERT INTO districts (district_id, division_id, name_en, name_bn) VALUES (1, 1, 'Cumilla', 'কুমিল্লা')"
+        ))
+        # users.upazila_id (migration 007) refers to upazilas: one upazila, with the union below.
+        connection.execute(text(
+            "CREATE TABLE upazilas (upazila_id INTEGER PRIMARY KEY, district_id INTEGER,"
+            " name_en VARCHAR(80), name_bn VARCHAR(80), geom BLOB)"
+        ))
+        connection.execute(text(
+            "INSERT INTO upazilas (upazila_id, district_id, name_en, name_bn) VALUES (1, 1, 'Debidwar', 'দেবিদ্বার')"
+        ))
         connection.execute(text(
             "CREATE TABLE unions (union_id INTEGER PRIMARY KEY, upazila_id INTEGER,"
             " name_en VARCHAR(80), name_bn VARCHAR(80), geom BLOB)"
@@ -144,6 +167,9 @@ def db_session():
         Base.metadata.drop_all(engine, tables=AUTH_TABLES)
         with engine.begin() as connection:
             connection.execute(text("DROP TABLE unions"))
+            connection.execute(text("DROP TABLE upazilas"))
+            connection.execute(text("DROP TABLE districts"))
+            connection.execute(text("DROP TABLE divisions"))
 
 
 @pytest.fixture

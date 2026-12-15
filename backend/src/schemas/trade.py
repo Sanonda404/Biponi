@@ -227,6 +227,15 @@ class ListingCreateIn(_ListingPlaceIn):
     available_from: AwareDatetime | None = None
     expires_at: AwareDatetime | None = None
 
+    @field_validator("selling_unit")
+    @classmethod
+    def _listable_unit(cls, unit: SellingUnit) -> SellingUnit:
+        # SellingUnit also names "maund" (a crop's usual unit), but listings.selling_unit
+        # only allows kg and piece (migration 003): maund crops are listed in kg.
+        if unit not in (SellingUnit.KG, SellingUnit.PIECE):
+            raise ValueError("A listing is sold by the kg or by the piece.")
+        return unit
+
     @model_validator(mode="after")
     def _dates(self):
         if self.available_from and self.expires_at and self.expires_at <= self.available_from:
@@ -249,7 +258,8 @@ class ListingUpdateIn(_ListingPlaceIn):
 
     available_qty_kg: DecIn | None = Field(default=None, ge=Decimal("0.00"), le=MAX_QTY)
     asking_price_per_kg: DecIn | None = Field(default=None, ge=MIN_PRICE, le=MAX_PRICE)
-    grade: ListingGrade | None = None
+    # No grade: listings.grade is no longer mapped (commit 15b348d), so an edit is refused
+    # like the new-listing form instead of being accepted and silently dropped.
     harvest_date: date | None = None
     available_from: AwareDatetime | None = None
     expires_at: AwareDatetime | None = None

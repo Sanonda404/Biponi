@@ -50,7 +50,7 @@ def pg(pg_engine, pg_client_factory):
 
 
 def _register(client, token="new-token", **overrides):
-    body = {"role": "farmer", "full_name": "Rahima Khatun", "preferred_language": "bn"}
+    body = {"role": "farmer", "full_name": "Rahima Khatun", "preferred_language": "bn", "upazila_id": 1}
     body.update(overrides)
     return client.post("/api/auth/register", json=body, headers=bearer(token))
 
@@ -79,9 +79,16 @@ def test_every_model_matches_migrated_schema(pg, pg_engine):
     def type_sql(t):
         return t.compile(dialect=dialect)
 
+    # Columns the schema keeps but the app deliberately no longer maps (commit 15b348d):
+    # all nullable, nothing reads or writes them. Anything else unmapped is still a failure.
+    unmapped = {"listings": {"grade", "location", "created_via"}}
+
     problems = []
     for name, table in Base.metadata.tables.items():
         db_columns = {c["name"]: c for c in inspector.get_columns(name)}
+        for retired in unmapped.get(name, set()):
+            assert retired in db_columns and db_columns[retired]["nullable"], f"{name}.{retired}"
+            db_columns.pop(retired)
         if set(db_columns) != set(table.c.keys()):
             problems.append(f"{name}: columns differ {set(db_columns) ^ set(table.c.keys())}")
             continue
