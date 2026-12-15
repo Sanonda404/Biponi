@@ -1261,7 +1261,7 @@ export function AccountSettingsPage() {
 
   return (
     <BuyerShell>
-      <main className="mx-auto max-w-2xl space-y-5 px-4 py-6">
+      <div className="mx-auto max-w-2xl space-y-5 px-4 py-6">
         <Link
           to={backPath}
           className="inline-flex items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline"
@@ -1312,7 +1312,7 @@ export function AccountSettingsPage() {
             address={address}
           />
         )}
-      </main>
+      </div>
     </BuyerShell>
   );
 }

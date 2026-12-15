@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import { ArrowLeft, Loader2, Package, RefreshCw } from "lucide-react";
+import { Package, Plus, RefreshCw } from "lucide-react";
 import { useLanguage } from "../components/language-context";
 import { Button } from "../components/ui/button";
 import { useAuth } from "../hooks/use-auth";
@@ -12,16 +11,18 @@ import type {
   FarmerListing,
   ListingStatus,
 } from "../types/farmer";
-import { DashboardNavbar } from "../components/farmer/dashboard/DashboardNavbar";
-import { CreateListingModal } from "../components/farmer/dashboard/CreateListingModal";
 import { ListingsFilterBar } from "../components/farmer/listings/ListingsFilterBar";
 import { ListingItemCard } from "../components/farmer/listings/ListingItemCard";
 import { cancelledVersion, replaceListing } from "../lib/farmer-listings";
+import { PageHeader } from "../components/kit/PageHeader";
+import { EmptyState, SkeletonCards } from "../components/kit/States";
+import { useListingCreated, useShell } from "../lib/shell-context";
 
 export function ListingsPage() {
   const { t, language } = useLanguage();
   const locale = language === "bn" ? "bn-BD" : "en-BD";
   const { state: authState } = useAuth();
+  const { openNewListing } = useShell();
 
   const [listings, setListings] = useState<FarmerListing[]>([]);
   const [totalListings, setTotalListings] = useState(0);
@@ -29,7 +30,6 @@ export function ListingsPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [createOpen, setCreateOpen] = useState(false);
 
   // Listings with a cancellation in flight: a second click never sends a second request.
   const cancelling = useRef(new Set<string>());
@@ -151,7 +151,8 @@ export function ListingsPage() {
     }
   }
 
-  function handleListingCreated(created: ActiveListingItem) {
+  // A listing created from the shell's "New listing" form joins the list straight away.
+  useListingCreated((created: ActiveListingItem) => {
     const cropMeta = cropMap.get(created.crop_id);
     const newRecord: FarmerListing = {
       ...created,
@@ -194,7 +195,7 @@ export function ListingsPage() {
 
     setListings((prev) => [newRecord, ...prev]);
     setTotalListings((prev) => prev + 1);
-  }
+  });
 
   function handleResetFilters() {
     setStatusFilter("all");
@@ -203,103 +204,97 @@ export function ListingsPage() {
     setSearchQuery("");
   }
 
+  const total = Math.max(totalListings, listings.length);
+
   return (
-    <div className="min-h-screen bg-background">
-      <DashboardNavbar onOpenNewListing={() => setCreateOpen(true)} />
+    <div className="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6 sm:py-8 lg:space-y-6 lg:px-8">
+      <PageHeader
+        back={{ to: "/", label: "Back to dashboard" }}
+        eyebrow={t("Listings Management")}
+        title={t("All Listings")}
+        description={
+          loading
+            ? undefined
+            : `${t("Showing")} ${filteredListings.length.toLocaleString(locale)} ${t("of")} ${total.toLocaleString(locale)} ${t("listings")}`
+        }
+        actions={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={refreshing}
+              onClick={() => void loadData(true)}
+            >
+              <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} aria-hidden />
+              {refreshing ? t("Refreshing...") : t("Refresh")}
+            </Button>
+          </>
+        }
+      />
 
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
-        <div>
-          <Link
-            to="/farmer-dashboard"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline"
-          >
-            <ArrowLeft className="size-4" />
-            {t("Back to dashboard")}
-          </Link>
-        </div>
+      <ListingsFilterBar
+        statusFilter={statusFilter}
+        onStatusChange={setStatusFilter}
+        cropFilter={cropFilter}
+        onCropChange={setCropFilter}
+        unionFilter={unionFilter}
+        onUnionChange={setUnionFilter}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        crops={crops}
+        onResetFilters={handleResetFilters}
+      />
 
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="flex items-center gap-1.5 text-xs font-medium text-primary">
-              <Package className="size-4" />
-              <span>{t("Listings Management")}</span>
-            </p>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
-              {t("All Listings")}
-            </h1>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {t("Showing")} {filteredListings.length.toLocaleString(locale)}{" "}
-              {t("of")}{" "}
-              {Math.max(totalListings, listings.length).toLocaleString(locale)}{" "}
-              {t("listings")}
-            </p>
-          </div>
+      {error && (
+        <p role="alert" className="text-sm font-medium text-destructive">
+          {error}
+        </p>
+      )}
 
-          <Button
-            type="button"
-            variant="outline"
-            disabled={refreshing}
-            onClick={() => void loadData(true)}
-          >
-            <RefreshCw
-              className={`size-4 ${refreshing ? "animate-spin" : ""}`}
-            />
-            {refreshing ? t("Refreshing...") : t("Refresh")}
-          </Button>
-        </div>
-
-        <ListingsFilterBar
-          statusFilter={statusFilter}
-          onStatusChange={setStatusFilter}
-          cropFilter={cropFilter}
-          onCropChange={setCropFilter}
-          unionFilter={unionFilter}
-          onUnionChange={setUnionFilter}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          crops={crops}
-          onResetFilters={handleResetFilters}
-        />
-
-        {error && (
-          <p role="alert" className="text-sm font-medium text-destructive">
-            {error}
-          </p>
-        )}
-
-        {loading ? (
-          <div className="flex min-h-[35vh] items-center justify-center">
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="size-5 animate-spin text-primary" />
-              <span>{t("Loading listings...")}</span>
-            </div>
-          </div>
-        ) : filteredListings.length === 0 ? (
-          <div className="rounded-xl border bg-card p-10 text-center">
-            <p className="text-sm text-muted-foreground">
-              {t("No listings match your current filters.")}
-            </p>
-          </div>
+      {loading ? (
+        <SkeletonCards count={6} className="lg:grid-cols-3" />
+      ) : filteredListings.length === 0 ? (
+        listings.length === 0 ? (
+          <EmptyState
+            icon={<Package />}
+            title={t("No listings yet")}
+            body={t("List a harvest and buyers across Bangladesh can send you offers.")}
+            action={
+              <Button type="button" onClick={openNewListing}>
+                <Plus className="size-4" aria-hidden />
+                {t("New listing")}
+              </Button>
+            }
+          />
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredListings.map((listing) => (
+          <EmptyState
+            title={t("No listings match your current filters.")}
+            action={
+              <Button type="button" variant="outline" onClick={handleResetFilters}>
+                {t("Reset filters")}
+              </Button>
+            }
+          />
+        )
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+          {filteredListings.map((listing, index) => (
+            <div
+              key={listing.listing_id}
+              className="animate-rise-in [animation-fill-mode:both]"
+              style={{ animationDelay: `${Math.min(index, 8) * 30}ms` }}
+            >
               <ListingItemCard
-                key={listing.listing_id}
                 listing={listing}
                 cropMeta={cropMap.get(listing.crop_id)}
                 deletingId={deletingId}
                 onDelete={handleCancelListing}
               />
-            ))}
-          </div>
-        )}
-      </main>
-
-      <CreateListingModal
-        open={createOpen}
-        onOpenChange={setCreateOpen}
-        onCreated={handleListingCreated}
-      />
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

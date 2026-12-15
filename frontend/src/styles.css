@@ -73,42 +73,72 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-clay: var(--clay);
+  --color-clay-foreground: var(--clay-foreground);
+  --shadow-soft: var(--shadow-soft);
+  --shadow-raised: var(--shadow-raised);
+  /* Motion: one vocabulary for the whole app (see "Motion system" at the end of this file). */
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --animate-page-in: page-in 240ms var(--ease-out-soft) both;
+  --animate-rise-in: rise-in 220ms var(--ease-out-soft) both;
+  --animate-fade-in: fade-in 180ms var(--ease-standard) both;
 }
 
 :root {
-  --radius: 0.5rem;
-  --background: oklch(0.985 0.003 150);
-  --foreground: oklch(0.25 0.025 150);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.25 0.04 140);
-  --popover: oklch(0.995 0.005 95);
-  --popover-foreground: oklch(0.25 0.04 140);
-  --primary: oklch(0.45 0.11 145);
-  --primary-foreground: oklch(0.98 0.01 95);
-  --secondary: oklch(0.93 0.05 120);
-  --secondary-foreground: oklch(0.3 0.06 140);
-  --muted: oklch(0.955 0.006 150);
-  --muted-foreground: oklch(0.5 0.03 120);
-  --accent: oklch(0.9 0.08 80);
-  --accent-foreground: oklch(0.35 0.07 60);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(0.9 0.012 150);
-  --input: oklch(0.87 0.012 150);
-  --ring: oklch(0.6 0.1 145);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.984 0.003 247.858);
-  --sidebar-foreground: oklch(0.129 0.042 264.695);
-  --sidebar-primary: oklch(0.208 0.042 265.755);
-  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-accent: oklch(0.968 0.007 247.896);
-  --sidebar-accent-foreground: oklch(0.208 0.042 265.755);
-  --sidebar-border: oklch(0.929 0.013 255.508);
-  --sidebar-ring: oklch(0.704 0.04 256.788);
+  /* Biponi 2026: warm cream paper, forest green, olive and earth. Low chroma everywhere, so
+     nothing glows; terracotta (--clay) is the only warm accent and is used sparingly. Every
+     text/surface pair stays at or above WCAG AA. */
+  --radius: 0.625rem;
+  --background: oklch(0.974 0.009 88);
+  --foreground: oklch(0.235 0.016 135);
+  --card: oklch(0.993 0.005 88);
+  --card-foreground: oklch(0.235 0.016 135);
+  --popover: oklch(0.996 0.004 88);
+  --popover-foreground: oklch(0.235 0.016 135);
+  --primary: oklch(0.43 0.078 151);
+  --primary-foreground: oklch(0.985 0.008 95);
+  --secondary: oklch(0.93 0.026 118);
+  --secondary-foreground: oklch(0.31 0.05 138);
+  --muted: oklch(0.948 0.011 88);
+  --muted-foreground: oklch(0.49 0.02 105);
+  --accent: oklch(0.935 0.03 78);
+  --accent-foreground: oklch(0.36 0.06 55);
+  --destructive: oklch(0.54 0.16 29);
+  --destructive-foreground: oklch(0.985 0.008 95);
+  --border: oklch(0.893 0.016 88);
+  --input: oklch(0.858 0.018 88);
+  --ring: oklch(0.55 0.08 151);
+  --success: oklch(0.5 0.09 152);
+  --success-foreground: oklch(0.985 0.008 95);
+  --warning: oklch(0.79 0.12 78);
+  --warning-foreground: oklch(0.3 0.06 60);
+  --info: oklch(0.5 0.075 235);
+  --info-foreground: oklch(0.985 0.008 95);
+  --clay: oklch(0.58 0.105 42);
+  --clay-foreground: oklch(0.985 0.008 95);
+  --chart-1: oklch(0.47 0.08 151);
+  --chart-2: oklch(0.6 0.105 42);
+  --chart-3: oklch(0.66 0.08 115);
+  --chart-4: oklch(0.74 0.11 80);
+  --chart-5: oklch(0.52 0.06 235);
+  --sidebar: oklch(0.958 0.013 90);
+  --sidebar-foreground: oklch(0.27 0.018 135);
+  --sidebar-primary: oklch(0.43 0.078 151);
+  --sidebar-primary-foreground: oklch(0.985 0.008 95);
+  --sidebar-accent: oklch(0.92 0.026 118);
+  --sidebar-accent-foreground: oklch(0.27 0.04 140);
+  --sidebar-border: oklch(0.89 0.016 88);
+  --sidebar-ring: oklch(0.55 0.08 151);
+  /* Restrained elevation: hairline plus a soft, short shadow; never a glow. */
+  --shadow-soft: 0 1px 2px oklch(0.3 0.02 100 / 6%), 0 2px 8px oklch(0.3 0.02 100 / 5%);
+  --shadow-raised: 0 2px 6px oklch(0.3 0.02 100 / 8%), 0 12px 32px oklch(0.3 0.02 100 / 10%);
 }
 
 .dark {
@@ -147,6 +177,16 @@
   --sidebar-accent-foreground: oklch(0.93 0.008 110);
   --sidebar-border: oklch(1 0 0 / 11%);
   --sidebar-ring: oklch(0.6 0.09 148);
+  --success: oklch(0.68 0.1 150);
+  --success-foreground: oklch(0.17 0.02 150);
+  --warning: oklch(0.78 0.11 78);
+  --warning-foreground: oklch(0.22 0.04 60);
+  --info: oklch(0.72 0.08 235);
+  --info-foreground: oklch(0.17 0.02 240);
+  --clay: oklch(0.68 0.1 42);
+  --clay-foreground: oklch(0.17 0.02 40);
+  --shadow-soft: 0 1px 2px oklch(0 0 0 / 30%);
+  --shadow-raised: 0 4px 12px oklch(0 0 0 / 35%), 0 16px 40px oklch(0 0 0 / 30%);
 }
 
 @layer base {
@@ -206,13 +246,20 @@ body { transition: background-color .2s ease, color .2s ease; }
   html { scroll-behavior: auto; }
   body { transition: none; }
   .fade-up { animation: none; }
+  /* Everywhere else too: entrance effects, skeleton pulses, dialog and toast motion. A spinner
+     still shows (as a still icon) next to its "Loading…" text. */
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 /* App shell: phones and tablets get a bottom tab bar (see MarketplaceHeader); keep content and the
    floating assistant clear of it. Desktop (lg, 1024px+) has no bottom bar. */
-body:has(.app-bottom-nav) { padding-bottom: calc(3.5rem + env(safe-area-inset-bottom)); }
+body:has(.app-bottom-nav) { padding-bottom: calc(4rem + env(safe-area-inset-bottom)); }
 body:has(.app-bottom-nav) .assistant-launcher,
-body:has(.app-bottom-nav) .assistant-panel { bottom: calc(4.25rem + env(safe-area-inset-bottom)); }
-body:has(.app-bottom-nav) .assistant-panel { max-height: calc(100dvh - 9rem); }
+body:has(.app-bottom-nav) .assistant-panel { bottom: calc(4.75rem + env(safe-area-inset-bottom)); }
+body:has(.app-bottom-nav) .assistant-panel { max-height: calc(100dvh - 10rem); }
 @media (min-width: 1024px) {
   body:has(.app-bottom-nav) { padding-bottom: 0; }
   body:has(.app-bottom-nav) .assistant-launcher { bottom: 1rem; }
@@ -243,3 +290,65 @@ body:has(.app-bottom-nav) .assistant-panel { max-height: calc(100dvh - 9rem); }
 .map-select:focus { outline: 2px solid var(--ring); outline-offset: 2px; }
 @media (max-width: 640px) { .map-surface { height: 480px; } }
 @media (prefers-reduced-motion: reduce) { .map-region { transition: none; } }
+
+/* ---------------------------------------------------------------------------
+ * Motion system. Durations: press 120ms, hover 160ms, tabs and menus 200ms, sheets and pages
+ * 240-300ms. Only transform and opacity animate (GPU-friendly, no layout shift). The
+ * prefers-reduced-motion block above turns every one of these into an instant change.
+ * ------------------------------------------------------------------------- */
+@keyframes page-in { from { opacity: 0; transform: translate3d(0, 8px, 0); } to { opacity: 1; transform: none; } }
+@keyframes rise-in { from { opacity: 0; transform: translate3d(0, 4px, 0) scale(0.99); } to { opacity: 1; transform: none; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+
+/* Phones: no grey tap flash, no double-tap zoom delay on controls. */
+html { -webkit-tap-highlight-color: transparent; }
+a, button, [role="button"], [role="tab"], input, select, textarea, label { touch-action: manipulation; }
+/* Text the user reads is never set below 16px in inputs on phones (iOS would zoom the page). */
+@media (pointer: coarse) { input, select, textarea { font-size: max(16px, 1em); } }
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+@utility pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+@utility pt-safe { padding-top: env(safe-area-inset-top); }
+@utility shadow-soft { box-shadow: var(--shadow-soft); }
+@utility shadow-raised { box-shadow: var(--shadow-raised); }
+/* Numbers that line up in columns (prices, quantities, counts). */
+@utility tabular { font-variant-numeric: tabular-nums; }
+
+/* Skeleton shimmer: a slow, low-contrast sweep (static under reduced motion). */
+.skeleton {
+  background: linear-gradient(90deg, var(--muted) 0%, var(--accent) 50%, var(--muted) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s var(--ease-standard) infinite;
+  border-radius: calc(var(--radius) - 2px);
+}
+
+/* Horizontal sliders (categories, highlights, summaries): native scroll snapping, so swipes
+   feel like the platform's own and vertical page scrolling is never captured. */
+.h-scroller { display: flex; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: 1rem; scrollbar-width: none; }
+.h-scroller::-webkit-scrollbar { display: none; }
+.h-scroller > * { scroll-snap-align: start; flex-shrink: 0; }
+
+/* Mobile preview frame (Desktop / Mobile view toggle). The phone is a real, separately laid
+   out viewport (an iframe), not a scaled copy of the desktop page. */
+.device-frame { border-radius: 2.75rem; padding: 0.75rem; background: oklch(0.2 0.01 135); box-shadow: var(--shadow-raised); }
+.device-frame iframe { display: block; border: 0; border-radius: 2.1rem; background: var(--background); }
+
+/* Live tracking: the driver's marker (a Leaflet divIcon). Terracotta with a white ring; while the
+   position is live a soft ring pulses outwards (none under reduced motion). */
+.driver-pin-wrap { background: none; border: 0; }
+.driver-pin {
+  position: relative; display: flex; width: 32px; height: 32px; align-items: center; justify-content: center;
+  border-radius: 9999px; background: var(--clay); color: var(--clay-foreground);
+  border: 3px solid #fff; box-shadow: 0 2px 8px rgb(0 0 0 / 0.28);
+}
+.driver-pin svg { width: 15px; height: 15px; }
+.driver-pin.is-live::after {
+  content: ""; position: absolute; inset: -3px; border-radius: inherit; border: 2px solid var(--clay);
+  animation: driver-pulse 1.8s var(--ease-out-soft) infinite;
+}
+@keyframes driver-pulse { from { transform: scale(1); opacity: 0.7; } to { transform: scale(2.1); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .driver-pin.is-live::after { animation: none; } }

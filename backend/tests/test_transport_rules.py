@@ -20,9 +20,24 @@ from src.services.transport_common import _blockers, DriverState, haversine_km
 
 
 def test_milestones_follow_each_other():
-    assert [next_progress(p) for p in (0, 25, 50, 75)] == [25, 50, 75, 100]
+    # Assigned -> Arrived at pickup -> Harvest picked up -> Heading to buyer -> Arrived -> Delivered
+    assert [next_progress(p) for p in (0, 10, 25, 50, 75)] == [10, 25, 50, 75, 100]
     assert next_progress(100) is None  # nothing after delivery
     assert next_progress(None) is None and next_progress(30) is None
+    # A database before migration 008 skips "Arrived at pickup".
+    assert [next_progress(p, pickup_arrival=False) for p in (0, 25, 50, 75)] == [25, 50, 75, 100]
+    assert next_progress(10, pickup_arrival=False) is None
+
+
+def test_milestone_constraint_is_read_from_the_database_definition():
+    from src.services.delivery_milestones import _allowed_values
+
+    assert _allowed_values("CHECK ((progress_pct = ANY (ARRAY[0, 25, 50, 75, 100])))") == {0, 25, 50, 75, 100}
+    assert 10 in _allowed_values("CHECK ((progress_pct = ANY (ARRAY[0, 10, 25, 50, 75, 100])))")
+    assert _allowed_values(
+        "CHECK (((previous_pct IS NULL) OR ((previous_pct = ANY (ARRAY[0, 25, 50, 75])) AND (progress_pct > previous_pct))))"
+    ) == {0, 25, 50, 75}
+    assert _allowed_values("CHECK ((progress_pct >= 0))") is None
 
 
 def test_straight_line_distance():

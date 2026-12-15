@@ -48,7 +48,7 @@ class TransportJobOrder(BaseModel):
 class DeliveryProgressCreate(BaseModel):
     """Payload to insert into `delivery_progress`."""
     job_id: UUID
-    progress_pct: Literal[0, 25, 50, 75, 100] | None = None
+    progress_pct: Literal[0, 10, 25, 50, 75, 100] | None = None
     current_location: GeoPoint | None = None
     note: str | None = None
 
@@ -56,7 +56,7 @@ class DeliveryProgress(BaseModel):
     """Row of `delivery_progress` (PK: progress_id)."""
     progress_id: UUID
     job_id: UUID
-    progress_pct: Literal[0, 25, 50, 75, 100] | None = None
+    progress_pct: Literal[0, 10, 25, 50, 75, 100] | None = None
     current_location: Any | None = None
     note: str | None = None
     reported_at: datetime | None = None
@@ -96,28 +96,34 @@ VehicleTypeName = Literal["pickup", "mini_truck", "truck", "van"]
 JobStatusName = Literal["open", "assigned", "in_progress", "completed", "cancelled"]
 TransportOfferStatusName = Literal["pending", "countered", "accepted", "rejected", "withdrawn", "cancelled"]
 VerificationName = Literal["pending", "verified", "rejected", "suspended"]
-ProgressPct = Literal[0, 25, 50, 75, 100]
-NextProgressPct = Literal[25, 50, 75, 100]
+ProgressPct = Literal[0, 10, 25, 50, 75, 100]
+NextProgressPct = Literal[10, 25, 50, 75, 100]
 TradeSide = Literal["buyer", "farmer"]
 Relation = Literal["buyer", "farmer", "driver", "prospective_driver"]
 
-# Milestones (0 is recorded when a driver is assigned).
-PROGRESS_STEPS: tuple[int, ...] = (0, 25, 50, 75, 100)
+# Milestones, in the driver's real order. 0 is recorded when a driver is assigned; "Start
+# delivery" (job in_progress, still 0) means heading to the pickup. 10 needs migration 008:
+# on a database without it the step is skipped (see delivery_milestones.pickup_arrival_allowed).
+PICKUP_ARRIVAL = 10
+PROGRESS_STEPS: tuple[int, ...] = (0, PICKUP_ARRIVAL, 25, 50, 75, 100)
 PROGRESS_LABELS = {
     0: "Assigned",
-    25: "Pickup completed",
-    50: "In transit",
-    75: "Near destination",
+    PICKUP_ARRIVAL: "Arrived at pickup",
+    25: "Harvest picked up",
+    50: "Heading to buyer",
+    75: "Arrived at destination",
     100: "Delivered",
 }
 
 
-def next_progress(current: int | None) -> int | None:
-    """The only milestone that may follow `current` (None: nothing recorded, or finished)."""
-    if current is None or current not in PROGRESS_STEPS:
+def next_progress(current: int | None, *, pickup_arrival: bool = True) -> int | None:
+    """The only milestone that may follow `current` (None: nothing recorded, or finished).
+    Without `pickup_arrival` (database before migration 008) milestone 10 is skipped."""
+    steps = PROGRESS_STEPS if pickup_arrival else tuple(s for s in PROGRESS_STEPS if s != PICKUP_ARRIVAL)
+    if current is None or current not in steps:
         return None
-    index = PROGRESS_STEPS.index(current)
-    return PROGRESS_STEPS[index + 1] if index + 1 < len(PROGRESS_STEPS) else None
+    index = steps.index(current)
+    return steps[index + 1] if index + 1 < len(steps) else None
 
 
 def _limited(value: str | None, limit: int, what: str) -> str | None:

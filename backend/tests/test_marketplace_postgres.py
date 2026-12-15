@@ -140,7 +140,8 @@ def test_card_shape_and_public_farmer_information(market):
         "crop_id": 1, "name_en": "Potato", "name_bn": "আলু", "category": "vegetable", "default_unit": "kg",
     }
     assert (potato["asking_price_per_kg"], potato["available_qty_kg"], potato["quantity_kg"]) == ("25.00", "500.00", "800.00")
-    assert (potato["grade"], potato["harvest_date"], potato["status"]) == ("A", "2026-12-01", "active")
+    # listings.grade is no longer mapped (commit 15b348d): the API reports no grade even when the row has one.
+    assert (potato["grade"], potato["harvest_date"], potato["status"]) == (None, "2026-12-01", "active")
     assert potato["location"] == {
         "union": {"id": 1001, "name_en": "Kusumbi", "name_bn": "কুসুম্বী"},
         "upazila": {"id": 100, "name_en": "Sherpur", "name_bn": "শেরপুর"},
@@ -309,7 +310,7 @@ def test_listing_detail(market):
 
     assert detail["crop"]["name_en"] == "Potato"
     assert detail["asking_price_per_kg"] == "25.00" and detail["available_qty_kg"] == "500.00"
-    assert detail["harvest_date"] == "2026-12-01" and detail["grade"] == "A"
+    assert detail["harvest_date"] == "2026-12-01" and detail["grade"] is None
     assert [p["url"] for p in detail["photos"]] == [
         "https://cdn.example.com/potato-1.jpg", "https://cdn.example.com/potato.mp4",
     ]  # javascript: URL dropped
@@ -417,7 +418,7 @@ def test_buyer_registration_then_marketplace_access(market):
     client, Session = market
     created = client.post(
         "/api/auth/register",
-        json={"role": "buyer", "full_name": "Karwan Bazar Traders", "preferred_language": "en",
+        json={"role": "buyer", "full_name": "Karwan Bazar Traders", "preferred_language": "en", "upazila_id": 100,
               "profile": {"business_name": "Karwan Bazar Traders", "buyer_type": "wholesaler"}},
         headers=bearer("new-token"),
     )

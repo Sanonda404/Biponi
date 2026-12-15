@@ -22,7 +22,7 @@ export function buyerTypeLabel(type: BuyerType | null | undefined): string | nul
 
 /** Input/select style shared with the rest of the app (same as market-ui `field`). */
 export const fieldClass =
-  "w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring";
+  "w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-sm transition-[color,box-shadow,border-color] focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-destructive";
 
 /** Field limits enforced by the backend (schemas/user.py BuyerProfileFields / UserUpdate). */
 export const BUYER_LIMITS = {

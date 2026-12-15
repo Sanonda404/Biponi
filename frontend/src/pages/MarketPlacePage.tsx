@@ -1,14 +1,12 @@
-import { Sprout } from "lucide-react";
+import { Info } from "lucide-react";
 import { useLanguage } from "../components/language-context";
 import { useMarket } from "../components/guard/market-context";
 import type { UpdateFn } from "../components/market-ui";
 import { VoiceAssistant } from "../components/voice-assistant";
-import { BuyerShell } from "../components/buyer/BuyerShell";
 import { BuyerDashboard } from "../components/buyer/BuyerDashboard";
 import { BuyerView } from "../components/marketplace/BuyerView";
 import { DemoDriverNotice, DriverView } from "../components/marketplace/DriverView";
 import { FarmerView } from "../components/marketplace/FarmerView";
-import { MarketplaceHeader } from "../components/marketplace/MarketPlaceHeader";
 import { MarketplaceHero } from "../components/marketplace/MarketPlaceHero";
 import { FarmerDashboardPage } from './FarmerDashboardPage';
 import { FarmersOnly } from "../components/guard/FarmersOnly";
@@ -24,10 +22,10 @@ export function MarketplacePage() {
   // A signed-in buyer gets the live marketplace. Demo identities (VITE_DEMO_MODE) keep the mock views.
   if (role === "buyer" && me.id === account.id) {
     return (
-      <BuyerShell>
+      <>
         <BuyerDashboard />
         <VoiceAssistant key={role} role={role} />
-      </BuyerShell>
+      </>
     );
   }
 
@@ -43,22 +41,20 @@ export function MarketplacePage() {
   // A signed-in driver gets the live driver dashboard (Milestone 5); nothing here is mock data.
   if (role === "driver" && me.id === account.id) {
     return (
-      <BuyerShell>
-        <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      <>
+        <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
           <DriverView />
-        </main>
+        </div>
         <VoiceAssistant key={role} role={role} />
-      </BuyerShell>
+      </>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <MarketplaceHeader />
-
+    <>
       <MarketplaceHero role={role} me={me} />
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
         {role === "buyer" && (
           <BuyerView key={me.id} listings={listings} me={me} update={update} />
         )}
@@ -74,23 +70,14 @@ export function MarketplacePage() {
         {role === "driver" && (
           <DemoDriverNotice />
         )}
-      </main>
+      </div>
 
-      <footer className="mt-8 border-t">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-5 text-xs text-muted-foreground sm:px-6">
-          <span className="flex items-center gap-2">
-            <Sprout className="size-4 text-primary" />
-            {t("Biponi · Fair farm prices, zero middlemen")}
-          </span>
-          <span>
-            {t(
-              "Demo data · Changes reset on refresh · Delivery location is simulated",
-            )}
-          </span>
-        </div>
-      </footer>
+      <p className="mx-auto flex max-w-7xl items-center gap-2 px-4 pb-6 text-xs text-muted-foreground sm:px-6 lg:px-8">
+        <Info className="size-3.5 shrink-0" aria-hidden />
+        {t("Demo data · Changes reset on refresh · Delivery location is simulated")}
+      </p>
 
       <VoiceAssistant key={role} role={role} />
-    </div>
+    </>
   );
 }

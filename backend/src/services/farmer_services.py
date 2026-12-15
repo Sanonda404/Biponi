@@ -38,26 +38,47 @@ def _enum_val(v) -> Optional[str]:
         return None
     return v.value if hasattr(v, "value") else str(v)
 
+def farmer_district(db: Session, union_id: Optional[int], upazila_id: Optional[int] = None):
+    """(district_id, name_en) of the farmer's union, following unions.upazila_id ->
+    upazilas.district_id; without a union, of their upazila (users.upazila_id, migration 007).
+
+    None when neither is set or a row in the chain is missing (inner joins: an incomplete
+    chain never yields some other district).
+    """
+    if union_id is not None:
+        return db.execute(
+            select(District.district_id, District.name_en)
+            .select_from(Union)
+            .join(Upazila, Upazila.upazila_id == Union.upazila_id)
+            .join(District, District.district_id == Upazila.district_id)
+            .where(Union.union_id == union_id)
+        ).first()
+    if upazila_id is not None:
+        return db.execute(
+            select(District.district_id, District.name_en)
+            .select_from(Upazila)
+            .join(District, District.district_id == Upazila.district_id)
+            .where(Upazila.upazila_id == upazila_id)
+        ).first()
+    return None
+
+
 def get_dashboard_summary(farmer_id: UUID, current_user: User, db: Session) -> FarmerDashboardResponse:
-# 1. Farmer profile + district lookup via User -> Union -> Upazila -> District
+    # 1. Farmer profile + district lookup via User -> Union -> Upazila -> District
     farmer_profile = db.scalar(
         select(FarmerProfile).where(FarmerProfile.user_id == farmer_id)
     )
-    district_row = db.execute(
-        select(District.district_id, District.name_en)
-        .select_from(District)
-        .join(Upazila, Upazila.district_id == District.district_id)
-        .join(Union, Union.upazila_id == Union.upazila_id)
-        .where(Union.union_id == current_user.union_id)
-    ).first()
+    district_row = farmer_district(db, current_user.union_id, getattr(current_user, "upazila_id", None))
     district_id: Optional[int] = district_row.district_id if district_row else None
     district_name_en: str = district_row.name_en if district_row else ""
 
-    # 2. Active listings count & available kg
+    # 2. Active listings count & available stock, per selling unit (kg and pieces never mix)
+    is_piece = cast(ListingModel.selling_unit, String) == "piece"
     active_listing_stats = db.execute(
         select(
             func.count(ListingModel.listing_id).label("cnt"),
-            func.coalesce(func.sum(ListingModel.available_qty_kg), ZERO).label("avail_kg"),
+            func.coalesce(func.sum(ListingModel.available_qty_kg).filter(~is_piece), ZERO).label("avail_kg"),
+            func.coalesce(func.sum(ListingModel.available_qty_kg).filter(is_piece), ZERO).label("avail_pieces"),
         ).where(
             ListingModel.farmer_id == farmer_id,
             cast(ListingModel.status, String) == "active",
@@ -73,6 +94,7 @@ def get_dashboard_summary(farmer_id: UUID, current_user: User, db: Session) -> F
             ListingModel.quantity_kg,
             ListingModel.available_qty_kg,
             ListingModel.asking_price_per_kg,
+            ListingModel.selling_unit,
             ListingModel.status,
             ListingModel.harvest_date,
             ListingModel.expires_at,
@@ -154,6 +176,7 @@ def get_dashboard_summary(farmer_id: UUID, current_user: User, db: Session) -> F
             Order.quantity_kg,
             Order.price_per_kg,
             Order.total_amount,
+            ListingModel.selling_unit,
             Order.status,
             Order.confirmed_at,
         )
@@ -249,6 +272,7 @@ def get_dashboard_summary(farmer_id: UUID, current_user: User, db: Session) -> F
         summary=DashboardSummary(
             active_listings_count=active_listing_stats.cnt or 0,
             total_available_kg=active_listing_stats.avail_kg or ZERO,
+            total_available_pieces=active_listing_stats.avail_pieces or ZERO,
             open_negotiations_count=open_negotiations_count,
             pending_offers_count=pending_offers_count,
             active_orders_count=active_orders_count,
@@ -266,6 +290,7 @@ def get_dashboard_summary(farmer_id: UUID, current_user: User, db: Session) -> F
                 quantity_kg=r.quantity_kg,
                 available_qty_kg=r.available_qty_kg,
                 asking_price_per_kg=r.asking_price_per_kg,
+                selling_unit=_enum_val(r.selling_unit) or "kg",
                 status=_enum_val(r.status),
                 harvest_date=r.harvest_date,
                 expires_at=r.expires_at,
@@ -283,6 +308,7 @@ def get_dashboard_summary(farmer_id: UUID, current_user: User, db: Session) -> F
                 quantity_kg=r.quantity_kg,
                 price_per_kg=r.price_per_kg,
                 total_amount=r.total_amount,
+                selling_unit=_enum_val(r.selling_unit) or "kg",
                 status=_enum_val(r.status),
                 confirmed_at=r.confirmed_at,
             )

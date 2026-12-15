@@ -1,135 +1,166 @@
-from typing import Any
+"""Location choices for registration: division -> district -> upazila -> union.
 
-from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel, ConfigDict
+GET /api/geography/hierarchy answers in one small response, from the real geography tables:
+  divisions  all of them
+  districts  all of them, each with its division_id (so the form can find a district's
+             division, and the division list filters districts)
+  upazilas   only those of `district_id`, when given
+  unions     only those of `upazila_id`, when given (it must be in `district_id`)
+
+The cascading GET /divisions, /districts?division_id=, /upazilas?district_id= and
+/unions?upazila_id= (one level per request, as {id, <parent>_id, en, bn}) answer from the same
+tables, for clients that load one level at a time.
+
+Ids are the database ids the registration API stores. Only id and name columns are read
+(never the boundary polygons), so the answer stays small and fast. Any verified Firebase
+sign-in may ask, registered or not: registration needs it before the account exists.
+"""
+
+from __future__ import annotations
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query, Response
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from src.core.database import get_db
+from src.core.security import FirebaseIdentity, verify_firebase_token
 from src.models.models import District, Division, Union, Upazila
 
 router = APIRouter(prefix="/api/geography", tags=["geography"])
 
-
-class DivisionOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int | str
-    en: str
-    bn: str
+PositiveId = Annotated[int | None, Query(gt=0, le=2_147_483_647)]
 
 
-class DistrictOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int | str
-    division_id: int | str
-    en: str
-    bn: str
+class GeoPlace(BaseModel):
+    id: int
+    name_en: str
+    name_bn: str
 
 
-class UpazilaOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int | str
-    district_id: int | str
-    en: str
-    bn: str
+class GeoDistrict(GeoPlace):
+    division_id: int
 
 
-class UnionOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int | str
-    upazila_id: int | str
-    en: str
-    bn: str
+class GeoUpazila(GeoPlace):
+    district_id: int
 
 
-def _pick(obj: Any, *names: str, default: Any = "") -> Any:
-    for name in names:
-        val = getattr(obj, name, None)
-        if val is not None:
-            return val
-    return default
+class GeoUnion(GeoPlace):
+    upazila_id: int
 
 
-def _to_id(val: Any) -> int | str:
-    return val if isinstance(val, int) and not isinstance(val, bool) else str(val)
+class GeographyHierarchyOut(BaseModel):
+    divisions: list[GeoPlace]
+    districts: list[GeoDistrict]
+    upazilas: list[GeoUpazila] = []
+    unions: list[GeoUnion] = []
 
 
-def _coerce_param(col: Any, raw: str) -> Any:
-    try:
-        py_type = col.type.python_type
-    except Exception:
-        py_type = str
-    if py_type is int and raw.isdigit():
-        return int(raw)
-    return raw
-
-
-@router.get("/divisions", response_model=list[DivisionOut])
-def get_divisions(db: Session = Depends(get_db)) -> list[DivisionOut]:
-    rows = db.scalars(select(Division)).all()
-    return [
-        DivisionOut(
-            id=_to_id(_pick(r, "id", "division_id")),
-            en=str(_pick(r, "en", "name", "name_en")),
-            bn=str(_pick(r, "bn", "name_bn", "name")),
-        )
-        for r in rows
-    ]
-
-
-@router.get("/districts", response_model=list[DistrictOut])
-def get_districts(
-    division_id: str = Query(..., min_length=1),
+@router.get("/hierarchy", response_model=GeographyHierarchyOut)
+def get_geography_hierarchy(
+    response: Response,
+    district_id: PositiveId = None,
+    upazila_id: PositiveId = None,
+    _identity: FirebaseIdentity = Depends(verify_firebase_token),
     db: Session = Depends(get_db),
-) -> list[DistrictOut]:
-    fk_col = getattr(District, "division_id", None) or getattr(District, "division")
-    rows = db.scalars(select(District).where(fk_col == _coerce_param(fk_col, division_id))).all()
-    return [
-        DistrictOut(
-            id=_to_id(_pick(r, "id", "district_id")),
-            division_id=_to_id(_pick(r, "division_id", "division", default=division_id)),
-            en=str(_pick(r, "en", "name", "name_en")),
-            bn=str(_pick(r, "bn", "name_bn", "name")),
-        )
-        for r in rows
-    ]
+) -> GeographyHierarchyOut:
+    divisions = db.execute(
+        select(Division.division_id, Division.name_en, Division.name_bn).order_by(Division.name_en)
+    ).all()
+    districts = db.execute(
+        select(District.district_id, District.division_id, District.name_en, District.name_bn)
+        .order_by(District.name_en)
+    ).all()
+    upazilas = []
+    if district_id is not None:
+        upazilas = db.execute(
+            select(Upazila.upazila_id, Upazila.district_id, Upazila.name_en, Upazila.name_bn)
+            .where(Upazila.district_id == district_id)
+            .order_by(Upazila.name_en)
+        ).all()
+    unions = []
+    if upazila_id is not None and any(u.upazila_id == upazila_id for u in upazilas):
+        unions = db.execute(
+            select(Union.union_id, Union.upazila_id, Union.name_en, Union.name_bn)
+            .where(Union.upazila_id == upazila_id)
+            .order_by(Union.name_en)
+        ).all()
+    # Reference data that changes only when the geography tables are reloaded.
+    response.headers["Cache-Control"] = "private, max-age=3600"
+    return GeographyHierarchyOut(
+        divisions=[GeoPlace(id=d.division_id, name_en=d.name_en, name_bn=d.name_bn) for d in divisions],
+        districts=[GeoDistrict(id=d.district_id, division_id=d.division_id, name_en=d.name_en, name_bn=d.name_bn)
+                   for d in districts],
+        upazilas=[GeoUpazila(id=u.upazila_id, district_id=u.district_id, name_en=u.name_en, name_bn=u.name_bn)
+                  for u in upazilas],
+        unions=[GeoUnion(id=u.union_id, upazila_id=u.upazila_id, name_en=u.name_en, name_bn=u.name_bn)
+                for u in unions],
+    )
 
 
-@router.get("/upazilas", response_model=list[UpazilaOut])
-def get_upazilas(
-    district_id: str = Query(..., min_length=1),
-    db: Session = Depends(get_db),
-) -> list[UpazilaOut]:
-    fk_col = getattr(Upazila, "district_id", None) or getattr(Upazila, "district")
-    rows = db.scalars(select(Upazila).where(fk_col == _coerce_param(fk_col, district_id))).all()
-    return [
-        UpazilaOut(
-            id=_to_id(_pick(r, "id", "upazila_id")),
-            district_id=_to_id(_pick(r, "district_id", "district", default=district_id)),
-            en=str(_pick(r, "en", "name", "name_en")),
-            bn=str(_pick(r, "bn", "name_bn", "name")),
-        )
-        for r in rows
-    ]
+# ---------------------------------------------------------------------------
+# One level at a time ({id, en, bn} and the parent's id), same rules as /hierarchy
+# ---------------------------------------------------------------------------
+RequiredId = Annotated[int, Query(gt=0, le=2_147_483_647)]
+Identity = Annotated[FirebaseIdentity, Depends(verify_firebase_token)]
 
 
-@router.get("/unions", response_model=list[UnionOut])
-def get_unions(
-    upazila_id: str = Query(..., min_length=1),
-    db: Session = Depends(get_db),
-) -> list[UnionOut]:
-    fk_col = getattr(Union, "upazila_id", None) or getattr(Union, "upazila")
-    rows = db.scalars(select(Union).where(fk_col == _coerce_param(fk_col, upazila_id))).all()
-    return [
-        UnionOut(
-            id=_to_id(_pick(r, "id", "union_id")),
-            upazila_id=_to_id(_pick(r, "upazila_id", "upazila", default=upazila_id)),
-            en=str(_pick(r, "en", "name", "name_en")),
-            bn=str(_pick(r, "bn", "name_bn", "name")),
-        )
-        for r in rows
-    ]
+class PlaceItem(BaseModel):
+    id: int
+    en: str
+    bn: str
+
+
+class DistrictItem(PlaceItem):
+    division_id: int
+
+
+class UpazilaItem(PlaceItem):
+    district_id: int
+
+
+class UnionItem(PlaceItem):
+    upazila_id: int
+
+
+@router.get("/divisions", response_model=list[PlaceItem])
+def get_divisions(response: Response, _identity: Identity, db: Session = Depends(get_db)) -> list[PlaceItem]:
+    rows = db.execute(select(Division.division_id, Division.name_en, Division.name_bn).order_by(Division.name_en)).all()
+    response.headers["Cache-Control"] = "private, max-age=3600"
+    return [PlaceItem(id=r.division_id, en=r.name_en, bn=r.name_bn) for r in rows]
+
+
+@router.get("/districts", response_model=list[DistrictItem])
+def get_districts(response: Response, division_id: RequiredId, _identity: Identity,
+                  db: Session = Depends(get_db)) -> list[DistrictItem]:
+    rows = db.execute(
+        select(District.district_id, District.division_id, District.name_en, District.name_bn)
+        .where(District.division_id == division_id).order_by(District.name_en)
+    ).all()
+    response.headers["Cache-Control"] = "private, max-age=3600"
+    return [DistrictItem(id=r.district_id, division_id=r.division_id, en=r.name_en, bn=r.name_bn) for r in rows]
+
+
+@router.get("/upazilas", response_model=list[UpazilaItem])
+def get_upazilas(response: Response, district_id: RequiredId, _identity: Identity,
+                 db: Session = Depends(get_db)) -> list[UpazilaItem]:
+    rows = db.execute(
+        select(Upazila.upazila_id, Upazila.district_id, Upazila.name_en, Upazila.name_bn)
+        .where(Upazila.district_id == district_id).order_by(Upazila.name_en)
+    ).all()
+    response.headers["Cache-Control"] = "private, max-age=3600"
+    return [UpazilaItem(id=r.upazila_id, district_id=r.district_id, en=r.name_en, bn=r.name_bn) for r in rows]
+
+
+@router.get("/unions", response_model=list[UnionItem])
+def get_unions(response: Response, upazila_id: RequiredId, _identity: Identity,
+               db: Session = Depends(get_db)) -> list[UnionItem]:
+    rows = db.execute(
+        select(Union.union_id, Union.upazila_id, Union.name_en, Union.name_bn)
+        .where(Union.upazila_id == upazila_id).order_by(Union.name_en)
+    ).all()
+    response.headers["Cache-Control"] = "private, max-age=3600"
+    return [UnionItem(id=r.union_id, upazila_id=r.upazila_id, en=r.name_en, bn=r.name_bn) for r in rows]

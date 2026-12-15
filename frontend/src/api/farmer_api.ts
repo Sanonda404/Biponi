@@ -1,7 +1,6 @@
 import { api } from "./api";
 import type {
   ActiveListingItem,
-  CreateCropRequest,
   CreateListingRequest,
   Crop,
   FarmerListing,
@@ -35,11 +34,6 @@ export const farmerApi = {
   // Crops
   async listCrops(params?: unknown, signal?: AbortSignal): Promise<Crop[]> {
     const res = await api.get<Crop[]>("/api/crops", { params, signal });
-    return res.data;
-  },
-
-  async createCrop(payload: CreateCropRequest): Promise<Crop> {
-    const res = await api.post<Crop>("/api/crops", payload);
     return res.data;
   },
 

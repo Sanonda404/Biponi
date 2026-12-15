@@ -53,8 +53,8 @@ export function sendDecision(
 }
 
 export const FRESHNESS: Record<Freshness, { label: string; tone: string }> = {
-  live: { label: "Live", tone: "bg-green-600 text-white" },
-  recent: { label: "A few minutes old", tone: "bg-amber-500 text-black" },
+  live: { label: "Live", tone: "bg-success text-success-foreground" },
+  recent: { label: "A few minutes old", tone: "bg-warning text-warning-foreground" },
   stale: { label: "Not updated recently", tone: "bg-muted text-foreground" },
   none: { label: "No position yet", tone: "bg-muted text-muted-foreground" },
 };
@@ -113,3 +113,42 @@ export function geolocationMessage(code: number): string {
   if (code === 3) return "Finding your position took too long. Sharing will keep trying.";
   return "Your position could not be read.";
 }
+
+/**
+ * When the harvest should reach the buyer, from the road route's duration. Only when the route
+ * starts at the driver's own fresh position and the harvest is already on board (before the
+ * pickup, a driver-to-buyer route would skip the farm and the time would be wrong). The clock
+ * starts at the position's own timestamp, not "now", so an older fix is not flattered.
+ */
+export function arrivalEstimate(
+  tracking: Pick<Tracking, "route" | "freshness" | "position" | "progress_pct" | "job_status">,
+  now: number,
+): { minutes: number; at: number } | null {
+  const { route, position } = tracking;
+  if (tracking.job_status !== "in_progress" || (tracking.progress_pct ?? 0) < 25 || (tracking.progress_pct ?? 0) >= 100) return null;
+  if (!route.available || route.duration_min === null || route.from_point !== "driver" || !position) return null;
+  if (tracking.freshness !== "live" && tracking.freshness !== "recent") return null;
+  const at = Date.parse(position.reported_at) + route.duration_min * 60_000;
+  if (!Number.isFinite(at)) return null;
+  return { minutes: Math.max(0, Math.round((at - now) / 60_000)), at };
+}
+
+/** "about 35 min" / "about 1 h 20 min" / "arriving now", in English (translate() converts digits). */
+export function etaText(minutes: number): string {
+  if (minutes <= 1) return "Arriving now";
+  if (minutes < 60) return `about ${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest ? `about ${hours} h ${rest} min` : `about ${hours} h`;
+}
+
+/** A point part-way from `a` to `b` (0..1): used to glide the marker between two real fixes. */
+export function interpolate(a: LatLng, b: LatLng, fraction: number): LatLng {
+  const f = Math.min(1, Math.max(0, fraction));
+  return { lat: a.lat + (b.lat - a.lat) * f, lng: a.lng + (b.lng - a.lng) * f };
+}
+
+export const easeOutCubic = (x: number): number => 1 - (1 - Math.min(1, Math.max(0, x))) ** 3;
+
+/** Glide only short hops; a long jump (a gap in sharing) moves straight to the new fix. */
+export const GLIDE_MAX_METERS = 3_000;

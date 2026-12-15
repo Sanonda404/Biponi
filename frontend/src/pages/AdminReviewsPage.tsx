@@ -2,9 +2,8 @@
 // behind AdminAccess, and every request it makes is authorised again by the backend.
 import { useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Ban, CheckCircle2, EyeOff, Flag, History, Inbox, Loader2, RotateCcw, ShieldAlert, Sprout } from "lucide-react";
+import { Ban, CheckCircle2, EyeOff, Flag, History, Inbox, Loader2, RotateCcw, ShieldAlert } from "lucide-react";
 import { useLanguage } from "../components/language-context";
-import { SignOutButton } from "../components/guard/auth-guards";
 import { ErrorNotice, Notice } from "../components/buyer/ListingResults";
 import { PaginationBar } from "../components/buyer/PaginationBar";
 import { ReviewCard, ReviewCardSkeleton } from "../components/reviews/ReviewCard";
@@ -231,7 +230,7 @@ function ConfirmAction({ pending, onClose, onDone }: { pending: Pending; onClose
 }
 
 export function AdminReviewsPage() {
-  const { t, language, setLanguage } = useLanguage();
+  const { t } = useLanguage();
   const [params, setParams] = useSearchParams();
   const raw = params.get("status");
   const filter: Filter = raw === "actioned" || raw === "dismissed" || raw === "all" ? raw : "open";
@@ -287,24 +286,8 @@ export function AdminReviewsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="sticky top-0 z-30 border-b bg-card">
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 sm:px-6">
-          <span className="flex size-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
-            <Sprout className="size-5" aria-hidden />
-          </span>
-          <span className="font-display text-xl font-bold">{t("Biponi")}</span>
-          <span className="hidden text-sm text-muted-foreground sm:inline">· {t("Review moderation")}</span>
-          <div className="ml-auto flex items-center gap-2">
-            <Button variant="ghost" size="sm" onClick={() => setLanguage(language === "bn" ? "en" : "bn")}>
-              {language === "bn" ? "English" : "বাংলা"}
-            </Button>
-            <SignOutButton />
-          </div>
-        </div>
-      </header>
-      <main className="mx-auto max-w-6xl space-y-5 px-4 py-5 sm:px-6 sm:py-6">
-        <h1 className="font-display text-2xl font-bold sm:text-3xl">{t("Review moderation")}</h1>
+    <div className="mx-auto max-w-6xl space-y-5 px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
+        <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">{t("Review moderation")}</h1>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4" aria-live="polite">
           <Stat label="Total reports" value={counts?.total ?? null} icon={<Flag className="size-3.5" />} />
           <Stat label="Pending" value={counts?.open ?? null} icon={<Inbox className="size-3.5" />} tone="text-amber-700 dark:text-amber-300" />
@@ -321,7 +304,6 @@ export function AdminReviewsPage() {
           onChange={(value) => setParams(value && value !== "open" ? { status: value } : {}, { replace: true })}
         />
         {body}
-      </main>
       <ConfirmAction
         pending={pending}
         onClose={() => setPending(null)}

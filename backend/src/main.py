@@ -5,7 +5,9 @@ from fastapi import FastAPI, APIRouter
 from fastapi.middleware.cors import CORSMiddleware
 
 from src.core.config import get_config
+from src.core.database import Base, engine
 from src.core.errors import UnhandledErrorMiddleware
+from src.core.schema_check import log_schema_status
 from src.core.firebase import FirebaseConfigurationError, get_firebase_app
 from src.routers.auth_router import router as auth_router
 from src.routers.listing_router import router as listing_router
@@ -32,6 +34,8 @@ async def lifespan(_: FastAPI):
     except FirebaseConfigurationError as exc:
         # Keep the API up (health checks, public routes); authenticated routes answer 503.
         logger.error("Firebase Admin is not configured; authentication is disabled: %s", exc)
+    # Read-only: logs any table or column the code uses that the database lacks.
+    log_schema_status(engine, Base.metadata)
     yield
 
 

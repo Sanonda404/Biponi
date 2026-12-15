@@ -1,6 +1,6 @@
-import { useMemo, useRef, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
-import { Clock, LocateFixed } from "lucide-react";
+import { Clock, LocateFixed, SlidersHorizontal } from "lucide-react";
 import { useLanguage } from "../language-context";
 import { useAuth } from "../../hooks/use-auth";
 import { useApiResource } from "../../hooks/use-api-resource";
@@ -28,6 +28,9 @@ import { ListingTile } from "./ListingCard";
 import { ListingResults } from "./ListingResults";
 import { CategoryChips, LocationFilters, SearchForm, SortSelect } from "./MarketplaceFilters";
 import { PaginationBar } from "./PaginationBar";
+import { Button } from "../ui/button";
+import { BottomSheet } from "../kit/BottomSheet";
+import { HScroller } from "../kit/HScroller";
 
 const HIGHLIGHT_COUNT = 4;
 
@@ -48,7 +51,15 @@ function HighlightStrip({
         <span className="text-primary">{icon}</span>
         {title}
       </h2>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Phones: a swipeable row (discovery, nothing essential); larger screens: a grid. */}
+      <HScroller label={title} className="sm:hidden" trackClassName="-mx-4 px-4 scroll-px-4">
+        {items.map((listing) => (
+          <div key={listing.listing_id} className="w-[78%] shrink-0 snap-start">
+            <ListingTile listing={listing} returnState={returnState} />
+          </div>
+        ))}
+      </HScroller>
+      <div className="hidden gap-3 sm:grid sm:grid-cols-2 lg:grid-cols-4">
         {items.map((listing) => (
           <ListingTile key={listing.listing_id} listing={listing} returnState={returnState} />
         ))}
@@ -64,6 +75,7 @@ export function BuyerDashboard() {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const resultsRef = useRef<HTMLElement>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const query = useMemo(() => parseMarketQuery(params), [params]);
   const filtered = hasActiveFilters(query);
@@ -109,21 +121,57 @@ export function BuyerDashboard() {
   if (auth.status !== "authenticated") return null;
   const profile = auth.profile && "business_name" in auth.profile ? (auth.profile as BuyerProfile) : null;
   const data = listings.state.status === "success" ? listings.state.data : null;
+  const placeFilters = [query.districtId, query.upazilaId, query.unionId].filter((id) => id !== null).length;
 
   return (
     <>
       <BuyerWelcome user={auth.user} profile={profile} home={home} />
 
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-5 sm:px-6 sm:py-6">
+      <div className="mx-auto max-w-7xl space-y-6 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
         <TradeSummaryStrip state={summary.state} role="buyer" />
 
-        <section aria-labelledby="find-crops" className="space-y-3 rounded-lg border bg-card p-4">
-          <h2 id="find-crops" className="text-sm font-semibold">
+        <section aria-labelledby="find-crops" className="space-y-3 sm:rounded-xl sm:border sm:bg-card sm:p-4">
+          <h2 id="find-crops" className="sr-only text-sm font-semibold sm:not-sr-only">
             {t("Find crops")}
           </h2>
-          <SearchForm key={query.q} value={query.q} onSearch={(q) => apply({ q })} />
+          <div className="flex items-start gap-2">
+            <div className="min-w-0 flex-1">
+              <SearchForm key={query.q} value={query.q} onSearch={(q) => apply({ q })} />
+            </div>
+            {/* Phones: the place filters open in a sheet, so the crops stay on screen. */}
+            <Button
+              type="button"
+              variant="outline"
+              className="relative shrink-0 lg:hidden"
+              onClick={() => setFiltersOpen(true)}
+              aria-label={placeFilters ? `${t("Filters")} (${placeFilters})` : t("Filters")}
+            >
+              <SlidersHorizontal className="size-4" aria-hidden />
+              <span className="hidden sm:inline">{t("Filters")}</span>
+              {placeFilters > 0 && (
+                <span aria-hidden className="absolute -right-1.5 -top-1.5 flex size-5 items-center justify-center rounded-full bg-clay text-[11px] font-semibold text-clay-foreground">
+                  {placeFilters}
+                </span>
+              )}
+            </Button>
+          </div>
           <CategoryChips value={query.category} onChange={apply} />
-          <LocationFilters query={query} locations={locations.state} onChange={apply} />
+          <div className="hidden lg:block">
+            <LocationFilters query={query} locations={locations.state} onChange={apply} />
+          </div>
+          <BottomSheet
+            open={filtersOpen}
+            onOpenChange={setFiltersOpen}
+            title={t("Filters")}
+            footer={
+              <Button type="button" className="w-full" onClick={() => setFiltersOpen(false)}>
+                {t("Show listings")}
+                {data ? ` (${t(String(data.total))})` : ""}
+              </Button>
+            }
+          >
+            <LocationFilters query={query} locations={locations.state} onChange={apply} />
+          </BottomSheet>
         </section>
 
         {showHighlights && recentItems.length > 0 && (
@@ -178,7 +226,7 @@ export function BuyerDashboard() {
             }
           />
         </section>
-      </main>
+      </div>
     </>
   );
 }

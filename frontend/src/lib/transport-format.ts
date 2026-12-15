@@ -19,6 +19,7 @@ import type {
   VehicleType,
 } from "./transport-types";
 import type { SellingUnit } from "./marketplace-types";
+import { DRIVER_ACTIONS } from "./delivery-stages";
 
 export const VEHICLE_TYPES: readonly VehicleType[] = ["pickup", "mini_truck", "truck", "van"];
 
@@ -32,12 +33,17 @@ const VEHICLE_LABELS: Record<VehicleType, string> = {
 export const vehicleLabel = (vehicle: VehicleType | null | undefined): string =>
   vehicle ? VEHICLE_LABELS[vehicle] : "Any vehicle";
 
-/** The five delivery milestones (0 is recorded when the driver is assigned). */
+/**
+ * The recorded delivery milestones (0 is recorded when the driver is assigned; 10 needs
+ * migration 008, and a database without it simply never records it). See delivery-stages.ts
+ * for the stages people see, including "Heading to pickup", which has no milestone.
+ */
 export const PROGRESS_STEPS: readonly { pct: ProgressPct; label: string }[] = [
   { pct: 0, label: "Assigned" },
-  { pct: 25, label: "Pickup completed" },
-  { pct: 50, label: "In transit" },
-  { pct: 75, label: "Near destination" },
+  { pct: 10, label: "Arrived at pickup" },
+  { pct: 25, label: "Harvest picked up" },
+  { pct: 50, label: "Heading to buyer" },
+  { pct: 75, label: "Arrived at destination" },
   { pct: 100, label: "Delivered" },
 ];
 
@@ -56,10 +62,10 @@ export function milestoneTimeline(progress: readonly ProgressEntry[]): { pct: Pr
   }));
 }
 
-/** What a driver's progress button should say for the next milestone. */
+/** What a driver's progress button should say for the next milestone (what they just did). */
 export function nextStepAction(next: NextProgressPct | null): string | null {
   if (next === null) return null;
-  return `Mark ${next}%: ${progressLabel(next)}`;
+  return DRIVER_ACTIONS[next] ?? progressLabel(next);
 }
 
 const JOB_STATUS: Record<JobStatus, { label: string; tone: "neutral" | "active" | "success" | "warning" | "danger" }> = {
@@ -245,6 +251,9 @@ export const jobPath = (jobId: string) => `/transport/${encodeURIComponent(jobId
 /** Where a notification leads (only references the app knows how to open). */
 export function notificationTarget(note: Pick<Notification, "ref_type" | "ref_id">): string | null {
   if (note.ref_type === "transport_job" && note.ref_id) return jobPath(note.ref_id);
+  // Group Deals: invitations, requests and approvals open the group.
+  if (note.ref_type === "group_sell" && note.ref_id) return `/group-deals/sell/${encodeURIComponent(note.ref_id)}`;
+  if (note.ref_type === "group_buy" && note.ref_id) return `/group-deals/buy/${encodeURIComponent(note.ref_id)}`;
   // Milestone 7: new reviews and responses open the review; badge changes open the reputation page.
   return reviewNotificationTarget(note);
 }

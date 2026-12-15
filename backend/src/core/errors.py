@@ -14,6 +14,9 @@ A database that is behind the code (a migration not applied: missing column, tab
 type) answers 503 with DATABASE_OUTDATED instead, and the log names what is missing, so
 the cause is obvious to whoever operates the server (seen on driver registration, which
 inserts migration 004's driver_profiles columns).
+
+Both bodies carry a machine-readable "code" (SERVER_ERROR or DATABASE_OUTDATED) next to the
+human "detail", so a client can tell the two apart without matching the text.
 """
 
 from __future__ import annotations
@@ -78,6 +81,6 @@ class UnhandledErrorMiddleware:
             if started:  # part of the response is already out: nothing sensible left to send
                 raise
             if missing:
-                await JSONResponse({"detail": DATABASE_OUTDATED}, status_code=503)(scope, receive, send)
+                await JSONResponse({"detail": DATABASE_OUTDATED, "code": "DATABASE_OUTDATED"}, status_code=503)(scope, receive, send)
                 return
-            await JSONResponse({"detail": SERVER_ERROR}, status_code=500)(scope, receive, send)
+            await JSONResponse({"detail": SERVER_ERROR, "code": "SERVER_ERROR"}, status_code=500)(scope, receive, send)

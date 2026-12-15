@@ -166,6 +166,7 @@ const DEFAULT_MESSAGES: Record<ApiErrorKind, string> = {
 const FIELD_LABELS: Record<string, string> = {
   full_name: "Full name",
   preferred_language: "Preferred language",
+  upazila_id: "Upazila",
   union_id: "Union",
   license_no: "Driving licence number",
   vehicle_type: "Vehicle type",

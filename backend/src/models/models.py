@@ -479,147 +479,160 @@ class ChatMessage(Base):
 # ==========================================================================
 # F. Group Buying / Selling
 # ==========================================================================
-import uuid
-from datetime import datetime
-from decimal import Decimal
-from typing import Optional
+# Legacy pooling tables from 000. Nothing writes them any more (Group Deals use the tables
+# below, migration 007), but orders.group_deal_id and fee_ledger.group_deal_id still point
+# at group_deals, so they stay mapped and their rows are kept.
+class GroupDeal(Base):
+    __tablename__ = "group_deals"
 
-from sqlalchemy import DateTime, ForeignKey, Numeric, Text, func
-from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import Mapped, mapped_column
+    __table_args__ = (
+        CheckConstraint("target_qty > 0", name="ck_group_deals_target_qty"),
+        CheckConstraint("num_nonnulls(crop_id, input_id) = 1", name="ck_group_deals_crop_xor_input"),
+    )
 
-from src.core.database import Base  # adjust to your declarative Base import
+    group_deal_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    deal_type: Mapped[Optional[GroupDealDealType]] = mapped_column(pg_enum(GroupDealDealType))
+    crop_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("crops.crop_id", ondelete="SET NULL"))
+    input_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("input_items.input_id", ondelete="SET NULL"))
+    created_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"))
+    district_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("districts.district_id", ondelete="SET NULL"))
+    target_qty: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2))
+    current_qty: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2))
+    unit_price: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2))
+    deadline: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    status: Mapped[Optional[GroupDealStatus]] = mapped_column(pg_enum(GroupDealStatus), server_default=text("'forming'"))
+
+
+class GroupDealMember(Base):
+    __tablename__ = "group_deal_members"
+
+    __table_args__ = (
+        CheckConstraint("committed_qty > 0", name="ck_group_deal_members_committed_qty"),
+    )
+
+    group_deal_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("group_deals.group_deal_id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True)
+    committed_qty: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2))
+    status: Mapped[Optional[GroupDealMemberStatus]] = mapped_column(pg_enum(GroupDealMemberStatus), server_default=text("'joined'"))
+    joined_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+# Group Deals (migration 007). A selling group pools other farmers' produce behind one
+# farmer's own listing; a buying group pools buyers' demand for another farmer's listing.
+# cur_qty is kept by the backend as the sum of JOINED members, inside the same locked
+# transaction that changes a member. Nothing here ever changes a listing's price.
+GROUP_STATUSES = "'open', 'closed', 'fulfilled', 'cancelled'"
+GROUP_MEMBER_STATUSES = "'invited', 'requested', 'joined', 'declined', 'withdrawn'"
+PICKUP_MODES = "'hub_pickup', 'shared_transport', 'seller_pickup'"
 
 
 class GroupSell(Base):
     __tablename__ = "group_sell"
 
-    group_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, server_default=func.gen_random_uuid()
+    __table_args__ = (
+        CheckConstraint("max_qty IS NULL OR max_qty > 0", name="ck_group_sell_max_qty"),
+        CheckConstraint("cur_qty >= 0", name="ck_group_sell_cur_qty"),
+        CheckConstraint("min_price >= 0", name="ck_group_sell_min_price"),
+        CheckConstraint(f"pickup_mode IN ({PICKUP_MODES})", name="ck_group_sell_pickup_mode"),
+        CheckConstraint("pickup_location IS NULL OR char_length(pickup_location) <= 300", name="ck_group_sell_pickup_location"),
+        CheckConstraint(f"status IN ({GROUP_STATUSES})", name="ck_group_sell_status"),
+        Index("ix_group_sell_status_created", "status", text("created_at DESC")),
+        Index("ix_group_sell_creator", "creator_id"),
     )
-    listing_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey("listings.listing_id", ondelete="CASCADE"),
-        nullable=False,
-        unique=True,
-    )
-    creator_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey("users.user_id", ondelete="RESTRICT"),
-        nullable=False,
-    )
-    max_qty: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2), nullable=True)
-    cur_qty: Mapped[Decimal] = mapped_column(
-        Numeric(10, 2), nullable=False, server_default="0"
-    )
-    min_price: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
-    pickup_mode: Mapped[str] = mapped_column(
-        Text, nullable=False, server_default="hub_pickup"
-    )
-    pickup_location: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="open")
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now()
-    )
+
+    group_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    listing_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("listings.listing_id", ondelete="CASCADE"), unique=True)
+    creator_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"))
+    max_qty: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2))
+    cur_qty: Mapped[Decimal] = mapped_column(Numeric(10, 2), server_default=text("0"))
+    min_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    pickup_mode: Mapped[str] = mapped_column(Text, server_default=text("'hub_pickup'"))
+    pickup_location: Mapped[Optional[str]] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, server_default=text("'open'"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class GroupSellMember(Base):
     __tablename__ = "group_sell_members"
 
-    group_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey("group_sell.group_id", ondelete="CASCADE"),
-        primary_key=True,
+    __table_args__ = (
+        CheckConstraint("committed_qty_kg > 0", name="ck_group_sell_members_committed_qty_kg"),
+        CheckConstraint("offered_min_price >= 0", name="ck_group_sell_members_offered_min_price"),
+        CheckConstraint("pickup_note IS NULL OR char_length(pickup_note) <= 500", name="ck_group_sell_members_pickup_note"),
+        CheckConstraint(f"status IN ({GROUP_MEMBER_STATUSES})", name="ck_group_sell_members_status"),
+        Index("ix_group_sell_members_farmer", "farmer_id"),
     )
-    farmer_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey("users.user_id", ondelete="RESTRICT"),
-        primary_key=True,
-    )
-    committed_qty_kg: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
-    offered_min_price: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
-    pickup_note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    status: Mapped[str] = mapped_column(
-        Text, nullable=False, server_default="requested"
-    )
-    joined_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now()
-    )
+
+    group_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("group_sell.group_id", ondelete="CASCADE"), primary_key=True)
+    farmer_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"), primary_key=True)
+    committed_qty_kg: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    offered_min_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    pickup_note: Mapped[Optional[str]] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, server_default=text("'requested'"))
+    joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class GroupBuy(Base):
     __tablename__ = "group_buy"
 
-    group_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, server_default=func.gen_random_uuid()
+    __table_args__ = (
+        CheckConstraint("max_qty IS NULL OR max_qty > 0", name="ck_group_buy_max_qty"),
+        CheckConstraint("cur_qty >= 0", name="ck_group_buy_cur_qty"),
+        CheckConstraint("max_price >= 0", name="ck_group_buy_max_price"),
+        CheckConstraint(f"pickup_mode IN ({PICKUP_MODES})", name="ck_group_buy_pickup_mode"),
+        CheckConstraint("pickup_location IS NULL OR char_length(pickup_location) <= 300", name="ck_group_buy_pickup_location"),
+        CheckConstraint(f"status IN ({GROUP_STATUSES})", name="ck_group_buy_status"),
+        Index("ix_group_buy_listing", "listing_id"),
+        Index("ix_group_buy_status_created", "status", text("created_at DESC")),
+        Index("ix_group_buy_creator", "creator_id"),
     )
-    listing_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey("listings.listing_id", ondelete="CASCADE"),
-        nullable=False,
-    )
-    creator_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey("users.user_id", ondelete="RESTRICT"),
-        nullable=False,
-    )
-    order_id: Mapped[Optional[uuid.UUID]] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey("orders.order_id", ondelete="SET NULL"),
-        nullable=True,
-        unique=True,
-    )
-    max_qty: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2), nullable=True)
-    cur_qty: Mapped[Decimal] = mapped_column(
-        Numeric(10, 2), nullable=False, server_default="0"
-    )
-    max_price: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
-    pickup_mode: Mapped[str] = mapped_column(
-        Text, nullable=False, server_default="hub_pickup"
-    )
-    pickup_location: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="open")
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now()
-    )
+
+    group_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    listing_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("listings.listing_id", ondelete="CASCADE"))
+    creator_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"))
+    order_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("orders.order_id", ondelete="SET NULL"), unique=True)
+    max_qty: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2))
+    cur_qty: Mapped[Decimal] = mapped_column(Numeric(10, 2), server_default=text("0"))
+    max_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    pickup_mode: Mapped[str] = mapped_column(Text, server_default=text("'hub_pickup'"))
+    pickup_location: Mapped[Optional[str]] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, server_default=text("'open'"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class GroupBuyMember(Base):
     __tablename__ = "group_buy_members"
 
-    group_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey("group_buy.group_id", ondelete="CASCADE"),
-        primary_key=True,
+    __table_args__ = (
+        CheckConstraint("qty_kg > 0", name="ck_group_buy_members_qty_kg"),
+        CheckConstraint("offered_max_price >= 0", name="ck_group_buy_members_offered_max_price"),
+        CheckConstraint("pickup_note IS NULL OR char_length(pickup_note) <= 500", name="ck_group_buy_members_pickup_note"),
+        CheckConstraint(f"status IN ({GROUP_MEMBER_STATUSES})", name="ck_group_buy_members_status"),
+        Index("ix_group_buy_members_buyer", "buyer_id"),
     )
-    buyer_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey("users.user_id", ondelete="RESTRICT"),
-        primary_key=True,
-    )
-    qty_kg: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
-    offered_max_price: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
-    pickup_note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    status: Mapped[str] = mapped_column(
-        Text, nullable=False, server_default="requested"
-    )
-    joined_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now()
-    )
+
+    group_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("group_buy.group_id", ondelete="CASCADE"), primary_key=True)
+    buyer_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"), primary_key=True)
+    qty_kg: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    offered_max_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    pickup_note: Mapped[Optional[str]] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, server_default=text("'requested'"))
+    joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class ListingPriceLimit(Base):
+    """The listing owner's own minimum price per kg (migration 007). Only that farmer sets it;
+    it never changes the listing's asking price."""
+
     __tablename__ = "listing_price_limits"
 
-    listing_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey("listings.listing_id", ondelete="CASCADE"),
-        primary_key=True,
+    __table_args__ = (
+        CheckConstraint("min_price_per_kg >= 0", name="ck_listing_price_limits_min_price_per_kg"),
     )
-    min_price_per_kg: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now()
-    )
+
+    listing_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("listings.listing_id", ondelete="CASCADE"), primary_key=True)
+    min_price_per_kg: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 # ==========================================================================
@@ -742,9 +755,10 @@ class DeliveryProgress(Base):
     __tablename__ = "delivery_progress"
 
     __table_args__ = (
-        CheckConstraint("progress_pct IN (0,25,50,75,100)", name="ck_delivery_progress_progress_pct"),
+        # migration 008 adds 10 ("Arrived at pickup") to the milestones of 000/004
+        CheckConstraint("progress_pct IN (0,10,25,50,75,100)", name="ck_delivery_progress_progress_pct"),
         # migration 004: each milestone once per job, always forward from the previous one
-        CheckConstraint("previous_pct IS NULL OR (previous_pct IN (0, 25, 50, 75) AND progress_pct > previous_pct)",
+        CheckConstraint("previous_pct IS NULL OR (previous_pct IN (0, 10, 25, 50, 75) AND progress_pct > previous_pct)",
                         name="ck_delivery_progress_previous_pct"),
         CheckConstraint("note IS NULL OR char_length(note) BETWEEN 1 AND 500", name="ck_delivery_progress_note_length"),
         Index("ux_delivery_progress_job_pct", "job_id", "progress_pct", unique=True),

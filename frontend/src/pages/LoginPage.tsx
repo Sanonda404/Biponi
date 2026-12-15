@@ -1,6 +1,5 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
 import { REGEXP_ONLY_DIGITS } from "input-otp";
 import {
   RecaptchaVerifier,
@@ -14,7 +13,6 @@ import {
   MessageSquareText,
   Phone,
   ShieldCheck,
-  Sprout,
 } from "lucide-react";
 
 import { auth } from "../lib/firebase";
@@ -30,7 +28,8 @@ import {
   InputOTPGroup,
   InputOTPSlot,
 } from "../components/ui/input-otp";
-import { LanguageSelect, useLanguage } from "../components/language-context";
+import { useLanguage } from "../components/language-context";
+import { AuthFrame } from "../components/shell/AuthFrame";
 import { field } from "../components/market-ui";
 
 const OTP_LENGTH = 6;
@@ -190,33 +189,14 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-secondary/40">
-      <header className="mx-auto flex w-full max-w-7xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
-        <Link
-          to="/login"
-          className="flex items-center gap-2.5 text-primary"
-          aria-label={t("Biponi home")}
-        >
-          <span className="flex size-10 items-center justify-center rounded-md bg-primary text-primary-foreground">
-            <Sprout className="size-6" />
-          </span>
-
-          <span className="font-display text-3xl font-bold">
-            {t("Biponi")}
-          </span>
-        </Link>
-
-        <LanguageSelect />
-      </header>
-
-      <main className="flex flex-1 items-center justify-center px-4 pb-16 pt-4">
-        <section className="w-full max-w-md rounded-lg border bg-card p-6 shadow-sm sm:p-8">
+    <AuthFrame showStory footnote="Farmers, buyers and drivers sign in with their mobile number.">
+        <section className="w-full sm:rounded-2xl sm:border sm:bg-card sm:p-8 sm:shadow-soft">
           <p className="mb-2 flex items-center gap-2 text-xs font-medium uppercase text-primary">
             <Leaf className="size-4" />
             {t("Fair farm prices, zero middlemen")}
           </p>
 
-          <h1 className="font-display text-3xl font-bold">
+          <h1 className="font-display text-3xl font-semibold tracking-tight">
             {t(step === "phone" ? "Sign in to Biponi" : "Verify OTP")}
           </h1>
 
@@ -375,11 +355,6 @@ export function LoginPage() {
           {/* Permanent reCAPTCHA container */}
           <div ref={recaptchaHost} id="recaptcha-container" />
         </section>
-      </main>
-
-      <p className="pb-6 text-center text-xs text-muted-foreground">
-        {t("Farmers, buyers and drivers sign in with their mobile number.")}
-      </p>
-    </div>
+    </AuthFrame>
   );
 }

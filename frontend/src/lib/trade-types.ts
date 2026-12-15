@@ -49,7 +49,8 @@ export type CommunityBadgeType = "trusted_farmer" | "trusted_buyer" | "reliable_
 export interface ListingRef {
   listing_id: string;
   crop: CropSummary;
-  grade: ListingGrade | null;
+  /** Not sent any more: the backend stopped mapping listings.grade (commit 15b348d). */
+  grade?: ListingGrade | null;
   asking_price_per_kg: Decimal;
   available_qty_kg: Decimal;
   /** Every quantity and price of this trade (offers, order, sample) is in this unit. */
@@ -272,7 +273,6 @@ export interface ListingCreateBody {
   description?: string | null;
   quantity_kg: Decimal;
   asking_price_per_kg: Decimal;
-  grade?: ListingGrade | null;
   harvest_date?: string | null;
   available_from?: string | null;
   expires_at?: string | null;

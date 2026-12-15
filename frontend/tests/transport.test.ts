@@ -123,7 +123,8 @@ const inProgress: TransportJobDetail = {
   negotiations: [],
   progress: [
     { progress_pct: 0, previous_pct: null, label: "Assigned", note: null, location: null, reported_at: "2026-12-13T05:00:00Z" },
-    { progress_pct: 25, previous_pct: 0, label: "Pickup completed", note: "Loaded 10 sacks", location: null, reported_at: "2026-12-14T03:00:00Z" },
+    { progress_pct: 10, previous_pct: 0, label: "Arrived at pickup", note: null, location: null, reported_at: "2026-12-14T02:30:00Z" },
+    { progress_pct: 25, previous_pct: 10, label: "Harvest picked up", note: "Loaded 10 sacks", location: null, reported_at: "2026-12-14T03:00:00Z" },
   ],
   permissions: { ...noPermissions, can_update_progress: true, next_progress_pct: 50 },
 };
@@ -131,14 +132,15 @@ const inProgress: TransportJobDetail = {
 // ---------------------------------------------------------------------------
 // helpers and validation (the server checks the same rules again)
 // ---------------------------------------------------------------------------
-test("milestones are the five fixed steps and the next action names the step", () => {
-  assert.deepEqual(fmt.PROGRESS_STEPS.map((s) => s.pct), [0, 25, 50, 75, 100]);
-  assert.equal(fmt.nextStepAction(50), "Mark 50%: In transit");
+test("milestones are the six recorded steps and the next action names what the driver did", () => {
+  assert.deepEqual(fmt.PROGRESS_STEPS.map((s) => s.pct), [0, 10, 25, 50, 75, 100]);
+  assert.equal(fmt.nextStepAction(10), "I have arrived at the pickup");
+  assert.equal(fmt.nextStepAction(50), "Heading to the buyer");
   assert.equal(fmt.nextStepAction(null), null);
   const timeline = fmt.milestoneTimeline(inProgress.progress);
-  assert.equal(timeline[1].reportedAt, "2026-12-14T03:00:00Z");
-  assert.equal(timeline[1].note, "Loaded 10 sacks");
-  assert.equal(timeline[2].reportedAt, null);
+  assert.equal(timeline[2].reportedAt, "2026-12-14T03:00:00Z");
+  assert.equal(timeline[2].note, "Loaded 10 sacks");
+  assert.equal(timeline[3].reportedAt, null);
 });
 
 test("the map caption never calls a straight line a route and never invents a location", () => {
@@ -238,11 +240,10 @@ test("every transport string has a Bangla translation", () => {
     ...["pending", "verified", "rejected", "suspended"].map(fmt.verificationLabel),
     ...fmt.VEHICLE_TYPES.map(fmt.vehicleLabel),
     fmt.vehicleLabel(null),
-    fmt.nextStepAction(25)!,
-    fmt.nextStepAction(100)!,
+    ...([10, 25, 50, 75, 100] as const).map((pct) => fmt.nextStepAction(pct)!),
   ];
   for (const label of labels) assert.notEqual(translate(label, "bn"), label, `untranslated: ${label}`);
-  assert.equal(translate("Mark 75%: Near destination", "bn"), "৭৫% চিহ্নিত করুন: গন্তব্যের কাছে");
+  assert.equal(translate("Arrived at destination", "bn"), "গন্তব্যে পৌঁছেছে");
   assert.match(translate("Straight-line distance: 151.2 km (not a road route)", "bn"), /সরলরেখায় দূরত্ব: ১৫১\.২ কিমি \(সড়কপথ নয়\)/);
   assert.equal(translate("This load is more than the vehicle can carry.", "bn"), "এই মাল গাড়ির বহন ক্ষমতার চেয়ে বেশি।");
 });
@@ -260,13 +261,17 @@ test("an open request shows its route, load and conditions but no driver", () =>
   assert.doesNotMatch(html, /Karim Mia/);
 });
 
-test("delivery status shows the fare, the driver and each milestone's time", () => {
+test("delivery status shows the fare, the driver and every stage with its time", () => {
   const html = render(h(DeliveryStatus, { job: inProgress, showDriver: true }));
   assert.match(html, /Karim Mia/);
   assert.match(html, /৳2,800/);
-  assert.match(html, /Pickup completed/);
-  assert.match(html, /Near destination/);
-  assert.match(html, /25%/);
+  for (const stage of ["Driver assigned", "Heading to pickup", "Arrived at pickup", "Harvest picked up", "Heading to buyer",
+    "Arrived at destination", "Delivered"]) {
+    assert.match(html, new RegExp(stage));
+  }
+  // The current stage is marked once; nothing after it is shown as reached.
+  assert.equal((html.match(/aria-current="step"/g) ?? []).length, 1);
+  assert.match(html, /aria-current="step"[^>]*>[\s\S]*?Harvest picked up/);
 });
 
 test("the requester sees accept, counter and decline; nothing more", () => {
@@ -302,8 +307,8 @@ test("a prospective driver gets the first-offer form", () => {
 test("the assigned driver is offered only the next milestone", () => {
   const html = render(h(DeliveryActions, { job: inProgress, onChange: noop }));
   const labels = buttons(html);
-  assert.ok(labels.some((label) => label.includes("Mark 50%: In transit")), labels.join(" | "));
-  assert.ok(!labels.some((label) => label.includes("75%") || label.includes("100%")), labels.join(" | "));
+  assert.ok(labels.some((label) => label.includes("Heading to the buyer")), labels.join(" | "));
+  assert.ok(!labels.some((label) => label.includes("Arrived at the destination") || label.includes("Mark as delivered")), labels.join(" | "));
   assert.ok(!labels.includes("Start delivery"));
 });
 

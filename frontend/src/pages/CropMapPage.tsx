@@ -140,7 +140,7 @@ export function CropMapPage() {
     <div lang="bn" className="crop-analysis min-h-screen bg-background">
       <CropMapHeader />
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
         <CropMapControls
           crop={crop}
           setCrop={setCrop}
@@ -209,7 +209,7 @@ export function CropMapPage() {
             role={role}
           />
         )}
-      </main>
+      </div>
     </div>
   );
 }

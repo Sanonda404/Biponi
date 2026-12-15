@@ -58,7 +58,7 @@ class UserCreate(BaseModel):
     preferred_language: Language | None = Language.BN
     has_smartphone: bool | None = False
     union_id: int | None = None
-    upazila_id : int
+    upazila_id: int
 
 
 class User(BaseModel):
@@ -70,8 +70,9 @@ class User(BaseModel):
     role: UserRole
     preferred_language: Language | None = None
     has_smartphone: bool | None = None
-    upazila_id : int
     union_id: int | None = None
+    # NULL on accounts created before migration 007 added users.upazila_id.
+    upazila_id: int | None = None
     is_verified: bool | None = None
     avg_rating: Decimal | None = None
     created_at: datetime
@@ -176,7 +177,8 @@ class _RegistrationBase(BaseModel):
     preferred_language: Language = Language.BN
     has_smartphone: bool = True
     union_id: int | None = Field(None, gt=0)
-    upazila_id : int
+    # Required: the database id of the user's upazila (checked against the union, if any).
+    upazila_id: int = Field(gt=0)
 
 
 class FarmerRegistration(_RegistrationBase):
@@ -221,7 +223,7 @@ class UserUpdate(BaseModel):
     full_name: TrimmedStr | None = Field(None, min_length=2, max_length=120)
     preferred_language: Language | None = None
     has_smartphone: bool | None = None
-    upazila_id : int | None = None
+    upazila_id: int | None = Field(None, gt=0)
     union_id: int | None = Field(None, gt=0)
 
 

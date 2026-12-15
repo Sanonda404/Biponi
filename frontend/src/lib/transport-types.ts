@@ -12,8 +12,8 @@ export type VehicleType = "pickup" | "mini_truck" | "truck" | "van";
 export type JobStatus = "open" | "assigned" | "in_progress" | "completed" | "cancelled";
 export type TransportOfferStatus = "pending" | "countered" | "accepted" | "rejected" | "withdrawn" | "cancelled";
 export type VerificationStatus = "pending" | "verified" | "rejected" | "suspended";
-export type ProgressPct = 0 | 25 | 50 | 75 | 100;
-export type NextProgressPct = 25 | 50 | 75 | 100;
+export type ProgressPct = 0 | 10 | 25 | 50 | 75 | 100;
+export type NextProgressPct = 10 | 25 | 50 | 75 | 100;
 export type Relation = "buyer" | "farmer" | "driver" | "prospective_driver";
 export type DriverBlocker = "profile" | "verification" | "availability" | "vehicle_type" | "vehicle_reg_no" | "capacity_kg";
 

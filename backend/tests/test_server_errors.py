@@ -33,7 +33,7 @@ def test_unexpected_errors_keep_cors_headers_and_hide_details(fake_verifier):
         app.dependency_overrides.pop(get_db, None)
     assert response.status_code == 500
     assert response.headers.get("access-control-allow-origin") == origin
-    assert response.json() == {"detail": SERVER_ERROR}
+    assert response.json() == {"detail": SERVER_ERROR, "code": "SERVER_ERROR"}
     assert "official_production_stats" not in response.text
 
 
@@ -70,7 +70,7 @@ def test_schema_behind_the_code_is_a_clear_503_not_a_generic_500(fake_verifier, 
         app.dependency_overrides.pop(get_db, None)
     assert response.status_code == 503
     assert response.headers.get("access-control-allow-origin") == origin
-    assert response.json() == {"detail": DATABASE_OUTDATED}
+    assert response.json() == {"detail": DATABASE_OUTDATED, "code": "DATABASE_OUTDATED"}
     assert "verified_at" not in response.text  # schema details stay in the server log
     assert "missing column" in caplog.text and "verified_at" in caplog.text
 

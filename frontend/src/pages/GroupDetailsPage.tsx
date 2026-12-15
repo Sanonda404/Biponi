@@ -10,17 +10,18 @@ export function GroupDealDetailPage() {
 
   const currentUserId =
     authState.status === "authenticated" ? authState.user.user_id : null;
-  const isFarmer =
-    authState.status === "authenticated" && authState.user.role === "farmer";
+  const role = authState.status === "authenticated" ? authState.user.role : null;
 
   const dealMode: GroupDealMode = mode === "buy" ? "buy" : "sell";
+  // Farmers join selling groups, buyers join buying groups (the server enforces the same).
+  const canJoin = dealMode === "sell" ? role === "farmer" : role === "buyer";
 
   return (
     <TradePageFrame
       title={dealMode === "sell" ? "Group Sell Pool Details" : "Group Buy Pool Details"}
       back={{
         to: "/group-deals",
-        label: isFarmer ? "Back to group deals" : "Back to group deals",
+        label: "Back to group deals",
       }}
     >
       {groupId ? (
@@ -28,6 +29,7 @@ export function GroupDealDetailPage() {
           mode={dealMode}
           groupId={groupId}
           currentUserId={currentUserId}
+          canJoin={canJoin}
         />
       ) : null}
     </TradePageFrame>

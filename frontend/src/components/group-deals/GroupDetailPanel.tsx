@@ -22,11 +22,13 @@ import type {
   GroupBuyMemberOut,
   GroupBuyPreviewOut,
   GroupDealMode,
+  GroupMemberAction,
   GroupMemberStatus,
   GroupSellDetailOut,
   GroupSellMemberOut,
   GroupSellPreviewOut,
   GroupStatus,
+  NearMember,
   PickupMode,
 } from "../../types/groupDeals";
 import { PickupBadge, QuantityProgressBar } from "./GroupDealCards";
@@ -35,16 +37,22 @@ interface GroupDetailPanelProps {
   mode: GroupDealMode;
   groupId: string;
   currentUserId: string | null;
+  /** Whether the signed-in user has the role that can join (farmers: selling, buyers: buying). */
+  canJoin?: boolean;
   onUpdated?: () => void;
 }
 
+// The creator moves a group open <-> closed, or ends it (fulfilled, cancelled). The server
+// enforces the same steps; ended groups cannot change at all.
+const NEXT_GROUP_STATUSES: Record<string, GroupStatus[]> = {
+  open: ["open", "closed", "fulfilled", "cancelled"],
+  closed: ["closed", "open", "fulfilled", "cancelled"],
+};
+
 const MEMBER_STATUS_BADGE: Record<GroupMemberStatus, string> = {
-  invited:
-    "bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30",
-  requested:
-    "bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30",
-  joined:
-    "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30",
+  invited: "bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30",
+  requested: "bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30",
+  joined: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30",
   declined: "bg-destructive/15 text-destructive border-destructive/30",
   withdrawn: "bg-muted text-muted-foreground border-border",
 };
@@ -53,6 +61,7 @@ export function GroupDetailPanel({
   mode,
   groupId,
   currentUserId,
+  canJoin = true,
   onUpdated,
 }: GroupDetailPanelProps) {
   const { t, language } = useLanguage();
@@ -74,26 +83,32 @@ export function GroupDetailPanel({
   const [pickupLocation, setPickupLocation] = useState("");
   const [savingGroup, setSavingGroup] = useState(false);
 
-  // Join / Rejoin request form
+  // Join / Rejoin request form (Non-creator or creator adding commitment)
   const [reqQty, setReqQty] = useState("");
   const [reqPriceLimit, setReqPriceLimit] = useState("");
   const [reqPickupNote, setReqPickupNote] = useState("");
   const [submittingRequest, setSubmittingRequest] = useState(false);
   const [rejoinMode, setRejoinMode] = useState(false);
 
-  // Invite form via phone number (Creator)
+  // Invite form (Creator)
+  const [inviteUserId, setInviteUserId] = useState("");
   const [invitePhone, setInvitePhone] = useState("");
+  // Invite someone from "near you" or by a phone number you already have (null: the default).
+  const [inviteByChoice, setInviteBy] = useState<"near" | "phone" | null>(null);
   const [inviteQty, setInviteQty] = useState("");
   const [invitePriceLimit, setInvitePriceLimit] = useState("");
   const [inviteNote, setInviteNote] = useState("");
   const [submittingInvite, setSubmittingInvite] = useState(false);
 
+  // People near the creator, to invite (loaded when the invite form shows)
+  const [nearby, setNearby] = useState<NearMember[] | null>(null);
+  const [nearbyError, setNearbyError] = useState("");
+  const inviteBy = inviteByChoice ?? (nearby && nearby.length > 0 ? "near" : "phone");
+
   // Preview state
   const [previewTargetId, setPreviewTargetId] = useState<string | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
-  const [sellPreview, setSellPreview] = useState<GroupSellPreviewOut | null>(
-    null,
-  );
+  const [sellPreview, setSellPreview] = useState<GroupSellPreviewOut | null>(null);
   const [buyPreview, setBuyPreview] = useState<GroupBuyPreviewOut | null>(null);
 
   // Member status mutation state
@@ -116,7 +131,7 @@ export function GroupDetailPanel({
         if (signal?.aborted) return;
         setDetail(data);
         setGroupStatus((data.status as GroupStatus) ?? "open");
-        setMaxQtyInput(String(data.max_qty ?? ""));
+        setMaxQtyInput(data.max_qty == null ? "" : String(data.max_qty));
         setPickupMode((data.pickup_mode as PickupMode) ?? "hub_pickup");
         setPickupLocation(data.pickup_location ?? "");
       } catch (err) {
@@ -160,7 +175,30 @@ export function GroupDetailPanel({
     );
   }, [detail, currentUserId, isSell]);
 
-  async function runPreview(candidatePrice: string | number, targetId: string) {
+  // The creator invites from people with the same role in their district.
+  const inviteOpen = isCreator && detail?.status === "open";
+  useEffect(() => {
+    if (!inviteOpen) return;
+    const controller = new AbortController();
+    setNearbyError("");
+    groupDealsApi
+      .nearMembers("district", controller.signal)
+      .then((people) => {
+        if (!controller.signal.aborted) setNearby(people);
+      })
+      .catch((err) => {
+        if (controller.signal.aborted) return;
+        setNearby([]);
+        setNearbyError(getApiErrorMessage(err, "Could not load people near you."));
+      });
+    return () => controller.abort();
+  }, [inviteOpen]);
+
+  async function runPreview(
+    candidatePrice: string | number,
+    targetId: string,
+    candidateQty?: string | number | null,
+  ) {
     setPreviewLoading(true);
     setPreviewTargetId(targetId);
     setSellPreview(null);
@@ -172,12 +210,16 @@ export function GroupDetailPanel({
         const res = await groupDealsApi.previewGroupSellJoin(
           groupId,
           candidatePrice,
+          undefined,
+          candidateQty,
         );
         setSellPreview(res);
       } else {
         const res = await groupDealsApi.previewGroupBuyJoin(
           groupId,
           candidatePrice,
+          undefined,
+          candidateQty,
         );
         setBuyPreview(res);
       }
@@ -257,12 +299,14 @@ export function GroupDetailPanel({
   async function handleInviteMember(e: FormEvent) {
     e.preventDefault();
     if (submittingInvite) return;
-    const cleanPhone = invitePhone.trim();
-    if (!cleanPhone) {
-      setError(t("Enter a phone number to invite."));
+    const byPhone = inviteBy === "phone";
+    const phone = invitePhone.trim();
+    if (byPhone ? !phone : !inviteUserId) {
+      setError(t(byPhone ? "Enter a phone number to invite." : "Choose someone to invite."));
       return;
     }
-
+    // Exactly one of the two identifies the person; the server checks their role.
+    const who = byPhone ? { phone_number: phone } : null;
     setSubmittingInvite(true);
     setError("");
     setNotice("");
@@ -270,19 +314,20 @@ export function GroupDetailPanel({
     try {
       if (isSell) {
         await groupDealsApi.inviteToGroupSell(groupId, {
-          phone_number: cleanPhone,
+          ...(who ?? { farmer_id: inviteUserId }),
           committed_qty_kg: inviteQty.trim(),
           offered_min_price: invitePriceLimit.trim(),
           pickup_note: inviteNote.trim() || null,
         });
       } else {
         await groupDealsApi.inviteToGroupBuy(groupId, {
-          phone_number: cleanPhone,
+          ...(who ?? { buyer_id: inviteUserId }),
           qty_kg: inviteQty.trim(),
           offered_max_price: invitePriceLimit.trim(),
           pickup_note: inviteNote.trim() || null,
         });
       }
+      setInviteUserId("");
       setInvitePhone("");
       setInviteQty("");
       setInvitePriceLimit("");
@@ -299,7 +344,7 @@ export function GroupDetailPanel({
 
   async function handleUpdateMemberStatus(
     memberId: string,
-    nextStatus: GroupMemberStatus,
+    nextStatus: GroupMemberAction,
     openRejoinAfter = false,
   ) {
     if (actingMemberId) return;
@@ -334,9 +379,7 @@ export function GroupDetailPanel({
         }
         setRejoinMode(true);
         setNotice(
-          t(
-            "Commitment withdrawn. Update your quantity or price limit below and rejoin.",
-          ),
+          t("Commitment withdrawn. Update your quantity or price limit below and rejoin."),
         );
       } else {
         setNotice(t("Member status updated."));
@@ -350,19 +393,28 @@ export function GroupDetailPanel({
 
   if (loading) {
     return (
-      <div className="flex min-h-[30vh] items-center justify-center">
-        <Loader2 className="size-6 animate-spin text-primary" />
+      <div className="space-y-4" aria-busy="true" aria-label={t("Loading group deal…")}>
+        <div className="h-40 animate-pulse rounded-xl border bg-muted/50 motion-reduce:animate-none" />
+        <div className="h-28 animate-pulse rounded-xl border bg-muted/40 motion-reduce:animate-none" />
       </div>
     );
   }
 
   if (!detail) {
     return (
-      <div className="rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground">
-        {error ? t(error) : t("Group deal not found.")}
+      <div className="space-y-3 rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground" role={error ? "alert" : undefined}>
+        <p>{error ? t(error) : t("Group deal not found.")}</p>
+        {error && (
+          <Button type="button" variant="outline" size="sm" onClick={() => void fetchDetail(false)}>
+            <RefreshCw className="size-4" />
+            {t("Try again")}
+          </Button>
+        )}
       </div>
     );
   }
+
+  const finished = detail.status === "fulfilled" || detail.status === "cancelled";
 
   const groupPriceLimit = isSell
     ? (detail as GroupSellDetailOut).min_price
@@ -388,7 +440,7 @@ export function GroupDetailPanel({
               )}
             </div>
             <h2 className="mt-1.5 text-xl font-bold">
-              {t(isSell ? "Group Sell Pool" : "Group Buy Pool")}
+              {t("Pool")} #{detail.group_id.slice(0, 8)}
             </h2>
           </div>
 
@@ -397,8 +449,8 @@ export function GroupDetailPanel({
               <span className="block text-[11px] text-muted-foreground">
                 {t(
                   isSell
-                    ? "Group floor (highest joined min)"
-                    : "Group ceiling (lowest joined max)",
+                    ? "Creator's minimum price"
+                    : "Creator's maximum price",
                 )}
               </span>
               <strong className="text-lg font-bold text-primary">
@@ -414,24 +466,26 @@ export function GroupDetailPanel({
               onClick={() => void fetchDetail(true)}
             >
               <RefreshCw
-                className={`size-4 ${refreshing ? "animate-spin" : ""}`}
+                className={`size-4 ${refreshing ? "animate-spin motion-reduce:animate-none" : ""}`}
+                aria-hidden="true"
               />
+              <span className="sr-only">{t("Refresh")}</span>
             </Button>
           </div>
         </div>
 
-        <QuantityProgressBar curQty={detail.cur_qty} maxQty={String(detail.max_qty??"")} />
+        <QuantityProgressBar curQty={String(detail.cur_qty)} maxQty={detail.max_qty == null ? null : String(detail.max_qty)} />
 
         <PickupBadge
           pickupMode={detail.pickup_mode}
-          pickupLocation={String(detail.pickup_location ?? "")}
+          pickupLocation={detail.pickup_location ?? null}
         />
 
         <p className="text-xs text-muted-foreground">
           {t(
             isSell
-              ? "The highest joined farmer minimum sets the group floor, which can lift the listing's asking price."
-              : "The lowest joined buyer maximum caps the deal price for the group.",
+              ? "The highest minimum price among joined farmers is the group floor. The listing's asking price never changes by itself: only the listing's farmer changes it."
+              : "The lowest maximum price among joined buyers is the group ceiling. The listing's asking price never changes by itself.",
           )}
         </p>
       </section>
@@ -454,32 +508,37 @@ export function GroupDetailPanel({
         </p>
       )}
 
-      {/* Pre-approval / Candidate Preview Warning Banner */}
+      {/* Join preview: computed by the server; it never changes the listing's price */}
       {sellPreview && (
         <section
           role="status"
-          className={`rounded-xl border p-4 text-xs ${
-            sellPreview.asking_will_rise
+          className={`animate-in fade-in-0 rounded-xl border p-4 text-xs motion-reduce:animate-none ${
+            sellPreview.floor_above_asking || sellPreview.exceeds_max_qty
               ? "border-amber-500/50 bg-amber-500/10 text-amber-950 dark:text-amber-200"
               : "border-primary/30 bg-primary/5"
           }`}
         >
           <div className="flex items-start gap-2">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" />
+            {sellPreview.floor_above_asking || sellPreview.exceeds_max_qty ? (
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden="true" />
+            ) : (
+              <Check className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+            )}
             <div className="space-y-1">
               <p className="font-semibold">
-                {sellPreview.asking_will_rise
-                  ? t(
-                      "Warning: Approving this member will raise the listing asking price!",
-                    )
-                  : t("Join preview: Listing asking price will not rise.")}
+                {sellPreview.floor_above_asking
+                  ? t("This minimum is above the listing's asking price. The price will not change automatically.")
+                  : t("This minimum fits the listing's asking price.")}
               </p>
               <p>
-                {t("Group floor")}: ৳{sellPreview.current_group_min ?? "—"} → ৳
-                {sellPreview.new_group_min ?? "—"} · {t("Listing asking")}: ৳
-                {sellPreview.current_asking ?? "—"} → ৳
-                {sellPreview.new_asking ?? "—"}
+                {t("Group floor")}: ৳{sellPreview.current_group_min} → ৳{sellPreview.new_group_min} ·{" "}
+                {t("Listing asking price")}: ৳{sellPreview.asking_price}
               </p>
+              <p>
+                {t("Group quantity")}: {sellPreview.current_qty} → {sellPreview.new_qty} {t("kg")}
+                {sellPreview.max_qty ? ` / ${sellPreview.max_qty} ${t("kg")}` : ""}
+              </p>
+              {sellPreview.exceeds_max_qty && <p className="font-medium">{t("This would pass the group's maximum quantity.")}</p>}
             </div>
           </div>
         </section>
@@ -488,26 +547,34 @@ export function GroupDetailPanel({
       {buyPreview && (
         <section
           role="status"
-          className={`rounded-xl border p-4 text-xs ${
-            buyPreview.order_price_conflict
-              ? "border-destructive/50 bg-destructive/10 text-destructive"
+          className={`animate-in fade-in-0 rounded-xl border p-4 text-xs motion-reduce:animate-none ${
+            buyPreview.order_price_conflict || buyPreview.exceeds_max_qty || buyPreview.exceeds_available
+              ? "border-amber-500/50 bg-amber-500/10 text-amber-950 dark:text-amber-200"
               : "border-primary/30 bg-primary/5"
           }`}
         >
           <div className="flex items-start gap-2">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+            {buyPreview.order_price_conflict || buyPreview.exceeds_max_qty || buyPreview.exceeds_available ? (
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden="true" />
+            ) : (
+              <Check className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+            )}
             <div className="space-y-1">
               <p className="font-semibold">
                 {buyPreview.order_price_conflict
-                  ? t(
-                      "Price conflict: This buyer's maximum price is below the active order/listing threshold!",
-                    )
-                  : t("Join preview: Compatible with current group ceiling.")}
+                  ? t("The listing's asking price is above this group ceiling. The price will not change automatically.")
+                  : t("The listing's asking price fits this group ceiling.")}
               </p>
               <p>
-                {t("Group ceiling")}: ৳{buyPreview.current_group_max ?? "—"} → ৳
-                {buyPreview.new_group_max ?? "—"}
+                {t("Group ceiling")}: ৳{buyPreview.current_group_max} → ৳{buyPreview.new_group_max} ·{" "}
+                {t("Listing asking price")}: ৳{buyPreview.asking_price}
               </p>
+              <p>
+                {t("Group quantity")}: {buyPreview.current_qty} → {buyPreview.new_qty} {t("kg")}
+                {buyPreview.max_qty ? ` / ${buyPreview.max_qty} ${t("kg")}` : ""}
+              </p>
+              {buyPreview.exceeds_max_qty && <p className="font-medium">{t("This would pass the group's maximum quantity.")}</p>}
+              {buyPreview.exceeds_available && <p className="font-medium">{t("This would pass the listing's available quantity.")}</p>}
             </div>
           </div>
         </section>
@@ -516,6 +583,7 @@ export function GroupDetailPanel({
       {/* CREATOR VIEW */}
       {isCreator ? (
         <div className="space-y-6">
+          {/* Creator: All Member Rows */}
           <section className="space-y-3 rounded-xl border bg-card p-5 shadow-xs">
             <h3 className="text-base font-semibold">
               {t("Pool members")} ({detail.members.length})
@@ -537,16 +605,9 @@ export function GroupDetailPanel({
                   const privateLimit = isSell
                     ? (member as GroupSellMemberOut).offered_min_price
                     : (member as GroupBuyMemberOut).offered_max_price;
-                  const mStatus = (member.status ??
-                    "requested") as GroupMemberStatus;
+                  const mStatus = (member.status ?? "requested") as GroupMemberStatus;
                   const badgeStyle =
-                    MEMBER_STATUS_BADGE[mStatus] ??
-                    MEMBER_STATUS_BADGE.requested;
-
-                  const displayName =
-                    member.full_name?.trim() ||
-                    member.phone_number?.trim() ||
-                    t("Member");
+                    MEMBER_STATUS_BADGE[mStatus] ?? MEMBER_STATUS_BADGE.requested;
 
                   return (
                     <div
@@ -556,13 +617,18 @@ export function GroupDetailPanel({
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-semibold text-foreground">
-                            {displayName}
+                            {memberId === currentUserId
+                              ? t("You (creator)")
+                              : member.full_name?.trim() || member.phone_number?.trim() || t("Member")}
                           </span>
-                          {member.phone_number && (
-                            <span className="inline-flex items-center gap-1 text-muted-foreground">
-                              <Phone className="size-3" />
+                          {memberId !== currentUserId && member.phone_number && (
+                            <a
+                              href={`tel:${member.phone_number}`}
+                              className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground"
+                            >
+                              <Phone className="size-3" aria-hidden />
                               {member.phone_number}
-                            </span>
+                            </a>
                           )}
                           <span
                             className={`rounded-full border px-2 py-0.5 font-medium capitalize ${badgeStyle}`}
@@ -606,9 +672,7 @@ export function GroupDetailPanel({
                             variant="outline"
                             size="sm"
                             disabled={previewLoading}
-                            onClick={() =>
-                              void runPreview(privateLimit, memberId)
-                            }
+                            onClick={() => void runPreview(privateLimit, memberId, qty)}
                           >
                             {previewLoading && previewTargetId === memberId ? (
                               <Loader2 className="size-3.5 animate-spin" />
@@ -648,6 +712,27 @@ export function GroupDetailPanel({
                           </Button>
                         </div>
                       )}
+
+                      {memberId !== currentUserId && (mStatus === "joined" || mStatus === "invited") && !finished && (
+                        <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-2.5">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={actingMemberId === memberId}
+                            onClick={() =>
+                              void handleUpdateMemberStatus(memberId, mStatus === "joined" ? "declined" : "withdrawn")
+                            }
+                          >
+                            {actingMemberId === memberId ? (
+                              <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" />
+                            ) : (
+                              <X className="size-3.5" />
+                            )}
+                            {t(mStatus === "joined" ? "Remove from group" : "Take back invitation")}
+                          </Button>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -655,7 +740,7 @@ export function GroupDetailPanel({
             )}
           </section>
 
-          {/* Creator: Invite Member by Phone Number */}
+          {/* Creator: Invite Member Form */}
           {detail.status === "open" && (
             <section className="rounded-xl border bg-card p-5 shadow-xs">
               <h3 className="mb-3 flex items-center gap-1.5 text-base font-semibold">
@@ -665,17 +750,58 @@ export function GroupDetailPanel({
 
               <form onSubmit={handleInviteMember} className="space-y-3">
                 <div className="grid gap-3 sm:grid-cols-3">
-                  <label className="block text-xs font-medium">
-                    {t(isSell ? "Farmer phone number" : "Buyer phone number")}
-                    <input
-                      required
-                      type="tel"
-                      value={invitePhone}
-                      onChange={(e) => setInvitePhone(e.target.value)}
-                      placeholder="017XXXXXXXX"
-                      className={`${field} mt-1`}
-                    />
-                  </label>
+                  <div className="space-y-1.5 text-xs font-medium sm:col-span-3">
+                    <div role="radiogroup" aria-label={t("Invite by")} className="inline-flex rounded-md border bg-muted/60 p-0.5">
+                      {(["near", "phone"] as const).map((method) => (
+                        <button
+                          key={method}
+                          type="button"
+                          role="radio"
+                          aria-checked={inviteBy === method}
+                          onClick={() => setInviteBy(method)}
+                          className={`h-8 rounded px-3 text-xs font-medium transition-colors ${
+                            inviteBy === method ? "bg-card text-foreground shadow-soft" : "text-muted-foreground hover:text-foreground"
+                          }`}
+                        >
+                          {t(method === "near" ? (isSell ? "Farmer near you" : "Buyer near you") : "Phone number")}
+                        </button>
+                      ))}
+                    </div>
+                    {inviteBy === "near" ? (
+                      <label className="block">
+                        <span className="sr-only">{t(isSell ? "Farmer near you" : "Buyer near you")}</span>
+                        <select
+                          value={inviteUserId}
+                          disabled={nearby === null || nearby.length === 0}
+                          onChange={(e) => setInviteUserId(e.target.value)}
+                          className={field}
+                        >
+                          <option value="">
+                            {t(nearby === null ? "Loading…" : nearby.length === 0 ? "Nobody near you yet" : "Choose…")}
+                          </option>
+                          {(nearby ?? []).map((person) => (
+                            <option key={person.user_id} value={person.user_id}>
+                              {person.full_name}
+                            </option>
+                          ))}
+                        </select>
+                        {nearbyError && <span className="mt-1 block text-[11px] text-destructive">{t(nearbyError)}</span>}
+                      </label>
+                    ) : (
+                      <label className="block">
+                        <span className="sr-only">{t(isSell ? "Farmer phone number" : "Buyer phone number")}</span>
+                        <input
+                          type="tel"
+                          inputMode="tel"
+                          autoComplete="off"
+                          value={invitePhone}
+                          onChange={(e) => setInvitePhone(e.target.value)}
+                          placeholder="017XXXXXXXX"
+                          className={field}
+                        />
+                      </label>
+                    )}
+                  </div>
 
                   <label className="block text-xs font-medium">
                     {t("Quantity (kg)")}
@@ -727,7 +853,7 @@ export function GroupDetailPanel({
                       type="button"
                       variant="outline"
                       disabled={!invitePriceLimit || previewLoading}
-                      onClick={() => void runPreview(invitePriceLimit, "invite")}
+                      onClick={() => void runPreview(invitePriceLimit, "invite", inviteQty)}
                     >
                       <Eye className="size-4" />
                       {t("Run Join Preview")}
@@ -743,6 +869,11 @@ export function GroupDetailPanel({
           )}
 
           {/* Creator: Group Controls */}
+          {finished ? (
+            <p className="rounded-xl border bg-muted/40 p-4 text-sm text-muted-foreground">
+              {t("This group is finished and can no longer be changed.")}
+            </p>
+          ) : (
           <section className="rounded-xl border bg-card p-5 shadow-xs">
             <h3 className="mb-3 text-base font-semibold">
               {t("Pool settings & pickup controls")}
@@ -759,11 +890,17 @@ export function GroupDetailPanel({
                     }
                     className={`${field} mt-1`}
                   >
-                    <option value="open">{t("open")}</option>
-                    <option value="closed">{t("closed")}</option>
-                    <option value="fulfilled">{t("fulfilled")}</option>
-                    <option value="cancelled">{t("cancelled")}</option>
+                    {(NEXT_GROUP_STATUSES[detail.status] ?? [detail.status as GroupStatus]).map((value) => (
+                      <option key={value} value={value}>
+                        {t(value)}
+                      </option>
+                    ))}
                   </select>
+                  {(groupStatus === "fulfilled" || groupStatus === "cancelled") && groupStatus !== detail.status && (
+                    <span className="mt-1 block text-[11px] text-amber-700 dark:text-amber-300">
+                      {t("A fulfilled or cancelled group cannot be reopened.")}
+                    </span>
+                  )}
                 </label>
 
                 <label className="block text-xs font-medium">
@@ -818,9 +955,10 @@ export function GroupDetailPanel({
               </Button>
             </form>
           </section>
+          )}
         </div>
       ) : (
-        /* NON-CREATOR MEMBER / VISITOR VIEW */
+        /* NON-CREATOR MEMBER / VISITOR VIEW (Private limits of others are NEVER shown) */
         <div className="space-y-6">
           {myMemberRow && (
             <section className="space-y-3 rounded-xl border bg-card p-5 shadow-xs">
@@ -880,6 +1018,7 @@ export function GroupDetailPanel({
                 </p>
               )}
 
+              {/* Invited Highlight Banner */}
               {myMemberRow.status === "invited" && currentUserId && (
                 <div className="rounded-lg border border-blue-500/40 bg-blue-500/10 p-4">
                   <p className="text-sm font-semibold text-blue-900 dark:text-blue-200">
@@ -918,6 +1057,25 @@ export function GroupDetailPanel({
                 </div>
               )}
 
+              {myMemberRow.status === "requested" && currentUserId && !finished && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/40 p-3.5 text-xs">
+                  <span className="text-muted-foreground">
+                    {t("Waiting for the group creator to approve your request.")}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={actingMemberId === currentUserId}
+                    onClick={() => void handleUpdateMemberStatus(currentUserId, "withdrawn")}
+                  >
+                    <X className="size-3.5" />
+                    {t("Withdraw request")}
+                  </Button>
+                </div>
+              )}
+
+              {/* Locked Commitment Feedback while status === 'joined' */}
               {myMemberRow.status === "joined" && currentUserId && (
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/40 p-3.5 text-xs">
                   <div className="flex items-center gap-2 text-muted-foreground">
@@ -949,7 +1107,8 @@ export function GroupDetailPanel({
             </section>
           )}
 
-          {detail.status === "open" &&
+          {/* Request to Join / Rejoin Form */}
+          {detail.status === "open" && canJoin &&
             (!myMemberRow ||
               rejoinMode ||
               myMemberRow.status === "withdrawn" ||
@@ -1014,7 +1173,7 @@ export function GroupDetailPanel({
                       type="button"
                       variant="outline"
                       disabled={!reqPriceLimit || previewLoading}
-                      onClick={() => void runPreview(reqPriceLimit, "self")}
+                      onClick={() => void runPreview(reqPriceLimit, "self", reqQty)}
                     >
                       <Eye className="size-4" />
                       {t("Run Join Preview")}

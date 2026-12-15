@@ -401,7 +401,9 @@ def test_buyer_sees_unit_description_and_ordered_photos(api, storage):
     page = call(client, "GET", "/api/listings", B, params={"q": "ফুলকপি", "category": "vegetable", "district_id": 10})
     card, = page.json()["items"]
     assert card["selling_unit"] == "piece" and card["description"].startswith("তাজা ফুলকপি")
-    assert card["farmer"] == {"full_name": "Rahima Khatun", "is_verified": True, "avg_rating": None}
+    # Identity verification and community reputation (Milestone 7) are separate fields.
+    assert card["farmer"] == {"full_name": "Rahima Khatun", "is_verified": True, "avg_rating": None,
+                              "review_count": 0, "community_badges": []}
     detail = call(client, "GET", f"/api/listings/{listing_id}", B).json()
     assert [p["media_id"] for p in detail["photos"]] == ids[::-1]
     assert card["photo_url"] == detail["photos"][0]["url"]  # the cover is the first photo
@@ -489,9 +491,10 @@ def test_dashboard_create_body_is_accepted(api):
     assert listing["status"] == "active" and listing["created_at"] and listing["expires_at"]
     # and the Milestone 4 fields come with it
     assert (listing["selling_unit"], listing["description"], listing["photos"]) == ("kg", None, [])
-    row = scalar(engine, "SELECT farmer_id::text || ':' || created_via || ':' || selling_unit FROM listings"
+    # created_via is no longer mapped (commit 15b348d), so only the owner and unit are checked.
+    row = scalar(engine, "SELECT farmer_id::text || ':' || selling_unit FROM listings"
                          f" WHERE listing_id = '{listing['listing_id']}'")
-    assert row == f"{FARMER}:app:kg"
+    assert row == f"{FARMER}:kg"
 
     # buyers find it straight away
     card, = call(client, "GET", "/api/listings", B, params={"q": "guava"}).json()["items"]

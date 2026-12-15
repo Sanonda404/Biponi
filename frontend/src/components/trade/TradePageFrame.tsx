@@ -1,43 +1,32 @@
 import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
 import { useLanguage } from "../language-context";
 import { cn } from "../../lib/utils";
 import { BuyerShell } from "../buyer/BuyerShell";
+import { PageHeader } from "../kit/PageHeader";
 
-/** Title, back link and page width shared by the trade pages; navigation comes from BuyerShell (role-aware). */
+/** Title, back link and page width shared by the trade pages; navigation comes from the app shell. */
 export function TradePageFrame({
   title,
   back,
   actions,
+  description,
   children,
 }: {
   title: string;
   back?: { to: string; label: string };
   actions?: ReactNode;
+  description?: string;
   children: ReactNode;
 }) {
   const { t } = useLanguage();
-  const mainContent = (
-    <main className="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6 sm:py-6">
-      {back && (
-        <Link
-          to={back.to}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline"
-        >
-          <ArrowLeft className="size-4" />
-          {t(back.label)}
-        </Link>
-      )}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="font-display text-2xl font-bold sm:text-3xl">{t(title)}</h1>
-        {actions}
+  return (
+    <BuyerShell>
+      <div className="mx-auto max-w-6xl space-y-6 px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
+        <PageHeader title={t(title)} back={back} actions={actions} description={description ? t(description) : undefined} />
+        {children}
       </div>
-      {children}
-    </main>
+    </BuyerShell>
   );
-
-  return <BuyerShell>{mainContent}</BuyerShell>;
 }
 
 /** Filter chips that write ?status= in the URL. */
@@ -54,7 +43,7 @@ export function StatusChips<S extends string>({
 }) {
   const { t } = useLanguage();
   return (
-    <div role="group" aria-label={t(label)} className="flex flex-wrap gap-2">
+    <div role="group" aria-label={t(label)} className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
       {options.map((option) => {
         const active = option.value === value;
         return (
@@ -64,10 +53,10 @@ export function StatusChips<S extends string>({
             aria-pressed={active}
             onClick={() => onChange(option.value)}
             className={cn(
-              "rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors",
+              "h-9 shrink-0 rounded-full border px-3.5 text-sm font-medium transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-10",
               active
                 ? "border-primary bg-primary text-primary-foreground"
-                : "bg-card hover:border-primary/60",
+                : "bg-card text-muted-foreground hover:border-primary/50 hover:text-foreground",
             )}
           >
             {t(option.label)}
