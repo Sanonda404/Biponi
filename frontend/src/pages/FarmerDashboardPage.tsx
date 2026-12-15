@@ -1,28 +1,35 @@
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, MapPin, RefreshCw, Ruler, Sprout } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Handshake, MapPin, MessagesSquare, Plus, RefreshCw, Ruler, Truck } from "lucide-react";
 import { useLanguage } from "../components/language-context";
 import { Button } from "../components/ui/button";
 import { farmerApi } from "../api/farmer_api";
 import { getApiErrorMessage } from "../api/api";
-import type {
-  ActiveListingItem,
-  FarmerDashboardResponse,
-} from "../types/types";
-import { DashboardNavbar } from "../components/farmer/dashboard/DashboardNavbar";
-import { CreateListingModal } from "../components/farmer/dashboard/CreateListingModal";
+import type { ActiveListingItem, FarmerDashboardResponse } from "../types/types";
 import { DashboardStatsGrid } from "../components/farmer/dashboard/DashboardStatsGrid";
 import { RecentListingsCard } from "../components/farmer/dashboard/RecentListingsCard";
 import { RecentOrdersCard } from "../components/farmer/dashboard/RecentOrdersCard";
 import { MarketPricesCard } from "../components/farmer/dashboard/MarketPricesCard";
+import { PageHeader } from "../components/kit/PageHeader";
+import { ErrorState, SkeletonCards, SkeletonRows } from "../components/kit/States";
+import { HScroller } from "../components/kit/HScroller";
 import { addCreatedToSummary } from "../lib/farmer-listings";
+import { useListingCreated, useShell } from "../lib/shell-context";
+
+/** Greeting for the time of day (the farmer's own clock). */
+function greeting(hour: number): string {
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
+}
 
 export function FarmerDashboardPage() {
   const { t } = useLanguage();
+  const { openNewListing } = useShell();
   const [data, setData] = useState<FarmerDashboardResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string>("");
-  const [createOpen, setCreateOpen] = useState<boolean>(false);
 
   const loadDashboard = useCallback(async (isManualRefresh = false) => {
     if (isManualRefresh) {
@@ -47,7 +54,8 @@ export function FarmerDashboardPage() {
     void loadDashboard(false);
   }, [loadDashboard]);
 
-  function handleListingCreated(newListing: ActiveListingItem) {
+  // A listing created from the shell's "New listing" form appears here straight away.
+  useListingCreated((newListing: ActiveListingItem) => {
     setData((prev) => {
       if (!prev) return prev;
       return {
@@ -57,17 +65,16 @@ export function FarmerDashboardPage() {
         summary: addCreatedToSummary(prev.summary, newListing),
       };
     });
-  }
+  });
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-background">
-        <DashboardNavbar onOpenNewListing={() => setCreateOpen(true)} />
-        <div className="flex min-h-[60vh] items-center justify-center">
-          <div className="flex items-center gap-2.5 text-sm text-muted-foreground">
-            <Loader2 className="size-5 animate-spin text-primary" />
-            <span>{t("Loading farmer dashboard...")}</span>
-          </div>
+      <div className="mx-auto max-w-7xl space-y-6 px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
+        <SkeletonRows rows={1} className="max-w-md" />
+        <SkeletonCards count={4} className="grid-cols-2 lg:grid-cols-4 xl:grid-cols-4" />
+        <div className="grid gap-6 lg:grid-cols-2">
+          <SkeletonRows rows={4} />
+          <SkeletonRows rows={4} />
         </div>
       </div>
     );
@@ -75,114 +82,108 @@ export function FarmerDashboardPage() {
 
   if (error && !data) {
     return (
-      <div className="min-h-screen bg-background">
-        <DashboardNavbar onOpenNewListing={() => setCreateOpen(true)} />
-        <div className="mx-auto max-w-xl px-4 py-12">
-          <div
-            role="alert"
-            className="rounded-xl border border-destructive/40 bg-destructive/5 p-6 text-center"
-          >
-            <p className="text-sm font-medium text-destructive">{error}</p>
-            <Button
-              type="button"
-              onClick={() => void loadDashboard(false)}
-              className="mt-4"
-            >
-              <RefreshCw className="size-4" />
-              {t("Try Again")}
-            </Button>
-          </div>
-        </div>
+      <div className="mx-auto max-w-xl px-4 py-12">
+        <ErrorState message={error} onRetry={() => void loadDashboard(false)} />
       </div>
     );
   }
 
   if (!data) return null;
 
+  const pending = data.summary.pending_offers_count + data.summary.open_negotiations_count;
+  const quickActions = [
+    { to: "/negotiations", label: "Offers & messages", icon: MessagesSquare, count: pending },
+    { to: "/orders", label: "Orders", icon: Handshake, count: data.summary.active_orders_count },
+    { to: "/deliveries", label: "Deliveries", icon: Truck, count: null },
+  ];
+
   return (
-    <div className="min-h-screen bg-background">
-      <DashboardNavbar onOpenNewListing={() => setCreateOpen(true)} />
-
-      <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
-        <header className="flex flex-wrap items-start justify-between gap-4 rounded-xl border bg-card p-5 shadow-xs">
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-2 text-xs font-medium text-primary">
-              <Sprout className="size-4" />
-              <span>{t("Farmer Dashboard")}</span>
-            </div>
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-              {data.full_name}
-            </h1>
-
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-              {data.district_id !== null && (
-                <span className="inline-flex items-center gap-1">
-                  <MapPin className="size-3.5" />
-                  District #{data.district_id}
-                  {data.union_id !== null ? ` · Union #${data.union_id}` : ""}
-                </span>
-              )}
-              {data.land_size_decimal !== null && (
-                <span className="inline-flex items-center gap-1">
-                  <Ruler className="size-3.5" />
-                  Land: {data.land_size_decimal} decimal
-                </span>
-              )}
-            </div>
-
-            {data.main_crops.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {data.main_crops.map((crop) => (
-                  <span
-                    key={crop}
-                    className="rounded-md bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground"
-                  >
-                    {crop}
-                  </span>
-                ))}
-              </div>
+    <div className="mx-auto max-w-7xl space-y-6 px-4 py-5 sm:px-6 sm:py-8 lg:space-y-8 lg:px-8">
+      <PageHeader
+        eyebrow={t(greeting(new Date().getHours()))}
+        title={data.full_name}
+        description={
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            {data.district_id !== null && (
+              <span className="inline-flex items-center gap-1">
+                <MapPin className="size-3.5" aria-hidden />
+                {t("District")} #{data.district_id}
+                {data.union_id !== null ? ` · ${t("Union")} #${data.union_id}` : ""}
+              </span>
             )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-
+            {data.land_size_decimal !== null && (
+              <span className="inline-flex items-center gap-1">
+                <Ruler className="size-3.5" aria-hidden />
+                {t("Land")}: {data.land_size_decimal} {t("decimal")}
+              </span>
+            )}
+          </span>
+        }
+        actions={
+          <>
             <Button
               type="button"
               variant="outline"
+              size="sm"
               onClick={() => void loadDashboard(true)}
               disabled={refreshing}
             >
-              <RefreshCw
-                className={`size-4 ${refreshing ? "animate-spin" : ""}`}
-              />
+              <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} aria-hidden />
               {refreshing ? t("Refreshing...") : t("Refresh")}
             </Button>
-          </div>
-        </header>
+          </>
+        }
+      />
 
-        {error && (
-          <p role="alert" className="text-xs font-medium text-destructive">
-            {error}
-          </p>
-        )}
-
-        <DashboardStatsGrid summary={data.summary} />
-
-        <div className="grid gap-6 lg:grid-cols-2">
-          <RecentListingsCard listings={data.recent_listings} />
-          <RecentOrdersCard orders={data.recent_orders} />
+      {data.main_crops.length > 0 && (
+        <div className="-mt-3 flex flex-wrap gap-1.5" aria-label={t("Main crops")}>
+          {data.main_crops.map((crop) => (
+            <span key={crop} className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium text-secondary-foreground">
+              {crop}
+            </span>
+          ))}
         </div>
+      )}
 
-        <MarketPricesCard prices={data.market_prices} />
+      {error && (
+        <p role="alert" className="text-xs font-medium text-destructive">
+          {error}
+        </p>
+      )}
+
+      {/* Phones: the day's jobs as large, thumb-sized shortcuts (desktop has them in the sidebar). */}
+      <HScroller label={t("Quick actions")} className="lg:hidden" trackClassName="gap-2">
+        <button
+          type="button"
+          onClick={openNewListing}
+          className="flex min-h-12 shrink-0 snap-start items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-soft transition-transform active:scale-[0.97]"
+        >
+          <Plus className="size-4" aria-hidden />
+          {t("New listing")}
+        </button>
+        {quickActions.map(({ to, label, icon: Icon, count }) => (
+          <Link
+            key={to}
+            to={to}
+            className="flex min-h-12 shrink-0 snap-start items-center gap-2 rounded-xl border bg-card px-4 text-sm font-medium transition-transform active:scale-[0.97]"
+          >
+            <Icon className="size-4 text-primary" aria-hidden />
+            {t(label)}
+            {count !== null && count > 0 && (
+              <span className="rounded-full bg-clay px-1.5 text-[11px] font-semibold leading-5 text-clay-foreground tabular">{count}</span>
+            )}
+          </Link>
+        ))}
+      </HScroller>
+
+      <DashboardStatsGrid summary={data.summary} />
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <RecentListingsCard listings={data.recent_listings} />
+        <RecentOrdersCard orders={data.recent_orders} />
       </div>
 
-      <CreateListingModal
-        open={createOpen}
-        onOpenChange={setCreateOpen}
-        defaultDistrictId={data.district_id}
-        defaultUnionId={data.union_id}
-        onCreated={handleListingCreated}
-      />
+      <MarketPricesCard prices={data.market_prices} />
     </div>
   );
 }

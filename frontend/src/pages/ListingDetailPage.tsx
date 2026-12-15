@@ -67,7 +67,7 @@ function BuyerListingDetail() {
 
   return (
     <BuyerShell>
-      <main className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6">
+      <div className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6">
         <Link
           to={back}
           className="inline-flex items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline"
@@ -76,7 +76,7 @@ function BuyerListingDetail() {
           {t("Back to marketplace")}
         </Link>
         {content}
-      </main>
+      </div>
     </BuyerShell>
   );
 }

@@ -20,8 +20,14 @@ import { SamplesPage } from "./pages/SamplesPage";
 import { DeliveriesPage } from "./pages/DeliveriesPage";
 import { TransportJobPage } from "./pages/TransportJobPage";
 import { GroupDealsPage } from "./pages/GroupDealsPage";
+import { GroupDealDetailPage } from "./pages/GroupDetailsPage";
 import { ReputationPage } from "./pages/ReputationPage";
 import { ReviewPage } from "./pages/ReviewPage";
+import { AppLayout } from "./components/shell/AppShell";
+import { ViewModeProvider } from "./components/shell/ViewModeProvider";
+import { EmptyState } from "./components/kit/States";
+import { Compass } from "lucide-react";
+import { Button } from "./components/ui/button";
 
 // Milestone 7: the moderation dashboard is only for moderators; load it on demand.
 const AdminReviewsPage = lazy(() => import("./pages/AdminReviewsPage").then((m) => ({ default: m.AdminReviewsPage })));
@@ -33,24 +39,18 @@ const AgriculturalIntelligencePage = lazy(() =>
 
 function NotFoundPage() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">
-          Page not found
-        </h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          The page you're looking for doesn't exist or has been moved.
-        </p>
-        <div className="mt-6">
-          <Link
-            to="/"
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            Go home
-          </Link>
-        </div>
-      </div>
+    <div className="flex min-h-dvh items-center justify-center bg-background px-4">
+      <EmptyState
+        className="w-full max-w-md border-solid"
+        icon={<Compass />}
+        title="Page not found"
+        body="The page you're looking for doesn't exist or has been moved."
+        action={
+          <Button asChild>
+            <Link to="/">Go home</Link>
+          </Button>
+        }
+      />
     </div>
   );
 }
@@ -59,6 +59,7 @@ export default function App() {
   return (
     <ThemeProvider>
     <LanguageProvider>
+    <ViewModeProvider>
       <ThemedToaster />
       <Routes>
         {/* Signed-out visitors only */}
@@ -69,70 +70,79 @@ export default function App() {
         <Route element={<RegistrationOnly />}>
           <Route path="/register" element={<RegisterPage />} />
         </Route>
-        {/* Registered farmers, buyers and drivers; provides the marketplace state */}
+        {/* Registered farmers, buyers and drivers; provides the marketplace state. Every page sits
+            inside one persistent app shell (role-aware navigation, page transitions). */}
         <Route element={<MarketplaceAccess />}>
-          <Route path="/" element={<MarketplacePage />} />
-          {/* Milestone 6: real data replaces the demo crop map; old links land on the new page */}
-          <Route
-            path="/agricultural-intelligence"
-            element={
-              <Suspense fallback={<PageLoading />}>
-                <AgriculturalIntelligencePage />
-              </Suspense>
-            }
-          />
-          <Route path="/crop-map" element={<Navigate to="/agricultural-intelligence" replace />} />
-          <Route path="/account" element={<AccountSettingsPage />} />
-          {/* Milestone 7: own reputation and single reviews (farmers, buyers and drivers; the backend checks each review) */}
-          <Route path="/reputation" element={<ReputationPage />} />
-          <Route path="/reviews/:reviewId" element={<ReviewPage />} />
-          {/* Shared by buyers and farmers: each sees only their own records (enforced by the backend) */}
-          <Route element={<TradeAccess />}>
-            {/* Buyers: the listing with offer, sample and order actions. Farmers: their own
-                listing's earnings, orders and negotiations (others' listings answer not found). */}
-            <Route path="/listings/:listingId" element={<ListingDetailPage />} />
-            <Route path="/negotiations" element={<NegotiationsPage />} />
-            <Route path="/orders" element={<OrdersPage />} />
-            <Route path="/negotiations/:threadId" element={<NegotiationPage />} />
-            <Route path="/orders/:orderId" element={<OrderPage />} />
-            <Route path="/deliveries" element={<DeliveriesPage />} />
-            <Route path="/group-deals" element={<GroupDealsPage/>}/>
-          </Route>
-          {/* Deliveries (Milestone 5): buyers, farmers and drivers; the backend checks each job */}
-          <Route element={<TransportAccess />}>
-            <Route path="/transport/:jobId" element={<TransportJobPage />} />
-            <Route path="/samples" element={<SamplesPage />} />
+          <Route element={<AppLayout />}>
+            <Route path="/" element={<MarketplacePage />} />
+            {/* Milestone 6: real data replaces the demo crop map; old links land on the new page */}
+            <Route
+              path="/agricultural-intelligence"
+              element={
+                <Suspense fallback={<PageLoading />}>
+                  <AgriculturalIntelligencePage />
+                </Suspense>
+              }
+            />
+            <Route path="/crop-map" element={<Navigate to="/agricultural-intelligence" replace />} />
+            <Route path="/account" element={<AccountSettingsPage />} />
+            {/* Milestone 7: own reputation and single reviews (farmers, buyers and drivers; the backend checks each review) */}
+            <Route path="/reputation" element={<ReputationPage />} />
+            <Route path="/reviews/:reviewId" element={<ReviewPage />} />
+            {/* Shared by buyers and farmers: each sees only their own records (enforced by the backend) */}
+            <Route element={<TradeAccess />}>
+              {/* Buyers: the listing with offer, sample and order actions. Farmers: their own
+                  listing's earnings, orders and negotiations (others' listings answer not found). */}
+              <Route path="/listings/:listingId" element={<ListingDetailPage />} />
+              <Route path="/negotiations" element={<NegotiationsPage />} />
+              <Route path="/orders" element={<OrdersPage />} />
+              <Route path="/negotiations/:threadId" element={<NegotiationPage />} />
+              <Route path="/orders/:orderId" element={<OrderPage />} />
+              <Route path="/deliveries" element={<DeliveriesPage />} />
+              <Route path="/group-deals" element={<GroupDealsPage />} />
+              {/* One selling or buying group (notifications link here); the backend checks access */}
+              <Route path="/group-deals/:mode/:groupId" element={<GroupDealDetailPage />} />
+            </Route>
+            {/* Deliveries (Milestone 5): buyers, farmers and drivers; the backend checks each job */}
+            <Route element={<TransportAccess />}>
+              <Route path="/transport/:jobId" element={<TransportJobPage />} />
+              <Route path="/samples" element={<SamplesPage />} />
+            </Route>
+            {/* Farmers only (others go home) */}
+            <Route
+              path="/farmer-dashboard"
+              element={
+                <FarmersOnly>
+                  <FarmerDashboardPage />
+                </FarmersOnly>
+              }
+            />
+            <Route
+              path="/listings"
+              element={
+                <FarmersOnly>
+                  <ListingsPage />
+                </FarmersOnly>
+              }
+            />
           </Route>
         </Route>
         {/* Milestone 7: review moderation (admin accounts only; the backend checks every request) */}
         <Route element={<AdminAccess />}>
-          <Route
-            path="/admin/reviews"
-            element={
-              <Suspense fallback={<PageLoading />}>
-                <AdminReviewsPage />
-              </Suspense>
-            }
-          />
+          <Route element={<AppLayout />}>
+            <Route
+              path="/admin/reviews"
+              element={
+                <Suspense fallback={<PageLoading />}>
+                  <AdminReviewsPage />
+                </Suspense>
+              }
+            />
+          </Route>
         </Route>
-        <Route
-          path="/farmer-dashboard"
-          element={
-            <FarmersOnly>
-              <FarmerDashboardPage />
-            </FarmersOnly>
-          }
-        />
-        <Route
-          path="/listings"
-          element={
-            <FarmersOnly>
-              <ListingsPage/>
-            </FarmersOnly>
-          }
-        />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
+    </ViewModeProvider>
     </LanguageProvider>
     </ThemeProvider>
   );

@@ -11,11 +11,16 @@ import {
 import { useLanguage } from "../../language-context";
 import { stockParts } from "../../../lib/farmer-listings";
 import type { DashboardSummary } from "../../../types/types";
+import { StatTile } from "../../kit/StatTile";
 
 interface DashboardStatsGridProps {
   summary: DashboardSummary;
 }
 
+/**
+ * The farmer's figures: the four that need attention first (each opens its page), then four
+ * quieter totals. Phones show two per row so every figure stays readable without zooming.
+ */
 export function DashboardStatsGrid({ summary }: DashboardStatsGridProps) {
   const { t, language } = useLanguage();
   const locale = language === "bn" ? "bn-BD" : "en-BD";
@@ -29,85 +34,66 @@ export function DashboardStatsGrid({ summary }: DashboardStatsGridProps) {
     .join(" · ");
   const rating = summary.avg_rating === null ? null : Number(summary.avg_rating);
 
-  const cards = [
-    {
-      label: t("Active Listings"),
-      value: summary.active_listings_count.toLocaleString(locale),
-      subtext: `${stock} ${t("available")}`,
-      icon: Package,
-    },
-    {
-      label: t("Total Sales"),
-      value: formatBdt(summary.total_sales_amount_bdt),
-      subtext: `${summary.completed_orders_count.toLocaleString(locale)} ${t("completed orders")}`,
-      icon: Coins,
-    },
-    {
-      label: t("Active Orders"),
-      value: summary.active_orders_count.toLocaleString(locale),
-      subtext: `${summary.pending_offers_count.toLocaleString(locale)} ${t("pending offers")}`,
-      icon: Truck,
-    },
-    {
-      label: t("Open Negotiations"),
-      value: summary.open_negotiations_count.toLocaleString(locale),
-      subtext: `${summary.unread_notifications_count.toLocaleString(locale)} ${t("unread alerts")}`,
-      icon: MessageSquare,
-    },
-    {
-      label: t("Available Stock"),
-      value: stock,
-      subtext: t("Across active harvests"),
-      icon: Scale,
-    },
-    {
-      label: t("Pending Offers"),
-      value: summary.pending_offers_count.toLocaleString(locale),
-      subtext: t("Awaiting your response"),
-      icon: Inbox,
-    },
-    {
-      label: t("Completed Orders"),
-      value: summary.completed_orders_count.toLocaleString(locale),
-      subtext: t("Settled transactions"),
-      icon: CheckCircle2,
-    },
-    {
-      label: t("Average Rating"),
-      value:
-        rating !== null && Number.isFinite(rating)
-          ? `${rating.toFixed(1)} / 5.0`
-          : t("No ratings yet"),
-      subtext: t("Buyer feedback score"),
-      icon: Star,
-    },
-  ];
-
   return (
-    <section
-      aria-label={t("Dashboard summary")}
-      className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
-    >
-      {cards.map((card) => {
-        const Icon = card.icon;
-        return (
-          <div
-            key={card.label}
-            className="rounded-xl border bg-card p-4 shadow-xs transition-colors hover:border-primary/40"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-muted-foreground">
-                {card.label}
-              </span>
-              <Icon className="size-4 shrink-0 text-primary" />
+    <section aria-label={t("Dashboard summary")} className="space-y-3">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        <StatTile
+          label={t("Pending Offers")}
+          value={summary.pending_offers_count.toLocaleString(locale)}
+          hint={t("Awaiting your response")}
+          icon={<Inbox />}
+          tone={summary.pending_offers_count > 0 ? "clay" : "default"}
+          to="/negotiations"
+        />
+        <StatTile
+          label={t("Active Orders")}
+          value={summary.active_orders_count.toLocaleString(locale)}
+          hint={`${summary.completed_orders_count.toLocaleString(locale)} ${t("completed orders")}`}
+          icon={<Truck />}
+          tone="primary"
+          to="/orders"
+        />
+        <StatTile
+          label={t("Active Listings")}
+          value={summary.active_listings_count.toLocaleString(locale)}
+          hint={`${stock} ${t("available")}`}
+          icon={<Package />}
+          tone="primary"
+          to="/listings"
+        />
+        <StatTile
+          label={t("Total Sales")}
+          value={formatBdt(summary.total_sales_amount_bdt)}
+          hint={t("Settled transactions")}
+          icon={<Coins />}
+          tone="primary"
+        />
+      </div>
+
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl border bg-card/60 px-4 py-3.5 text-sm lg:grid-cols-4">
+        {[
+          { label: t("Open Negotiations"), value: summary.open_negotiations_count.toLocaleString(locale), icon: MessageSquare,
+            hint: `${summary.unread_notifications_count.toLocaleString(locale)} ${t("unread alerts")}` },
+          { label: t("Available Stock"), value: stock, icon: Scale, hint: t("Across active harvests") },
+          { label: t("Completed Orders"), value: summary.completed_orders_count.toLocaleString(locale), icon: CheckCircle2,
+            hint: t("Settled transactions") },
+          {
+            label: t("Average Rating"),
+            value: rating !== null && Number.isFinite(rating) ? `${rating.toFixed(1)} / 5.0` : t("No ratings yet"),
+            icon: Star,
+            hint: t("Buyer feedback score"),
+          },
+        ].map(({ label, value, icon: Icon, hint }) => (
+          <div key={label} className="flex min-w-0 items-start gap-2.5">
+            <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+            <div className="min-w-0">
+              <dt className="truncate text-xs text-muted-foreground">{label}</dt>
+              <dd className="font-semibold tabular">{value}</dd>
+              <dd className="sr-only">{hint}</dd>
             </div>
-            <p className="mt-2 text-2xl font-bold tracking-tight">
-              {card.value}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">{card.subtext}</p>
           </div>
-        );
-      })}
+        ))}
+      </dl>
     </section>
   );
 }

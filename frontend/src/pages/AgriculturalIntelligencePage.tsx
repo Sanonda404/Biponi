@@ -250,9 +250,9 @@ export function AgriculturalIntelligencePage() {
   if (hierarchy.state.status === "error") {
     return (
       <BuyerShell>
-        <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
           <ErrorNotice error={hierarchy.state.error} onRetry={hierarchy.reload} title="Could not load the map" />
-        </main>
+        </div>
       </BuyerShell>
     );
   }
@@ -261,7 +261,7 @@ export function AgriculturalIntelligencePage() {
 
   return (
     <BuyerShell>
-      <main className="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6">
+      <div className="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6">
         <header>
           <h1 className="font-display text-2xl font-bold sm:text-3xl">{t("Agricultural intelligence")}</h1>
           <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
@@ -479,7 +479,7 @@ export function AgriculturalIntelligencePage() {
             )}
           </div>
         </div>
-      </main>
+      </div>
     </BuyerShell>
   );
 }

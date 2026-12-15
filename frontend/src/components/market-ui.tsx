@@ -28,7 +28,7 @@ import { normalizedDistrict } from "../lib/crop-analysis";
 
 export type UpdateFn = (id: string, fn: (listing: Listing) => Listing) => void;
 export const field =
-  "w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring";
+  "w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-sm transition-[color,box-shadow,border-color] focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-destructive";
 export const dateText = (date: string) =>
   new Date(`${date}T12:00:00`).toLocaleDateString("en-GB", {
     day: "numeric",

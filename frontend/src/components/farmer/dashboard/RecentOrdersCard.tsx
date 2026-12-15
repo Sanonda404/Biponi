@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { statusInfo } from "../../../lib/trade-format";
 import { ArrowUpRight, ShoppingBag } from "lucide-react";
 import { useLanguage } from "../../language-context";
 import { Button } from "../../ui/button";
@@ -68,8 +69,8 @@ export function RecentOrdersCard({
                       </span>
                     </p>
                     {order.status && (
-                      <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium capitalize">
-                        {t(order.status)}
+                      <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium">
+                        {t(statusInfo("order", order.status).label)}
                       </span>
                     )}
                   </div>

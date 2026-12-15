@@ -41,3 +41,8 @@ export function useMarket() {
   if (!value) throw new Error("MarketProvider required");
   return value;
 }
+/** The market state when a MarketProvider is mounted (the moderator pages have none). */
+// eslint-disable-next-line react-refresh/only-export-components -- sits beside useMarket, which has the same shape
+export function useOptionalMarket() {
+  return useContext(MarketContext);
+}

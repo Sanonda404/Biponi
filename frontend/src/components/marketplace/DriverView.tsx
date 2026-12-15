@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle,
   BadgeCheck,
@@ -25,6 +25,7 @@ import { formatDateTime } from "../../lib/trade-format";
 import {
   DRIVER_TABS,
   blockerText,
+  isDriverTab,
   currentPosition,
   vehicleLabel,
   verificationLabel,
@@ -33,6 +34,9 @@ import {
 import { transportApi } from "../../lib/transport-api";
 import type { Page } from "../../lib/trade-types";
 import type { DriverDashboard, DriverProfileView, TransportJob } from "../../lib/transport-types";
+import { StatTile } from "../kit/StatTile";
+import { TabPanel, UnderlineTabs } from "../kit/UnderlineTabs";
+import { cn } from "../../lib/utils";
 
 const PAGE_SIZE = 12;
 
@@ -54,15 +58,7 @@ const DRIVER_EMPTY: Record<DriverTab, string> = {
 
 function Stat({ label, value, icon }: { label: string; value: string; icon: ReactNode }) {
   const { t } = useLanguage();
-  return (
-    <div className="min-w-0 rounded-lg border bg-card px-4 py-3">
-      <p className="flex items-center gap-1.5 text-xs text-muted-foreground [&_svg]:shrink-0">
-        {icon}
-        <span className="truncate">{t(label)}</span>
-      </p>
-      <p className="mt-1 text-xl font-semibold sm:text-2xl">{t(value)}</p>
-    </div>
-  );
+  return <StatTile label={t(label)} value={t(value)} icon={icon} tone="primary" />;
 }
 
 /** Profile, availability and position: what decides which requests the driver sees. */
@@ -105,14 +101,14 @@ export function DriverProfileCard({ profile, onChanged }: { profile: DriverProfi
 
   const verified = profile.verification_status === "verified";
   return (
-    <section className="space-y-3 rounded-lg border bg-card p-4" aria-labelledby="driver-profile">
+    <section className="space-y-3 rounded-xl border bg-card p-4 sm:p-5" aria-labelledby="driver-profile">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
           <h2 id="driver-profile" className="text-lg font-semibold">
             {profile.full_name}
           </h2>
           <p className="mt-1 flex items-center gap-1.5 text-sm">
-            {verified ? <BadgeCheck className="size-4 text-primary" /> : <AlertTriangle className="size-4 text-amber-600" />}
+            {verified ? <BadgeCheck className="size-4 text-primary" /> : <AlertTriangle className="size-4 text-warning-foreground" />}
             {t(verificationLabel(profile.verification_status))}
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -158,7 +154,7 @@ export function DriverProfileCard({ profile, onChanged }: { profile: DriverProfi
         </p>
       )}
       {profile.blockers.length > 0 && (
-        <div role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
+        <div role="alert" className="rounded-lg border border-warning/60 bg-warning/15 p-3 text-sm text-warning-foreground">
           <p className="font-semibold">{t("You cannot receive transport requests yet:")}</p>
           <ul className="mt-1 list-disc pl-5">
             {profile.blockers.map((blocker) => (
@@ -212,50 +208,25 @@ function firstTab(c: DriverDashboard["counts"] | null): DriverTab {
   return "requests";
 }
 
-function DriverTabs({
-  value,
-  counts,
-  onChange,
-}: {
-  value: DriverTab;
-  counts: DriverDashboard["counts"] | null;
-  onChange: (tab: DriverTab) => void;
-}) {
-  const { t } = useLanguage();
-  return (
-    <div
-      role="group"
-      aria-label={t("Delivery lists")}
-      className="-mx-4 flex gap-1 overflow-x-auto border-b px-4 sm:mx-0 sm:px-0"
-    >
-      {DRIVER_TABS.map((option) => {
-        const active = option.value === value;
-        const count = counts ? TAB_COUNT[option.value](counts) : null;
-        return (
-          <button
-            key={option.value}
-            type="button"
-            aria-pressed={active}
-            onClick={() => onChange(option.value)}
-            className={`-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
-              active ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            {t(option.label)}
-            {count !== null && count > 0 && (
-              <span
-                className={`rounded-full px-1.5 text-[11px] font-semibold leading-5 ${
-                  active ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
-                }`}
-              >
-                {t(String(count))}
-              </span>
+function tabItems(counts: DriverDashboard["counts"] | null, value: DriverTab, t: (text: string) => string) {
+  return DRIVER_TABS.map((option) => {
+    const count = counts ? TAB_COUNT[option.value](counts) : null;
+    return {
+      value: option.value,
+      label: t(option.label),
+      badge:
+        count !== null && count > 0 ? (
+          <span
+            className={cn(
+              "rounded-full px-1.5 text-[11px] font-semibold leading-5 tabular transition-colors duration-150",
+              option.value === value ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
             )}
-          </button>
-        );
-      })}
-    </div>
-  );
+          >
+            {t(String(count))}
+          </span>
+        ) : undefined,
+    };
+  });
 }
 
 function JobList({ tab }: { tab: DriverTab }) {
@@ -265,9 +236,9 @@ function JobList({ tab }: { tab: DriverTab }) {
 
   if (list.state.status === "loading") {
     return (
-      <div role="status" aria-label={t("Loading deliveries…")} className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <div role="status" aria-label={t("Loading deliveries…")} className="grid gap-3 sm:gap-4 md:grid-cols-2 lg:grid-cols-3">
         {[0, 1, 2].map((i) => (
-          <Skeleton key={i} className="h-48 w-full" />
+          <Skeleton key={i} className="h-48 w-full rounded-xl" />
         ))}
       </div>
     );
@@ -285,7 +256,7 @@ function JobList({ tab }: { tab: DriverTab }) {
   }
   return (
     <div className="space-y-4">
-      <div className="grid items-start gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid items-start gap-3 sm:gap-4 md:grid-cols-2 lg:grid-cols-3">
         {data.items.map((job) => (
           <TransportJobCard key={job.job_id} job={job} />
         ))}
@@ -313,20 +284,30 @@ function JobList({ tab }: { tab: DriverTab }) {
  */
 export function DriverView() {
   const { t } = useLanguage();
-  const [chosen, setChosen] = useState<DriverTab | null>(null);
+  // The list lives in the address (/?jobs=requests), so the menu, the back button and shared
+  // links all land on the same list. Without one, work in progress comes first.
+  const [params, setParams] = useSearchParams();
+  const requested = params.get("jobs");
   const dashboard = useLiveResource("driver-dashboard", (signal) => transportApi.driverDashboard(signal), {
     pollMs: 60_000,
   });
   const counts = dashboard.state.status === "success" ? dashboard.state.data.counts : null;
-  const tab = chosen ?? firstTab(counts);
+  const tab = isDriverTab(requested) ? requested : firstTab(counts);
+
+  const choose = (value: DriverTab) => {
+    const next = new URLSearchParams(params);
+    next.set("jobs", value);
+    setParams(next, { preventScrollReset: true });
+    dashboard.refresh();
+  };
 
   return (
-    <div className="space-y-5">
-      <h1 className="font-display text-2xl font-bold sm:text-3xl">{t("Driver dashboard")}</h1>
+    <div className="space-y-5 lg:space-y-6">
+      <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">{t("Driver dashboard")}</h1>
       {dashboard.state.status === "loading" && (
         <div role="status" aria-label={t("Loading dashboard…")} className="space-y-3">
-          <Skeleton className="h-28 w-full" />
-          <Skeleton className="h-20 w-full" />
+          <Skeleton className="h-28 w-full rounded-xl" />
+          <Skeleton className="h-20 w-full rounded-xl" />
         </div>
       )}
       {dashboard.state.status === "error" && (
@@ -338,15 +319,17 @@ export function DriverView() {
       {/* Lists wait for the counts so the first list shown is the right one (errors fall back to requests). */}
       {dashboard.state.status !== "loading" && (
         <section aria-label={t("Deliveries")} className="space-y-4">
-          <DriverTabs
+          <UnderlineTabs
+            label={t("Delivery lists")}
+            idPrefix="driver-jobs"
             value={tab}
-            counts={counts}
-            onChange={(value) => {
-              setChosen(value);
-              dashboard.refresh();
-            }}
+            onChange={choose}
+            items={tabItems(counts, tab, t)}
+            className="-mx-4 px-4 sm:mx-0 sm:px-0"
           />
-          <JobList key={tab} tab={tab} />
+          <TabPanel idPrefix="driver-jobs" value={tab}>
+            <JobList key={tab} tab={tab} />
+          </TabPanel>
         </section>
       )}
       {dashboard.state.status === "success" && <DriverDashboardSummary dashboard={dashboard.state.data} />}
