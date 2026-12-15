@@ -57,7 +57,7 @@ class BuyRequest(Base):
     filled_qty_kg: Mapped[Decimal] = mapped_column(
         Numeric(12, 2), nullable=False, server_default="0"
     )
-    price_low: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    price_low: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2), nullable=False)
     price_high: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
     delivery_union_id: Mapped[int] = mapped_column(
         Integer,

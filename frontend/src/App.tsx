@@ -33,6 +33,7 @@ import { CreateBuyRequestPage } from "./pages/CreateBuyRequestPage";
 import { BuyRequestDetailPage } from "./pages/BuyRequestDetailPage";
 import { FarmerCropsPage } from "./pages/FarmerCropsPage";
 import { EligibleBuyRequestsPage } from "./pages/EligibleBuyRequestsPage";
+import { MyBuyRequestsPage } from "./pages/MyBuyRequestsPage";
 
 // Milestone 7: the moderation dashboard is only for moderators; load it on demand.
 const AdminReviewsPage = lazy(() => import("./pages/AdminReviewsPage").then((m) => ({ default: m.AdminReviewsPage })));
@@ -131,11 +132,12 @@ export default function App() {
               }
             />
             <Route path="/crops" element={<FarmersOnly><FarmerCropsPage/></FarmersOnly>}></Route>
-            <Route path="/buy-requests/eligibles" element={<FarmersOnly><EligibleBuyRequestsPage/></FarmersOnly>}></Route>
+            <Route path="/buy-demands/eligible" element={<FarmersOnly><EligibleBuyRequestsPage/></FarmersOnly>}></Route>
           </Route>
           {/*Buyer's only*/}
           <Route element={<BuyerOnly/>}>
             <Route path="/buy-requests/new" element={<CreateBuyRequestPage></CreateBuyRequestPage>}></Route>
+            <Route path="/buy-requests" element={<MyBuyRequestsPage></MyBuyRequestsPage>}></Route>
           </Route>
         </Route>
         {/* Milestone 7: review moderation (admin accounts only; the backend checks every request) */}

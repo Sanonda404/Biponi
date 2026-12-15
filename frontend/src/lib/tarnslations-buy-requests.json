@@ -69,5 +69,6 @@
   ["Submitted", "জমা দেওয়া হয়েছে"],
   ["Accepted", "গৃহীত"],
   ["Rejected", "প্রত্যাখ্যাত"],
-  ["Withdrawn", "প্রত্যাহারকৃত"]
+  ["Withdrawn", "প্রত্যাহারকৃত"],
+  ["No matching open wholesale requests right now.", "এই মুহূর্তে কোনো উপযুক্ত পাইকারি ক্রয়ের অনুরোধ নেই।"]
 ]

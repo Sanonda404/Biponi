@@ -79,7 +79,7 @@ const NAV: Record<NavRole, RoleNav> = {
       {
         label: "Grow & sell",
         items: [
-          { id: "buy-posts", to: "/buy-requests/eligible", label: "Buy posts", short: "Buy posts", icon: ClipboardList },
+          { id: "buy-posts", to: "/buy-demands/eligible", label: "Buyer Demands", short: "Demands", icon: ClipboardList },
           { id: "my-crops", to: "/crops", label: "My crops", short: "Crops", icon: Sprout },
           { id: "groups", to: "/group-deals", label: "Group selling", short: "Groups", icon: Users },
           { id: "samples", to: "/samples", label: "Samples", icon: FlaskConical },
@@ -99,7 +99,7 @@ const NAV: Record<NavRole, RoleNav> = {
         label: "Shop",
         items: [
           { id: "home", to: "/", label: "Marketplace", short: "Market", icon: ShoppingBasket },
-          { id: "buy-posts", to: "/buy-requests", label: "Buy posts", short: "Buy posts", icon: ClipboardList },
+          { id: "buy-posts", to: "/buy-requests", label: "Bulk Demands", short: "Demands", icon: ClipboardList },
           { id: "groups", to: "/group-deals", label: "Group buying", short: "Groups", icon: Users },
           intelligence,
         ],

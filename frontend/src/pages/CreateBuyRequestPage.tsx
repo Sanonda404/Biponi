@@ -23,6 +23,20 @@ const CATCHMENT_LEVELS: { value: CatchmentLevel; label: string }[] = [
   { value: "union", label: "Union" },
 ];
 
+function formatSubmitError(err: unknown): string {
+  const raw = err instanceof Error ? err.message : "";
+  const lower = raw.toLowerCase();
+  if (
+    lower.includes("needed-by") ||
+    lower.includes("needed_by") ||
+    lower.includes("bidding deadline") ||
+    lower.includes("trg_buy_request_rules")
+  ) {
+    return "Schedule conflict: Needed-by date cannot be before the bidding deadline.";
+  }
+  return raw || "Could not create buy request.";
+}
+
 export function CreateBuyRequestPage() {
   const { t, language } = useLanguage();
   const { state } = useAuth();
@@ -66,7 +80,6 @@ export function CreateBuyRequestPage() {
       .catch(() => {});
   }, []);
 
-  // Load districts whenever either catchment or delivery division changes
   useEffect(() => {
     const activeDiv = catchmentDivisionId || deliveryDivisionId;
     if (!activeDiv) {
@@ -129,15 +142,24 @@ export function CreateBuyRequestPage() {
     if (submitting) return;
 
     const qty = Number(quantityKg);
-    const low = Number(priceLow);
+    const hasMinPrice = priceLow.trim() !== "";
+    const low = hasMinPrice ? Number(priceLow) : 0;
     const high = Number(priceHigh);
 
     if (!cropId || !Number.isFinite(qty) || qty <= 0) {
       setError("Select a crop and enter a valid quantity in kg.");
       return;
     }
-    if (!Number.isFinite(low) || !Number.isFinite(high) || high < low) {
-      setError("Enter a valid price range where maximum price is at least minimum price.");
+    if (
+      (hasMinPrice && (!Number.isFinite(low) || low < 0)) ||
+      priceHigh.trim() === "" ||
+      !Number.isFinite(high) ||
+      high < 0 ||
+      high < low
+    ) {
+      setError(
+        "Enter a valid maximum price per kg (and an optional minimum price that is not higher).",
+      );
       return;
     }
     if (!deliveryUnionId || !deliveryAddress.trim()) {
@@ -146,6 +168,14 @@ export function CreateBuyRequestPage() {
     }
     if (!neededBy || !bidsCloseAt) {
       setError("Select both the needed-by date and bid closing date/time.");
+      return;
+    }
+
+    const closeDatePart = bidsCloseAt.split("T")[0];
+    if (closeDatePart && neededBy < closeDatePart) {
+      setError(
+        "Schedule conflict: Needed-by date cannot be before the bidding deadline.",
+      );
       return;
     }
 
@@ -184,9 +214,7 @@ export function CreateBuyRequestPage() {
       const created = await buyRequestsApi.createBuyRequest(payload);
       navigate(`/buy-requests/${created.request_id}`);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Could not create buy request.",
-      );
+      setError(formatSubmitError(err));
     } finally {
       setSubmitting(false);
     }
@@ -256,13 +284,14 @@ export function CreateBuyRequestPage() {
             </label>
 
             <label className="block text-xs font-medium">
-              {t("Minimum price per kg (BDT)")}
+              {t("Minimum price per kg (BDT) (optional)")}
               <input
                 type="number"
                 min="0"
                 step="0.01"
                 value={priceLow}
                 onChange={(e) => setPriceLow(e.target.value)}
+                placeholder={t("Optional")}
                 className="mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm"
               />
             </label>

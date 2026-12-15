@@ -118,7 +118,7 @@ def _serialize_request(db: Session, req: BuyRequest) -> BuyRequestOut:
         quantity_kg=req.quantity_kg,
         filled_qty_kg=req.filled_qty_kg,
         remaining_qty_kg=remaining,
-        price_low=req.price_low,
+        price_low=req.price_low if req.price_low else None,
         price_high=req.price_high,
         delivery_union_id=req.delivery_union_id,
         delivery_union_en=delivery_union.name_en if delivery_union else "",
@@ -363,7 +363,7 @@ def create_bid(request_id: UUID, payload: BidCreate, current_user: User, db: Ses
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Buy request not found.")
     if req.status != "open" or req.bids_close_at <= datetime.now(timezone.utc):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Bidding is closed for this request.")
-    if payload.price_per_kg < req.price_low or payload.price_per_kg > req.price_high:
+    if (req.price_low and payload.price_per_kg < req.price_low) or payload.price_per_kg > req.price_high:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Price must be between {req.price_low} and {req.price_high}.",
@@ -455,7 +455,7 @@ def update_bid(bid_id: UUID, payload: BidUpdate, current_user: User, db: Session
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Bidding is closed for this request.")
 
     next_price = payload.price_per_kg if payload.price_per_kg is not None else bid.price_per_kg
-    if next_price < req.price_low or next_price > req.price_high:
+    if (req.price_low and next_price < req.price_low) or next_price > req.price_high:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Price must be between {req.price_low} and {req.price_high}.",
@@ -549,7 +549,7 @@ def decide_bid(bid_id: UUID, payload: BidDecision, current_user: User, db: Sessi
                 raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only withdrawn bids can be resubmitted.")
             if req.status != "open" or req.bids_close_at <= datetime.now(timezone.utc):
                 raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Bidding is closed for this request.")
-            if bid.price_per_kg < req.price_low or bid.price_per_kg > req.price_high:
+            if (req.price_low and bid.price_per_kg < req.price_low) or bid.price_per_kg > req.price_high:
                 raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Bid price is outside the allowed range.")
             bid.status = "submitted"
 

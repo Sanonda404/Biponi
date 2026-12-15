@@ -53,7 +53,7 @@ class FarmerCropOut(BaseModel):
 class BuyRequestCreate(BaseModel):
     crop_id: int = Field(..., gt=0)
     quantity_kg: Decimal = Field(..., max_digits=12, decimal_places=2, gt=0)
-    price_low: Decimal = Field(..., max_digits=10, decimal_places=2, ge=0)
+    price_low: Optional[Decimal] = Field(..., max_digits=10, decimal_places=2, ge=0)
     price_high: Decimal = Field(..., max_digits=10, decimal_places=2, ge=0)
     delivery_union_id: int = Field(..., gt=0)
     delivery_address: str = Field(..., min_length=2)
@@ -69,7 +69,7 @@ class BuyRequestCreate(BaseModel):
 
     @model_validator(mode="after")
     def validate_request(self) -> "BuyRequestCreate":
-        if self.price_high < self.price_low:
+        if self.price_low and self.price_high < self.price_low:
             raise ValueError("price_high must be greater than or equal to price_low.")
 
         ids = {
@@ -115,7 +115,7 @@ class BuyRequestOut(BaseModel):
     quantity_kg: Decimal
     filled_qty_kg: Decimal
     remaining_qty_kg: Decimal
-    price_low: Decimal
+    price_low: Optional[Decimal]
     price_high: Decimal
     delivery_union_id: int
     delivery_union_en: str

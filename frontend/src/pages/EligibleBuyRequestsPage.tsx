@@ -112,14 +112,14 @@ export function EligibleBuyRequestsPage() {
       <main className="mx-auto max-w-4xl space-y-6 px-4 py-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
-            to="/farmer-dashboard"
+            to="/"
             className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
           >
             <ArrowLeft className="size-4" />
             {t("Back to dashboard")}
           </Link>
           <Link
-            to="/farmer-crops"
+            to="/crops"
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
           >
             <Sprout className="size-4" />

@@ -196,5 +196,8 @@
   ["Available for new delivery trips", "নতুন ডেলিভারি ট্রিপের জন্য প্রস্তুত"],
   ["A listing is sold by the kg or by the piece.", "তালিকা কেজি বা পিস হিসেবে বিক্রি হয়।"],
   ["Crops are maintained centrally by Biponi. Choose the closest crop from the list.", "ফসলের তালিকা বিপণি কেন্দ্রীয়ভাবে রক্ষণাবেক্ষণ করে। তালিকা থেকে সবচেয়ে কাছাকাছি ফসলটি বেছে নিন।"],
-  ["Search crops (English or Bangla)...", "ফসল খুঁজুন (ইংরেজি বা বাংলায়)..."]
+  ["Search crops (English or Bangla)...", "ফসল খুঁজুন (ইংরেজি বা বাংলায়)..."],
+  ["My crops", "আমার ফসল"],
+  ["Buyer Demands", "ক্রেতার চাহিদা"],
+  ["Bulk Demands", "পাইকারি চাহিদা"]
 ]
