@@ -7,17 +7,20 @@
 // - Buyers shop: the marketplace first, then offers, orders and delivery tracking.
 // - Drivers work: the jobs board, open requests, their offers and history, all on one page
 //   (/?jobs=...), so a delivery is never more than one tap away.
-// - Moderators: the review queue.
+// - Farmers and drivers: the wallet (earnings, withdrawals, cash on delivery); buyers: payments.
+// - Admins: the review queue and the finance console.
 import {
   ClipboardList,
   FlaskConical,
   Handshake,
   History,
   Inbox,
+  Landmark,
   LayoutDashboard,
   MapPinned,
   MessagesSquare,
   Package,
+  Receipt,
   Route,
   Settings,
   ShieldCheck,
@@ -25,6 +28,7 @@ import {
   Star,
   Truck,
   Users,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 
@@ -73,6 +77,7 @@ const NAV: Record<NavRole, RoleNav> = {
           { id: "negotiations", to: "/negotiations", label: "Offers & messages", short: "Offers", icon: MessagesSquare, badge: "trade" },
           { id: "orders", to: "/orders", label: "Orders", icon: Handshake },
           { id: "deliveries", to: "/deliveries", label: "Deliveries", icon: Truck },
+          { id: "wallet", to: "/wallet", label: "Wallet", icon: Wallet },
         ],
       },
       {
@@ -105,6 +110,7 @@ const NAV: Record<NavRole, RoleNav> = {
         items: [
           { id: "negotiations", to: "/negotiations", label: "Offers & messages", short: "Offers", icon: MessagesSquare, badge: "trade" },
           { id: "orders", to: "/orders", label: "Orders", icon: Handshake },
+          { id: "payments", to: "/payments", label: "Payments", icon: Receipt },
           { id: "deliveries", to: "/deliveries", label: "Delivery tracking", short: "Deliveries", icon: Truck },
           { id: "samples", to: "/samples", label: "Samples", icon: FlaskConical },
         ],
@@ -124,6 +130,7 @@ const NAV: Record<NavRole, RoleNav> = {
           { id: "requests", to: "/?jobs=requests", label: "Available requests", short: "Requests", icon: Inbox },
           { id: "offers", to: "/?jobs=offers", label: "My offers", short: "Offers", icon: ClipboardList },
           { id: "history", to: "/?jobs=completed", label: "Delivery history", short: "History", icon: History },
+          { id: "wallet", to: "/wallet", label: "Earnings & wallet", short: "Wallet", icon: Wallet },
         ],
       },
       { label: "Explore", items: [intelligence] },
@@ -133,11 +140,15 @@ const NAV: Record<NavRole, RoleNav> = {
   },
   admin: {
     role: "admin",
-    menuLabel: "Moderator menu",
+    menuLabel: "Admin menu",
     groups: [
       {
         label: "Moderation",
         items: [{ id: "reviews", to: "/admin/reviews", label: "Review moderation", short: "Reviews", icon: ShieldCheck }],
+      },
+      {
+        label: "Money",
+        items: [{ id: "finance", to: "/admin/finance", label: "Finance", icon: Landmark }],
       },
     ],
     bottom: [],

@@ -10,11 +10,14 @@ import { badgeCount, formatDateTime } from "../../lib/trade-format";
 import { transportApi } from "../../lib/transport-api";
 import { notificationTarget } from "../../lib/transport-format";
 import type { Notification } from "../../lib/transport-types";
+import { useAuth } from "../../hooks/use-auth";
 
 /** The signed-in user's in-app notifications, refreshed every minute. */
 export function NotificationBell() {
   const { t } = useLanguage();
   const navigate = useNavigate();
+  const { state: auth } = useAuth();
+  const role = auth.status === "authenticated" ? auth.user.role : null;
   const [open, setOpen] = useState(false);
   const feed = useLiveResource("notifications", (signal) => transportApi.notifications({ page_size: 10 }, signal), {
     pollMs: 60_000,
@@ -32,7 +35,7 @@ export function NotificationBell() {
       }
       feed.refresh();
     }
-    const target = notificationTarget(note);
+    const target = notificationTarget(note, role);
     if (target) navigate(target);
   }
 

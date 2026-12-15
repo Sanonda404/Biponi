@@ -8,6 +8,7 @@ import { OrderSummary } from "../components/trade/OrderSummary";
 import { OrderTransportSection } from "../components/transport/OrderTransportSection";
 import { TradePageFrame } from "../components/trade/TradePageFrame";
 import { OrderReviewsSection } from "../components/reviews/OrderReviewsSection";
+import { OrderPaymentSection } from "../components/payments/OrderPaymentSection";
 import { Skeleton } from "../components/ui/skeleton";
 import { useLiveResource } from "../hooks/use-live-resource";
 import { ApiError } from "../lib/api";
@@ -118,6 +119,8 @@ export function OrderPage() {
           onChange={order.setData}
           onConflict={order.refresh}
         />
+        {/* Payments (migration 009): what is due, how it was paid, COD code, refunds */}
+        <OrderPaymentSection key={`payment-${order.state.data.order_id}-${order.state.data.status}`} orderId={order.state.data.order_id} onOrderChanged={order.refresh} />
         <OrderTransportSection key={`${order.state.data.order_id}-${order.state.data.status}`} order={order.state.data} />
         {/* Milestone 7: who can be reviewed for this order, and why not yet */}
         <OrderReviewsSection key={`reviews-${order.state.data.order_id}-${order.state.data.status}`} orderId={order.state.data.order_id} />

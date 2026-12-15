@@ -3,7 +3,7 @@ import { Routes, Route, Link, Navigate } from "react-router-dom";
 import { LanguageProvider } from "./components/language-context";
 import { ThemedToaster, ThemeProvider } from "./components/theme-provider";
 import { PageLoading } from "./components/intelligence/PageLoading";
-import { AdminAccess, GuestOnly, MarketplaceAccess, RegistrationOnly, TradeAccess, TransportAccess } from "./components/guard/auth-guards";
+import { AdminAccess, EarnerAccess, GuestOnly, MarketplaceAccess, RegistrationOnly, TradeAccess, TransportAccess } from "./components/guard/auth-guards";
 import { MarketplacePage } from "./pages/MarketPlacePage";
 import { LoginPage } from "./pages/LoginPage";
 import { RegisterPage } from "./pages/RegisterPage";
@@ -31,6 +31,13 @@ import { Button } from "./components/ui/button";
 
 // Milestone 7: the moderation dashboard is only for moderators; load it on demand.
 const AdminReviewsPage = lazy(() => import("./pages/AdminReviewsPage").then((m) => ({ default: m.AdminReviewsPage })));
+
+// Payments (migration 009): loaded on demand, like the other role-specific pages.
+const CheckoutPage = lazy(() => import("./pages/CheckoutPage").then((m) => ({ default: m.CheckoutPage })));
+const BkashReturnPage = lazy(() => import("./pages/BkashReturnPage").then((m) => ({ default: m.BkashReturnPage })));
+const PaymentsPage = lazy(() => import("./pages/PaymentsPage").then((m) => ({ default: m.PaymentsPage })));
+const WalletPage = lazy(() => import("./pages/WalletPage").then((m) => ({ default: m.WalletPage })));
+const AdminFinancePage = lazy(() => import("./pages/AdminFinancePage").then((m) => ({ default: m.AdminFinancePage })));
 
 // Milestone 6: the maps and charts load only when the page is opened.
 const AgriculturalIntelligencePage = lazy(() =>
@@ -98,6 +105,10 @@ export default function App() {
               <Route path="/orders" element={<OrdersPage />} />
               <Route path="/negotiations/:threadId" element={<NegotiationPage />} />
               <Route path="/orders/:orderId" element={<OrderPage />} />
+              {/* Payments: the backend allows buyers only (checkout, bKash return, payment list). */}
+              <Route path="/orders/:orderId/checkout" element={<Suspense fallback={<PageLoading />}><CheckoutPage /></Suspense>} />
+              <Route path="/payments/bkash/return" element={<Suspense fallback={<PageLoading />}><BkashReturnPage /></Suspense>} />
+              <Route path="/payments" element={<Suspense fallback={<PageLoading />}><PaymentsPage /></Suspense>} />
               <Route path="/deliveries" element={<DeliveriesPage />} />
               <Route path="/group-deals" element={<GroupDealsPage />} />
               {/* One selling or buying group (notifications link here); the backend checks access */}
@@ -107,6 +118,10 @@ export default function App() {
             <Route element={<TransportAccess />}>
               <Route path="/transport/:jobId" element={<TransportJobPage />} />
               <Route path="/samples" element={<SamplesPage />} />
+            </Route>
+            {/* Wallet: farmers and drivers (earnings, withdrawals, cash on delivery) */}
+            <Route element={<EarnerAccess />}>
+              <Route path="/wallet" element={<Suspense fallback={<PageLoading />}><WalletPage /></Suspense>} />
             </Route>
             {/* Farmers only (others go home) */}
             <Route
@@ -130,6 +145,7 @@ export default function App() {
         {/* Milestone 7: review moderation (admin accounts only; the backend checks every request) */}
         <Route element={<AdminAccess />}>
           <Route element={<AppLayout />}>
+            <Route path="/admin/finance" element={<Suspense fallback={<PageLoading />}><AdminFinancePage /></Suspense>} />
             <Route
               path="/admin/reviews"
               element={
