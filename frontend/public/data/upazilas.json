@@ -1,0 +1,4016 @@
+[
+ {
+  "name_en": "Bagerhat Sadar",
+  "name_bn": "বাগেরহাট সদর",
+  "district": "Bagerhat",
+  "lat": 22.65545,
+  "lon": 89.76615
+ },
+ {
+  "name_en": "Chitalmari",
+  "name_bn": "চিতলমাড়ি",
+  "district": "Bagerhat",
+  "lat": 22.78666,
+  "lon": 89.86922
+ },
+ {
+  "name_en": "Fakirhat",
+  "name_bn": "ফকিরহাট",
+  "district": "Bagerhat",
+  "lat": 22.77751,
+  "lon": 89.70747
+ },
+ {
+  "name_en": "Kachua",
+  "name_bn": "কচুয়া",
+  "district": "Bagerhat",
+  "lat": 23.34114,
+  "lon": 90.88897
+ },
+ {
+  "name_en": "Mollahat",
+  "name_bn": "মোল্লাহাট",
+  "district": "Bagerhat",
+  "lat": 22.88186,
+  "lon": 89.75677
+ },
+ {
+  "name_en": "Mongla",
+  "name_bn": "মংলা",
+  "district": "Bagerhat",
+  "lat": 22.49422,
+  "lon": 89.60162
+ },
+ {
+  "name_en": "Morrelganj",
+  "name_bn": "মরেলগঞ্জ",
+  "district": "Bagerhat",
+  "lat": 22.44994,
+  "lon": 89.85284
+ },
+ {
+  "name_en": "Rampal",
+  "name_bn": "রামপাল",
+  "district": "Bagerhat",
+  "lat": 22.59571,
+  "lon": 89.68162
+ },
+ {
+  "name_en": "Sarankhola",
+  "name_bn": "স্মরণখোলা",
+  "district": "Bagerhat",
+  "lat": 22.09522,
+  "lon": 89.81304
+ },
+ {
+  "name_en": "Ali kadam",
+  "name_bn": "আলী কদম",
+  "district": "Bandarban",
+  "lat": 21.65301,
+  "lon": 92.31477
+ },
+ {
+  "name_en": "Bandarban Sadar",
+  "name_bn": "বান্দরবন সদর",
+  "district": "Bandarban",
+  "lat": 22.24685,
+  "lon": 92.24335
+ },
+ {
+  "name_en": "Lama",
+  "name_bn": "লামা",
+  "district": "Bandarban",
+  "lat": 21.79375,
+  "lon": 92.26304
+ },
+ {
+  "name_en": "Naikhongchhari",
+  "name_bn": "নাইখংছড়ি",
+  "district": "Bandarban",
+  "lat": 21.42695,
+  "lon": 92.17573
+ },
+ {
+  "name_en": "Rowangchhari",
+  "name_bn": "রউয়াংছড়ি",
+  "district": "Bandarban",
+  "lat": 22.19752,
+  "lon": 92.36162
+ },
+ {
+  "name_en": "Ruma",
+  "name_bn": "রুমা",
+  "district": "Bandarban",
+  "lat": 21.981,
+  "lon": 92.49999
+ },
+ {
+  "name_en": "Thanchi",
+  "name_bn": "থানচি",
+  "district": "Bandarban",
+  "lat": 21.8211,
+  "lon": 92.4357
+ },
+ {
+  "name_en": "Amtali",
+  "name_bn": "আমতলী",
+  "district": "Barguna",
+  "lat": 22.13391,
+  "lon": 90.23619
+ },
+ {
+  "name_en": "Bamna",
+  "name_bn": "বামনা",
+  "district": "Barguna",
+  "lat": 22.27416,
+  "lon": 90.06533
+ },
+ {
+  "name_en": "Barguna Sadar",
+  "name_bn": "বরগুনা সদর",
+  "district": "Barguna",
+  "lat": 22.11915,
+  "lon": 90.09337
+ },
+ {
+  "name_en": "Betagi",
+  "name_bn": "বেতাগি",
+  "district": "Barguna",
+  "lat": 22.41416,
+  "lon": 90.16589
+ },
+ {
+  "name_en": "Patharghata",
+  "name_bn": "পাথরঘাটা",
+  "district": "Barguna",
+  "lat": 22.07147,
+  "lon": 89.94401
+ },
+ {
+  "name_en": "Taltali",
+  "name_bn": "তালতলী",
+  "district": "Barguna",
+  "lat": 22.02374,
+  "lon": 90.13078
+ },
+ {
+  "name_en": "Agailjhara",
+  "name_bn": "আগাইলঝরা",
+  "district": "Barishal",
+  "lat": 22.97133,
+  "lon": 90.16354
+ },
+ {
+  "name_en": "Airport",
+  "name_bn": "বিমান বন্দর",
+  "district": "Barishal",
+  "lat": 22.79873,
+  "lon": 90.29984
+ },
+ {
+  "name_en": "Babuganj",
+  "name_bn": "বাবুগঞ্জ",
+  "district": "Barishal",
+  "lat": 22.83407,
+  "lon": 90.31838
+ },
+ {
+  "name_en": "Bakerganj",
+  "name_bn": "বাকেরগঞ্জ",
+  "district": "Barishal",
+  "lat": 22.54787,
+  "lon": 90.39367
+ },
+ {
+  "name_en": "Banaripara",
+  "name_bn": "বানাড়িপারা",
+  "district": "Barishal",
+  "lat": 22.82242,
+  "lon": 90.12142
+ },
+ {
+  "name_en": "Barisal Sadar",
+  "name_bn": "বরিশাল সদর",
+  "district": "Barishal",
+  "lat": 22.73847,
+  "lon": 90.43137
+ },
+ {
+  "name_en": "Bondor",
+  "name_bn": "বন্দর থানা",
+  "district": "Barishal",
+  "lat": 22.70221,
+  "lon": 90.36963
+ },
+ {
+  "name_en": "Gaurnadi",
+  "name_bn": "গৌরনদী",
+  "district": "Barishal",
+  "lat": 22.94143,
+  "lon": 90.25262
+ },
+ {
+  "name_en": "Hizla",
+  "name_bn": "হিজলা",
+  "district": "Barishal",
+  "lat": 22.97644,
+  "lon": 90.54469
+ },
+ {
+  "name_en": "Kawnia",
+  "name_bn": "কাউনিয়া থানা",
+  "district": "Barishal",
+  "lat": 22.71779,
+  "lon": 90.35836
+ },
+ {
+  "name_en": "Mehendiganj",
+  "name_bn": "মেহেদিগঞ্জ",
+  "district": "Barishal",
+  "lat": 22.82607,
+  "lon": 90.52696
+ },
+ {
+  "name_en": "Muladi",
+  "name_bn": "মুলাদি",
+  "district": "Barishal",
+  "lat": 22.88753,
+  "lon": 90.38896
+ },
+ {
+  "name_en": "Wazirpur",
+  "name_bn": "ওয়াজিরপুর",
+  "district": "Barishal",
+  "lat": 22.88202,
+  "lon": 90.09337
+ },
+ {
+  "name_en": "Bhola Sadar",
+  "name_bn": "ভোলা সদর",
+  "district": "Bhola",
+  "lat": 22.69018,
+  "lon": 90.62042
+ },
+ {
+  "name_en": "Burhanuddin",
+  "name_bn": "বুরহানউদ্দিন",
+  "district": "Bhola",
+  "lat": 22.47525,
+  "lon": 90.71528
+ },
+ {
+  "name_en": "Char Fasson",
+  "name_bn": "চর ফ্যাশন",
+  "district": "Bhola",
+  "lat": 22.19954,
+  "lon": 90.72596
+ },
+ {
+  "name_en": "Daulatkhan",
+  "name_bn": "দৌলতখান",
+  "district": "Bhola",
+  "lat": 22.60511,
+  "lon": 90.74137
+ },
+ {
+  "name_en": "Lalmohan",
+  "name_bn": "লালমোহন",
+  "district": "Bhola",
+  "lat": 22.30811,
+  "lon": 90.7723
+ },
+ {
+  "name_en": "Manpura",
+  "name_bn": "মনপুরা",
+  "district": "Bhola",
+  "lat": 22.19986,
+  "lon": 90.9534
+ },
+ {
+  "name_en": "Tazumuddin",
+  "name_bn": "তাজুমুদ্দিন",
+  "district": "Bhola",
+  "lat": 22.41798,
+  "lon": 90.85084
+ },
+ {
+  "name_en": "Adamdighi",
+  "name_bn": "আদমদিঘী",
+  "district": "Bogura",
+  "lat": 24.82992,
+  "lon": 89.03705
+ },
+ {
+  "name_en": "Bogra Sadar",
+  "name_bn": "বগুড়া সদর",
+  "district": "Bogura",
+  "lat": 24.87904,
+  "lon": 89.34167
+ },
+ {
+  "name_en": "Dhunat",
+  "name_bn": "ধুনট",
+  "district": "Bogura",
+  "lat": 24.67797,
+  "lon": 89.54033
+ },
+ {
+  "name_en": "Dhupchanchia",
+  "name_bn": "দুপচাচিয়া",
+  "district": "Bogura",
+  "lat": 24.8812,
+  "lon": 89.17774
+ },
+ {
+  "name_en": "Gabtali",
+  "name_bn": "গাবতলি",
+  "district": "Bogura",
+  "lat": 24.8795,
+  "lon": 89.45531
+ },
+ {
+  "name_en": "Kahaloo",
+  "name_bn": "কাহালু",
+  "district": "Bogura",
+  "lat": 24.83122,
+  "lon": 89.26573
+ },
+ {
+  "name_en": "Nandigram",
+  "name_bn": "নন্দিগ্রাম",
+  "district": "Bogura",
+  "lat": 24.68857,
+  "lon": 89.2277
+ },
+ {
+  "name_en": "Sahajanpur",
+  "name_bn": "শাহজাহানপুর",
+  "district": "Bogura",
+  "lat": 24.76043,
+  "lon": 89.36063
+ },
+ {
+  "name_en": "Sariakandi",
+  "name_bn": "সারিয়াকান্দি",
+  "district": "Bogura",
+  "lat": 24.88877,
+  "lon": 89.57098
+ },
+ {
+  "name_en": "Sherpur",
+  "name_bn": "শেরপুর",
+  "district": "Bogura",
+  "lat": 24.64192,
+  "lon": 89.41746
+ },
+ {
+  "name_en": "Shibganj",
+  "name_bn": "শিবগঞ্জ",
+  "district": "Bogura",
+  "lat": 25.00057,
+  "lon": 89.32032
+ },
+ {
+  "name_en": "Sonatala",
+  "name_bn": "সোনাতলা",
+  "district": "Bogura",
+  "lat": 25.01018,
+  "lon": 89.50256
+ },
+ {
+  "name_en": "Akhaura",
+  "name_bn": "আখাউরা",
+  "district": "Brahmanbaria",
+  "lat": 23.86862,
+  "lon": 91.20973
+ },
+ {
+  "name_en": "Ashuganj",
+  "name_bn": "আশুগঞ্জ",
+  "district": "Brahmanbaria",
+  "lat": 24.02774,
+  "lon": 90.99641
+ },
+ {
+  "name_en": "Bancharampur",
+  "name_bn": "বাঞ্ছারামপুর",
+  "district": "Brahmanbaria",
+  "lat": 23.78497,
+  "lon": 90.81036
+ },
+ {
+  "name_en": "Bijoynagar",
+  "name_bn": "বিজয় নগর",
+  "district": "Brahmanbaria",
+  "lat": 24.01419,
+  "lon": 91.22655
+ },
+ {
+  "name_en": "Brahmanbaria Sadar",
+  "name_bn": "ব্রাহ্মণবাড়িয়া সদর",
+  "district": "Brahmanbaria",
+  "lat": 23.92582,
+  "lon": 91.11612
+ },
+ {
+  "name_en": "Kasba",
+  "name_bn": "কসবা",
+  "district": "Brahmanbaria",
+  "lat": 23.78307,
+  "lon": 91.11612
+ },
+ {
+  "name_en": "Nabinagar",
+  "name_bn": "নবীনগর",
+  "district": "Brahmanbaria",
+  "lat": 23.88821,
+  "lon": 90.96056
+ },
+ {
+  "name_en": "Nasirnagar",
+  "name_bn": "নাসির নগর",
+  "district": "Brahmanbaria",
+  "lat": 24.187,
+  "lon": 91.1737
+ },
+ {
+  "name_en": "Sarail",
+  "name_bn": "সরাইল",
+  "district": "Brahmanbaria",
+  "lat": 24.11637,
+  "lon": 91.07777
+ },
+ {
+  "name_en": "Shahbazpur Town",
+  "name_bn": "শাহবাজপুর টাউন",
+  "district": "Brahmanbaria",
+  "lat": 24.056,
+  "lon": 91.20252
+ },
+ {
+  "name_en": "Chandpur Sadar",
+  "name_bn": "চাঁদপুর সদর",
+  "district": "Chandpur",
+  "lat": 23.2321,
+  "lon": 90.66308
+ },
+ {
+  "name_en": "Faridganj",
+  "name_bn": "ফরিদগঞ্জ",
+  "district": "Chandpur",
+  "lat": 23.12749,
+  "lon": 90.7509
+ },
+ {
+  "name_en": "Haimchar",
+  "name_bn": "হাইমচর",
+  "district": "Chandpur",
+  "lat": 23.05944,
+  "lon": 90.64885
+ },
+ {
+  "name_en": "Haziganj",
+  "name_bn": "হাজীগঞ্জ",
+  "district": "Chandpur",
+  "lat": 23.25204,
+  "lon": 90.85084
+ },
+ {
+  "name_en": "Kachua",
+  "name_bn": "কচুয়া",
+  "district": "Chandpur",
+  "lat": 23.34114,
+  "lon": 90.88897
+ },
+ {
+  "name_en": "Matlab Dakkhin",
+  "name_bn": "মতলব দক্ষিণ",
+  "district": "Chandpur",
+  "lat": 23.34478,
+  "lon": 90.76279
+ },
+ {
+  "name_en": "Matlab Uttar",
+  "name_bn": "মতলব উত্তর",
+  "district": "Chandpur",
+  "lat": 23.42868,
+  "lon": 90.63937
+ },
+ {
+  "name_en": "Shahrasti",
+  "name_bn": "শাহরাস্তি",
+  "district": "Chandpur",
+  "lat": 23.23064,
+  "lon": 90.94862
+ },
+ {
+  "name_en": "Bholahat",
+  "name_bn": "ভোলাহাট",
+  "district": "Chapai Nawabganj",
+  "lat": 24.917,
+  "lon": 88.18767
+ },
+ {
+  "name_en": "Gomastapur",
+  "name_bn": "গোমস্তাপুর",
+  "district": "Chapai Nawabganj",
+  "lat": 24.87177,
+  "lon": 88.3822
+ },
+ {
+  "name_en": "Nachole",
+  "name_bn": "নাচোল",
+  "district": "Chapai Nawabganj",
+  "lat": 24.73266,
+  "lon": 88.41373
+ },
+ {
+  "name_en": "Nawabganj Sadar",
+  "name_bn": "নবাবগঞ্জ সদর",
+  "district": "Chapai Nawabganj",
+  "lat": 24.5856,
+  "lon": 88.26558
+ },
+ {
+  "name_en": "Shibganj",
+  "name_bn": "শিবগঞ্জ",
+  "district": "Chapai Nawabganj",
+  "lat": 24.68375,
+  "lon": 88.15719
+ },
+ {
+  "name_en": "Akborsha",
+  "name_bn": "আকবর শাহ",
+  "district": "Chattogram",
+  "lat": 22.33511,
+  "lon": 91.83407,
+  "coord_approx": true
+ },
+ {
+  "name_en": "Anwara",
+  "name_bn": "আনোয়ারা",
+  "district": "Chattogram",
+  "lat": 22.23372,
+  "lon": 91.86598
+ },
+ {
+  "name_en": "Baijid bostami",
+  "name_bn": "বায়েজীদ বস্তামি থানা",
+  "district": "Chattogram",
+  "lat": 22.38923,
+  "lon": 91.80906
+ },
+ {
+  "name_en": "Bakolia",
+  "name_bn": "বাকলিয়া থানা",
+  "district": "Chattogram",
+  "lat": 22.35583,
+  "lon": 91.84486
+ },
+ {
+  "name_en": "Bandar",
+  "name_bn": "বান্দার",
+  "district": "Chattogram",
+  "lat": 22.31042,
+  "lon": 91.80137
+ },
+ {
+  "name_en": "Banshkhali",
+  "name_bn": "বাশখালি",
+  "district": "Chattogram",
+  "lat": 21.98843,
+  "lon": 91.94902
+ },
+ {
+  "name_en": "Boalkhali",
+  "name_bn": "বোয়ালখালি",
+  "district": "Chattogram",
+  "lat": 22.37911,
+  "lon": 91.91725
+ },
+ {
+  "name_en": "Chandanaish",
+  "name_bn": "চন্দনাইশ",
+  "district": "Chattogram",
+  "lat": 22.24389,
+  "lon": 92.01263
+ },
+ {
+  "name_en": "Chandgaon",
+  "name_bn": "চান্দগাঁও থানা",
+  "district": "Chattogram",
+  "lat": 22.39798,
+  "lon": 91.85745
+ },
+ {
+  "name_en": "Chokbazar",
+  "name_bn": "চকবাজার থানা",
+  "district": "Chattogram",
+  "lat": 22.35177,
+  "lon": 91.83305
+ },
+ {
+  "name_en": "Doublemooring",
+  "name_bn": "ডবলমুরিং থানা",
+  "district": "Chattogram",
+  "lat": 22.32972,
+  "lon": 91.80746
+ },
+ {
+  "name_en": "EPZ",
+  "name_bn": "ইপিজেড থানা",
+  "district": "Chattogram",
+  "lat": 22.28895,
+  "lon": 91.77679
+ },
+ {
+  "name_en": "Fatikchhari",
+  "name_bn": "ফটিকছড়ি",
+  "district": "Chattogram",
+  "lat": 22.75373,
+  "lon": 91.71496
+ },
+ {
+  "name_en": "Hali Shohor",
+  "name_bn": "হালিশহর থানা",
+  "district": "Chattogram",
+  "lat": 22.32173,
+  "lon": 91.78668
+ },
+ {
+  "name_en": "Hathazari",
+  "name_bn": "হাঠহাজারী",
+  "district": "Chattogram",
+  "lat": 22.50846,
+  "lon": 91.80746
+ },
+ {
+  "name_en": "Khulshi",
+  "name_bn": "খুলশী থানা",
+  "district": "Chattogram",
+  "lat": 22.3589,
+  "lon": 91.81259
+ },
+ {
+  "name_en": "Kornafuli",
+  "name_bn": "কর্ণফুলী",
+  "district": "Chattogram",
+  "lat": 22.58188,
+  "lon": 92.10686
+ },
+ {
+  "name_en": "Kotwali",
+  "name_bn": "কোতয়ালী থানা",
+  "district": "Chattogram",
+  "lat": 22.34142,
+  "lon": 91.82696
+ },
+ {
+  "name_en": "Lohagara",
+  "name_bn": "লোহাগারা",
+  "district": "Chattogram",
+  "lat": 22.0402,
+  "lon": 92.10085
+ },
+ {
+  "name_en": "Mirsharai",
+  "name_bn": "মিরসরাই",
+  "district": "Chattogram",
+  "lat": 22.77304,
+  "lon": 91.57415
+ },
+ {
+  "name_en": "Pahartali",
+  "name_bn": "পাহাড়তলী থানা",
+  "district": "Chattogram",
+  "lat": 22.36579,
+  "lon": 91.77823
+ },
+ {
+  "name_en": "Panchlaish",
+  "name_bn": "পাঁচলাইশ থানা",
+  "district": "Chattogram",
+  "lat": 22.36219,
+  "lon": 91.83427
+ },
+ {
+  "name_en": "Patiya",
+  "name_bn": "পটিয়া",
+  "district": "Chattogram",
+  "lat": 22.29806,
+  "lon": 91.96858
+ },
+ {
+  "name_en": "Potenga",
+  "name_bn": "পতেঙ্গা থানা",
+  "district": "Chattogram",
+  "lat": 22.2352,
+  "lon": 91.79139
+ },
+ {
+  "name_en": "Rangunia",
+  "name_bn": "রাঙ্গুনিয়া",
+  "district": "Chattogram",
+  "lat": 22.48724,
+  "lon": 92.08613
+ },
+ {
+  "name_en": "Raozan",
+  "name_bn": "রাউজান",
+  "district": "Chattogram",
+  "lat": 22.53684,
+  "lon": 91.92947
+ },
+ {
+  "name_en": "Sandwip",
+  "name_bn": "সন্দ্বীপ",
+  "district": "Chattogram",
+  "lat": 22.49194,
+  "lon": 91.42089
+ },
+ {
+  "name_en": "Satkania",
+  "name_bn": "সাতকানিয়া",
+  "district": "Chattogram",
+  "lat": 22.10593,
+  "lon": 92.08613
+ },
+ {
+  "name_en": "Shodhorgat",
+  "name_bn": "সদরঘাট থানা",
+  "district": "Chattogram",
+  "lat": 22.32982,
+  "lon": 91.83115
+ },
+ {
+  "name_en": "Sitakunda",
+  "name_bn": "সীতাকুণ্ড",
+  "district": "Chattogram",
+  "lat": 22.55128,
+  "lon": 91.70523
+ },
+ {
+  "name_en": "Alamdanga",
+  "name_bn": "আলমডাঙ্গা",
+  "district": "Chuadanga",
+  "lat": 23.76267,
+  "lon": 88.94378
+ },
+ {
+  "name_en": "Chuadanga Sadar",
+  "name_bn": "চুয়াডাঙ্গা সদর",
+  "district": "Chuadanga",
+  "lat": 23.64198,
+  "lon": 88.85658
+ },
+ {
+  "name_en": "Damurhuda",
+  "name_bn": "দামুরহুদা",
+  "district": "Chuadanga",
+  "lat": 23.60674,
+  "lon": 88.77585
+ },
+ {
+  "name_en": "Jibannagar",
+  "name_bn": "জীবন নগর",
+  "district": "Chuadanga",
+  "lat": 23.4226,
+  "lon": 88.8239
+ },
+ {
+  "name_en": "Chakaria",
+  "name_bn": "চকরিয়া",
+  "district": "CoxsBazar",
+  "lat": 21.7619,
+  "lon": 92.07755
+ },
+ {
+  "name_en": "Cox's Bazar Sadar",
+  "name_bn": "কক্স বাজার সদর",
+  "district": "CoxsBazar",
+  "lat": 21.4383,
+  "lon": 91.99529
+ },
+ {
+  "name_en": "Kutubdia",
+  "name_bn": "কুতুবদিয়া",
+  "district": "CoxsBazar",
+  "lat": 21.81667,
+  "lon": 91.85833
+ },
+ {
+  "name_en": "Maheshkhali",
+  "name_bn": "মহেশখালী",
+  "district": "CoxsBazar",
+  "lat": 21.58341,
+  "lon": 91.92947
+ },
+ {
+  "name_en": "Pekua",
+  "name_bn": "পেকুয়া",
+  "district": "CoxsBazar",
+  "lat": 21.81555,
+  "lon": 91.95391
+ },
+ {
+  "name_en": "Ramu",
+  "name_bn": "রামু",
+  "district": "CoxsBazar",
+  "lat": 21.43237,
+  "lon": 92.10085
+ },
+ {
+  "name_en": "Teknaf",
+  "name_bn": "টেকনাফ",
+  "district": "CoxsBazar",
+  "lat": 21.05567,
+  "lon": 92.20399
+ },
+ {
+  "name_en": "Ukhia",
+  "name_bn": "উখিয়া",
+  "district": "CoxsBazar",
+  "lat": 21.22374,
+  "lon": 92.10576
+ },
+ {
+  "name_en": "Barura",
+  "name_bn": "বড়ুরা",
+  "district": "Cumilla",
+  "lat": 23.35511,
+  "lon": 91.03946
+ },
+ {
+  "name_en": "Brahmanpara",
+  "name_bn": "ব্রাহ্মণপাড়া",
+  "district": "Cumilla",
+  "lat": 23.62253,
+  "lon": 91.10173
+ },
+ {
+  "name_en": "Burichong",
+  "name_bn": "বুড়িচং",
+  "district": "Cumilla",
+  "lat": 23.56288,
+  "lon": 91.12091
+ },
+ {
+  "name_en": "Chandina",
+  "name_bn": "চান্দিনা",
+  "district": "Cumilla",
+  "lat": 23.48925,
+  "lon": 91.00836
+ },
+ {
+  "name_en": "Chauddagram",
+  "name_bn": "চৌদ্দগ্রাম",
+  "district": "Cumilla",
+  "lat": 23.30579,
+  "lon": 91.26985
+ },
+ {
+  "name_en": "Comilla Sadar",
+  "name_bn": "কুমিল্লা সদর",
+  "district": "Cumilla",
+  "lat": 23.46138,
+  "lon": 91.1641
+ },
+ {
+  "name_en": "Comilla Sadar South",
+  "name_bn": "কুমিল্লা সদর দক্ষিণ",
+  "district": "Cumilla",
+  "lat": 23.30668,
+  "lon": 91.1545
+ },
+ {
+  "name_en": "Daudkandi",
+  "name_bn": "দাউদকান্দি",
+  "district": "Cumilla",
+  "lat": 23.49952,
+  "lon": 90.7723
+ },
+ {
+  "name_en": "Debidwar",
+  "name_bn": "দেবীদ্বার",
+  "district": "Cumilla",
+  "lat": 23.61145,
+  "lon": 90.97729
+ },
+ {
+  "name_en": "Homna",
+  "name_bn": "হোমনা",
+  "district": "Cumilla",
+  "lat": 23.68247,
+  "lon": 90.78329
+ },
+ {
+  "name_en": "Laksam",
+  "name_bn": "লাকসাম",
+  "district": "Cumilla",
+  "lat": 23.21169,
+  "lon": 91.11612
+ },
+ {
+  "name_en": "Meghna",
+  "name_bn": "মেঘনা",
+  "district": "Cumilla",
+  "lat": 23.62666,
+  "lon": 90.62053
+ },
+ {
+  "name_en": "Monohorgonj",
+  "name_bn": "মনোহরগঞ্জ",
+  "district": "Cumilla",
+  "lat": 23.11667,
+  "lon": 91.07777
+ },
+ {
+  "name_en": "Muradnagar",
+  "name_bn": "মুরাদনগর",
+  "district": "Cumilla",
+  "lat": 23.71282,
+  "lon": 90.94385
+ },
+ {
+  "name_en": "Nangalkot",
+  "name_bn": "নাঙ্গালকোট",
+  "district": "Cumilla",
+  "lat": 23.16941,
+  "lon": 91.19772
+ },
+ {
+  "name_en": "Titas",
+  "name_bn": "তিতাস",
+  "district": "Cumilla",
+  "lat": 23.76669,
+  "lon": 90.8677
+ },
+ {
+  "name_en": "Adabor",
+  "name_bn": "আদাবর",
+  "district": "Dhaka",
+  "lat": 23.76931,
+  "lon": 90.35281
+ },
+ {
+  "name_en": "Airport,Biman Bandar",
+  "name_bn": "বিমান বন্দর",
+  "district": "Dhaka",
+  "lat": 23.84661,
+  "lon": 90.40043
+ },
+ {
+  "name_en": "Badda",
+  "name_bn": "বাড্ডা",
+  "district": "Dhaka",
+  "lat": 23.78628,
+  "lon": 90.412
+ },
+ {
+  "name_en": "Banani",
+  "name_bn": "বনানী",
+  "district": "Dhaka",
+  "lat": 23.7947,
+  "lon": 90.39714
+ },
+ {
+  "name_en": "Bangshal",
+  "name_bn": "বাংশাল",
+  "district": "Dhaka",
+  "lat": 23.71711,
+  "lon": 90.39867
+ },
+ {
+  "name_en": "Bhashantek",
+  "name_bn": "ভাষানটেক",
+  "district": "Dhaka",
+  "lat": 23.80881,
+  "lon": 90.38951
+ },
+ {
+  "name_en": "Cantonment",
+  "name_bn": "ক্যান্টনমেন্ট",
+  "district": "Dhaka",
+  "lat": 23.82559,
+  "lon": 90.37819
+ },
+ {
+  "name_en": "Chackbazar",
+  "name_bn": "চকবাজার",
+  "district": "Dhaka",
+  "lat": 23.71674,
+  "lon": 90.39517
+ },
+ {
+  "name_en": "Darussalam",
+  "name_bn": "দারুস সালাম",
+  "district": "Dhaka",
+  "lat": 23.77872,
+  "lon": 90.35144
+ },
+ {
+  "name_en": "Daskhinkhan",
+  "name_bn": "দক্ষিণখান",
+  "district": "Dhaka",
+  "lat": 23.85957,
+  "lon": 90.42242
+ },
+ {
+  "name_en": "Demra",
+  "name_bn": "ডেমরা",
+  "district": "Dhaka",
+  "lat": 23.72151,
+  "lon": 90.46228
+ },
+ {
+  "name_en": "Dhamrai",
+  "name_bn": "ধামরাই",
+  "district": "Dhaka",
+  "lat": 23.91749,
+  "lon": 90.21373
+ },
+ {
+  "name_en": "Dhanmondi",
+  "name_bn": "ধানমন্ডি",
+  "district": "Dhaka",
+  "lat": 23.74703,
+  "lon": 90.36711
+ },
+ {
+  "name_en": "Dohar",
+  "name_bn": "দোহার",
+  "district": "Dhaka",
+  "lat": 23.61786,
+  "lon": 90.11718
+ },
+ {
+  "name_en": "Gandaria",
+  "name_bn": "গেন্ডারিয়া",
+  "district": "Dhaka",
+  "lat": 23.70222,
+  "lon": 90.42443
+ },
+ {
+  "name_en": "Gulshan",
+  "name_bn": "গুলশান",
+  "district": "Dhaka",
+  "lat": 23.78971,
+  "lon": 90.39292
+ },
+ {
+  "name_en": "Hazaribag",
+  "name_bn": "হাজারিবাগ",
+  "district": "Dhaka",
+  "lat": 23.73499,
+  "lon": 90.35273
+ },
+ {
+  "name_en": "Jatrabari",
+  "name_bn": "যাত্রাবাড়ি",
+  "district": "Dhaka",
+  "lat": 23.71525,
+  "lon": 90.41768
+ },
+ {
+  "name_en": "Kafrul",
+  "name_bn": "কাফরুল",
+  "district": "Dhaka",
+  "lat": 23.79096,
+  "lon": 90.37312
+ },
+ {
+  "name_en": "Kalabagan",
+  "name_bn": "কলাবাগান",
+  "district": "Dhaka",
+  "lat": 23.74649,
+  "lon": 90.37818
+ },
+ {
+  "name_en": "Kamrangirchar",
+  "name_bn": "কামরাঙ্গীরচর",
+  "district": "Dhaka",
+  "lat": 23.72115,
+  "lon": 90.36465
+ },
+ {
+  "name_en": "Keraniganj",
+  "name_bn": "কেরানীগঞ্জ",
+  "district": "Dhaka",
+  "lat": 23.69438,
+  "lon": 90.33755
+ },
+ {
+  "name_en": "Khilgaon",
+  "name_bn": "খিলগাঁও",
+  "district": "Dhaka",
+  "lat": 23.74967,
+  "lon": 90.41903
+ },
+ {
+  "name_en": "Khilkhet",
+  "name_bn": "খিলখেত",
+  "district": "Dhaka",
+  "lat": 23.83132,
+  "lon": 90.42203
+ },
+ {
+  "name_en": "Kotwali",
+  "name_bn": "কোতোয়ালী",
+  "district": "Dhaka",
+  "lat": 23.70918,
+  "lon": 90.40302
+ },
+ {
+  "name_en": "Lalbag",
+  "name_bn": "লালবাগ",
+  "district": "Dhaka",
+  "lat": 23.71954,
+  "lon": 90.38591
+ },
+ {
+  "name_en": "Mirpur Model",
+  "name_bn": "মিরপুর",
+  "district": "Dhaka",
+  "lat": 23.80404,
+  "lon": 90.35682
+ },
+ {
+  "name_en": "Mohammadpur",
+  "name_bn": "মোহাম্মদপুর",
+  "district": "Dhaka",
+  "lat": 23.76458,
+  "lon": 90.35102
+ },
+ {
+  "name_en": "Motijheel",
+  "name_bn": "মতিঝিল",
+  "district": "Dhaka",
+  "lat": 23.73547,
+  "lon": 90.40955
+ },
+ {
+  "name_en": "Mugda",
+  "name_bn": "মুগদা",
+  "district": "Dhaka",
+  "lat": 23.73201,
+  "lon": 90.42783
+ },
+ {
+  "name_en": "Nawabganj",
+  "name_bn": "নবাবগঞ্জ",
+  "district": "Dhaka",
+  "lat": 23.65335,
+  "lon": 90.14499
+ },
+ {
+  "name_en": "New Market",
+  "name_bn": "নিউ মার্কেট",
+  "district": "Dhaka",
+  "lat": 23.73303,
+  "lon": 90.3825
+ },
+ {
+  "name_en": "Pallabi",
+  "name_bn": "পল্লবি",
+  "district": "Dhaka",
+  "lat": 23.83212,
+  "lon": 90.34304
+ },
+ {
+  "name_en": "Paltan",
+  "name_bn": "পল্টন",
+  "district": "Dhaka",
+  "lat": 23.73603,
+  "lon": 90.41194
+ },
+ {
+  "name_en": "Ramna",
+  "name_bn": "রমনা",
+  "district": "Dhaka",
+  "lat": 23.74295,
+  "lon": 90.38466
+ },
+ {
+  "name_en": "Rampura",
+  "name_bn": "রামপুরা",
+  "district": "Dhaka",
+  "lat": 23.76083,
+  "lon": 90.41241
+ },
+ {
+  "name_en": "Rupnagar",
+  "name_bn": "রূপনগর",
+  "district": "Dhaka",
+  "lat": 23.77685,
+  "lon": 90.43509
+ },
+ {
+  "name_en": "Sabujbag",
+  "name_bn": "সবুজবাগ",
+  "district": "Dhaka",
+  "lat": 23.77683,
+  "lon": 90.40116
+ },
+ {
+  "name_en": "Savar",
+  "name_bn": "সাভার",
+  "district": "Dhaka",
+  "lat": 23.88569,
+  "lon": 90.13303
+ },
+ {
+  "name_en": "Shah Ali",
+  "name_bn": "শাহ আলী",
+  "district": "Dhaka",
+  "lat": 23.80543,
+  "lon": 90.34669
+ },
+ {
+  "name_en": "Shahbag",
+  "name_bn": "শাহবাগ",
+  "district": "Dhaka",
+  "lat": 23.74034,
+  "lon": 90.39191
+ },
+ {
+  "name_en": "Shahjahanpur",
+  "name_bn": "শাহজাহানপুর",
+  "district": "Dhaka",
+  "lat": 23.73942,
+  "lon": 90.42063
+ },
+ {
+  "name_en": "Sherebanglanagar",
+  "name_bn": "শেরে বাংলা নগর",
+  "district": "Dhaka",
+  "lat": 23.77124,
+  "lon": 90.36431
+ },
+ {
+  "name_en": "Shyampur",
+  "name_bn": "শ্যামপুর",
+  "district": "Dhaka",
+  "lat": 23.68727,
+  "lon": 90.42699
+ },
+ {
+  "name_en": "Sutrapur",
+  "name_bn": "সূত্রাপুর",
+  "district": "Dhaka",
+  "lat": 23.71124,
+  "lon": 90.41348
+ },
+ {
+  "name_en": "Tejgaon",
+  "name_bn": "তেজগাঁও",
+  "district": "Dhaka",
+  "lat": 23.7637,
+  "lon": 90.37069
+ },
+ {
+  "name_en": "Tejgaon I/A",
+  "name_bn": "",
+  "district": "Dhaka",
+  "lat": 23.76071,
+  "lon": 90.39867
+ },
+ {
+  "name_en": "Turag",
+  "name_bn": "তুরাগ",
+  "district": "Dhaka",
+  "lat": 23.8923,
+  "lon": 90.35204
+ },
+ {
+  "name_en": "Uttara",
+  "name_bn": "উত্তরা",
+  "district": "Dhaka",
+  "lat": 23.87663,
+  "lon": 90.36078
+ },
+ {
+  "name_en": "Uttara West",
+  "name_bn": "উত্তরা (পূর্ব)",
+  "district": "Dhaka",
+  "lat": 23.87194,
+  "lon": 90.37448
+ },
+ {
+  "name_en": "Uttarkhan",
+  "name_bn": "উত্তরখান",
+  "district": "Dhaka",
+  "lat": 23.87261,
+  "lon": 90.42565
+ },
+ {
+  "name_en": "Vatara",
+  "name_bn": "ভাটারা",
+  "district": "Dhaka",
+  "lat": 23.80486,
+  "lon": 90.42323
+ },
+ {
+  "name_en": "Wari",
+  "name_bn": "ওয়ারী",
+  "district": "Dhaka",
+  "lat": 23.71835,
+  "lon": 90.41572
+ },
+ {
+  "name_en": "Biral",
+  "name_bn": "বিড়াল",
+  "district": "Dinajpur",
+  "lat": 25.63187,
+  "lon": 88.5372
+ },
+ {
+  "name_en": "Birampur",
+  "name_bn": "বিরামপুর",
+  "district": "Dinajpur",
+  "lat": 25.38995,
+  "lon": 88.99164
+ },
+ {
+  "name_en": "Birganj",
+  "name_bn": "বীরগঞ্জ",
+  "district": "Dinajpur",
+  "lat": 25.89345,
+  "lon": 88.67236
+ },
+ {
+  "name_en": "Bochaganj",
+  "name_bn": "বোচাগঞ্জ",
+  "district": "Dinajpur",
+  "lat": 25.79972,
+  "lon": 88.46219
+ },
+ {
+  "name_en": "Chirirbandar",
+  "name_bn": "চিরিরবন্দর",
+  "district": "Dinajpur",
+  "lat": 25.65034,
+  "lon": 88.77705
+ },
+ {
+  "name_en": "Dinajpur Sadar",
+  "name_bn": "দিনাজপুর সদর",
+  "district": "Dinajpur",
+  "lat": 25.58562,
+  "lon": 88.65308
+ },
+ {
+  "name_en": "Ghoraghat",
+  "name_bn": "ঘোড়াঘাট",
+  "district": "Dinajpur",
+  "lat": 25.30525,
+  "lon": 89.18964
+ },
+ {
+  "name_en": "Hakimpur",
+  "name_bn": "হাকিমপুর",
+  "district": "Dinajpur",
+  "lat": 25.29267,
+  "lon": 89.0657
+ },
+ {
+  "name_en": "Kaharole",
+  "name_bn": "কাহারোল",
+  "district": "Dinajpur",
+  "lat": 25.82157,
+  "lon": 88.57586
+ },
+ {
+  "name_en": "Khansama",
+  "name_bn": "খানসামা",
+  "district": "Dinajpur",
+  "lat": 25.87064,
+  "lon": 88.76864
+ },
+ {
+  "name_en": "Nawabganj",
+  "name_bn": "নবাবগঞ্জ",
+  "district": "Dinajpur",
+  "lat": 24.74131,
+  "lon": 88.29121
+ },
+ {
+  "name_en": "Parbatipur",
+  "name_bn": "পার্বতীপুর",
+  "district": "Dinajpur",
+  "lat": 25.65439,
+  "lon": 88.91624
+ },
+ {
+  "name_en": "Phulbari",
+  "name_bn": "ফুলবাড়ি",
+  "district": "Dinajpur",
+  "lat": 25.44544,
+  "lon": 88.88388
+ },
+ {
+  "name_en": "Alfadanga",
+  "name_bn": "আলফাডাঙ্গা",
+  "district": "Faridpur",
+  "lat": 23.27487,
+  "lon": 89.69102
+ },
+ {
+  "name_en": "Bhanga",
+  "name_bn": "ভাঙ্গা",
+  "district": "Faridpur",
+  "lat": 23.40617,
+  "lon": 90.01866
+ },
+ {
+  "name_en": "Boalmari",
+  "name_bn": "বোয়ালমারী",
+  "district": "Faridpur",
+  "lat": 23.40585,
+  "lon": 89.68162
+ },
+ {
+  "name_en": "Charbhadrasan",
+  "name_bn": "চরভদ্রাসন",
+  "district": "Faridpur",
+  "lat": 23.59666,
+  "lon": 89.98134
+ },
+ {
+  "name_en": "Faridpur Sadar",
+  "name_bn": "ফরিদপুর সদর",
+  "district": "Faridpur",
+  "lat": 23.62035,
+  "lon": 89.81304
+ },
+ {
+  "name_en": "Madhukhali",
+  "name_bn": "মধুখালি",
+  "district": "Faridpur",
+  "lat": 23.54855,
+  "lon": 89.60633
+ },
+ {
+  "name_en": "Nagarkanda",
+  "name_bn": "নগরকান্ড",
+  "district": "Faridpur",
+  "lat": 23.45377,
+  "lon": 89.90663
+ },
+ {
+  "name_en": "Sadarpur",
+  "name_bn": "সদরপুর",
+  "district": "Faridpur",
+  "lat": 23.50141,
+  "lon": 90.05599
+ },
+ {
+  "name_en": "Shaltha",
+  "name_bn": "শালথা",
+  "district": "Faridpur",
+  "lat": 23.43281,
+  "lon": 89.78257
+ },
+ {
+  "name_en": "Chagalnaiya",
+  "name_bn": "ছাগল নাইয়া",
+  "district": "Feni",
+  "lat": 23.03863,
+  "lon": 91.51844
+ },
+ {
+  "name_en": "Daganbhyan",
+  "name_bn": "দাগানভিয়া",
+  "district": "Feni",
+  "lat": 22.972,
+  "lon": 91.30837
+ },
+ {
+  "name_en": "Feni Sadar",
+  "name_bn": "ফেনী সদর",
+  "district": "Feni",
+  "lat": 22.97101,
+  "lon": 91.42414
+ },
+ {
+  "name_en": "Fhulgazi",
+  "name_bn": "ফুলগাজি",
+  "district": "Feni",
+  "lat": 23.11394,
+  "lon": 91.42414
+ },
+ {
+  "name_en": "Parshuram",
+  "name_bn": "পরশুরাম",
+  "district": "Feni",
+  "lat": 23.20921,
+  "lon": 91.42414
+ },
+ {
+  "name_en": "Sonagazi",
+  "name_bn": "সোনাগাজি",
+  "district": "Feni",
+  "lat": 22.87605,
+  "lon": 91.38552
+ },
+ {
+  "name_en": "Fulchhari",
+  "name_bn": "ফুলছড়ি",
+  "district": "Gaibandha",
+  "lat": 25.25962,
+  "lon": 89.64399
+ },
+ {
+  "name_en": "Gaibandha sadar",
+  "name_bn": "গাইবান্ধা সদর",
+  "district": "Gaibandha",
+  "lat": 25.35424,
+  "lon": 89.56863
+ },
+ {
+  "name_en": "Gobindaganj",
+  "name_bn": "গোবিন্দগঞ্জ",
+  "district": "Gaibandha",
+  "lat": 25.14042,
+  "lon": 89.43639
+ },
+ {
+  "name_en": "Palashbari",
+  "name_bn": "পলাশবাড়ী",
+  "district": "Gaibandha",
+  "lat": 25.27065,
+  "lon": 89.38906
+ },
+ {
+  "name_en": "Sadullapur",
+  "name_bn": "সাদুল্যাপুর",
+  "district": "Gaibandha",
+  "lat": 25.39094,
+  "lon": 89.46595
+ },
+ {
+  "name_en": "Saghata",
+  "name_bn": "সাঘাটা",
+  "district": "Gaibandha",
+  "lat": 25.12311,
+  "lon": 89.58277
+ },
+ {
+  "name_en": "Sundarganj",
+  "name_bn": "সুন্দরগঞ্জ",
+  "district": "Gaibandha",
+  "lat": 25.56436,
+  "lon": 89.51909
+ },
+ {
+  "name_en": "Gazipur Sadar-Joydebpur",
+  "name_bn": "গাজীপুর সদর",
+  "district": "Gazipur",
+  "lat": 23.99994,
+  "lon": 90.42027
+ },
+ {
+  "name_en": "Kaliakior",
+  "name_bn": "কালিয়াকৈর",
+  "district": "Gazipur",
+  "lat": 24.1199,
+  "lon": 90.28079
+ },
+ {
+  "name_en": "Kaliganj",
+  "name_bn": "কালীগঞ্জ",
+  "district": "Gazipur",
+  "lat": 23.96448,
+  "lon": 90.57307
+ },
+ {
+  "name_en": "Kapasia",
+  "name_bn": "কাপাসিয়া",
+  "district": "Gazipur",
+  "lat": 24.16661,
+  "lon": 90.58254
+ },
+ {
+  "name_en": "Sripur",
+  "name_bn": "শ্রীপুর",
+  "district": "Gazipur",
+  "lat": 24.19966,
+  "lon": 90.48091
+ },
+ {
+  "name_en": "Tongi",
+  "name_bn": "টঙ্গি",
+  "district": "Gazipur",
+  "lat": 23.90104,
+  "lon": 90.40882
+ },
+ {
+  "name_en": "Gopalganj Sadar",
+  "name_bn": "গোপালগঞ্জ সদর",
+  "district": "Gopalganj",
+  "lat": 23.90104,
+  "lon": 90.40882
+ },
+ {
+  "name_en": "Kashiani",
+  "name_bn": "কাশিয়ানি",
+  "district": "Gopalganj",
+  "lat": 23.16785,
+  "lon": 89.79429
+ },
+ {
+  "name_en": "Kotalipara",
+  "name_bn": "কোটালিপাড়া",
+  "district": "Gopalganj",
+  "lat": 23.04885,
+  "lon": 90.03732
+ },
+ {
+  "name_en": "Muksudpur",
+  "name_bn": "মুকসুদপুর",
+  "district": "Gopalganj",
+  "lat": 23.26324,
+  "lon": 89.90663
+ },
+ {
+  "name_en": "Tungipara",
+  "name_bn": "টুঙ্গিপাড়া",
+  "district": "Gopalganj",
+  "lat": 22.90734,
+  "lon": 89.89845
+ },
+ {
+  "name_en": "Ajmiriganj",
+  "name_bn": "আজমিরিগঞ্জ",
+  "district": "Habiganj",
+  "lat": 24.54892,
+  "lon": 91.23617
+ },
+ {
+  "name_en": "Bahubal",
+  "name_bn": "বাহুবল",
+  "district": "Habiganj",
+  "lat": 24.34125,
+  "lon": 91.53781
+ },
+ {
+  "name_en": "Baniachang",
+  "name_bn": "বানিয়াচং",
+  "district": "Habiganj",
+  "lat": 24.50632,
+  "lon": 91.35657
+ },
+ {
+  "name_en": "Chunarughat",
+  "name_bn": "চুনারুঘাট",
+  "district": "Habiganj",
+  "lat": 24.18433,
+  "lon": 91.48215
+ },
+ {
+  "name_en": "Habiganj Sadar",
+  "name_bn": "হবিগঞ্জ সদর",
+  "district": "Habiganj",
+  "lat": 24.35126,
+  "lon": 91.42414
+ },
+ {
+  "name_en": "Lakhai",
+  "name_bn": "লাক্ষাই",
+  "district": "Habiganj",
+  "lat": 24.30509,
+  "lon": 91.26985
+ },
+ {
+  "name_en": "Madhabpur",
+  "name_bn": "মাধবপুর",
+  "district": "Habiganj",
+  "lat": 24.09982,
+  "lon": 91.29633
+ },
+ {
+  "name_en": "Nabiganj",
+  "name_bn": "নবীগঞ্জ",
+  "district": "Habiganj",
+  "lat": 24.56719,
+  "lon": 91.5136
+ },
+ {
+  "name_en": "Shaistagonj",
+  "name_bn": "শায়েস্তাগঞ্জ",
+  "district": "Habiganj",
+  "lat": 24.2767,
+  "lon": 91.45555
+ },
+ {
+  "name_en": "Baksiganj",
+  "name_bn": "বকসিগঞ্জ",
+  "district": "Jamalpur",
+  "lat": 25.18441,
+  "lon": 89.86805
+ },
+ {
+  "name_en": "Dewanganj",
+  "name_bn": "দেওয়ানগঞ্জ",
+  "district": "Jamalpur",
+  "lat": 25.21243,
+  "lon": 89.75677
+ },
+ {
+  "name_en": "Islampur",
+  "name_bn": "ইসলামপুর",
+  "district": "Jamalpur",
+  "lat": 25.07013,
+  "lon": 89.75677
+ },
+ {
+  "name_en": "Jamalpur Sadar",
+  "name_bn": "জামালপুর সদর",
+  "district": "Jamalpur",
+  "lat": 24.85674,
+  "lon": 90.03732
+ },
+ {
+  "name_en": "Madarganj",
+  "name_bn": "মাদারগঞ্জ",
+  "district": "Jamalpur",
+  "lat": 24.88029,
+  "lon": 89.75677
+ },
+ {
+  "name_en": "Melandaha",
+  "name_bn": "মেলানদাহা",
+  "district": "Jamalpur",
+  "lat": 24.98125,
+  "lon": 89.82709
+ },
+ {
+  "name_en": "Narundi Police I.C",
+  "name_bn": "নারুন্দি",
+  "district": "Jamalpur",
+  "lat": 24.8626,
+  "lon": 90.1167
+ },
+ {
+  "name_en": "Sarishabari",
+  "name_bn": "সরিষাবাড়ি",
+  "district": "Jamalpur",
+  "lat": 24.7513,
+  "lon": 89.82826
+ },
+ {
+  "name_en": "Abhaynagar",
+  "name_bn": "অভয়নগর",
+  "district": "Jashore",
+  "lat": 23.02382,
+  "lon": 89.37958
+ },
+ {
+  "name_en": "Bagherpara",
+  "name_bn": "বাঘের পাড়া",
+  "district": "Jashore",
+  "lat": 23.21425,
+  "lon": 89.34167
+ },
+ {
+  "name_en": "Chaugachha",
+  "name_bn": "চৌগাছা",
+  "district": "Jashore",
+  "lat": 23.26033,
+  "lon": 89.03705
+ },
+ {
+  "name_en": "Jessore Sadar",
+  "name_bn": "যশোর সদর",
+  "district": "Jashore",
+  "lat": 23.1661,
+  "lon": 89.2277
+ },
+ {
+  "name_en": "Jhikargachha",
+  "name_bn": "ঝিকরগাছা",
+  "district": "Jashore",
+  "lat": 23.09991,
+  "lon": 89.09911
+ },
+ {
+  "name_en": "Keshabpur",
+  "name_bn": "কেশবপুর",
+  "district": "Jashore",
+  "lat": 22.88018,
+  "lon": 89.2277
+ },
+ {
+  "name_en": "Manirampur",
+  "name_bn": "মনিরামপুর",
+  "district": "Jashore",
+  "lat": 23.02315,
+  "lon": 89.2277
+ },
+ {
+  "name_en": "Sharsha",
+  "name_bn": "সারশা",
+  "district": "Jashore",
+  "lat": 23.06928,
+  "lon": 88.96054
+ },
+ {
+  "name_en": "Jhalokati Sadar",
+  "name_bn": "ঝালকাঠি সদর",
+  "district": "Jhallokati",
+  "lat": 22.69124,
+  "lon": 90.20571
+ },
+ {
+  "name_en": "Kathalia",
+  "name_bn": "কাঁঠালিয়া",
+  "district": "Jhallokati",
+  "lat": 22.40528,
+  "lon": 90.09337
+ },
+ {
+  "name_en": "Nalchity",
+  "name_bn": "নালচিতি",
+  "district": "Jhallokati",
+  "lat": 22.59578,
+  "lon": 90.28079
+ },
+ {
+  "name_en": "Rajapur",
+  "name_bn": "রাজাপুর",
+  "district": "Jhallokati",
+  "lat": 22.5483,
+  "lon": 90.13078
+ },
+ {
+  "name_en": "Harinakunda",
+  "name_bn": "হাড়িনাকুন্দা",
+  "district": "Jhenaidah",
+  "lat": 23.64153,
+  "lon": 89.07525
+ },
+ {
+  "name_en": "Jhenaidah Sadar",
+  "name_bn": "ঝিনাইদহ সদর",
+  "district": "Jhenaidah",
+  "lat": 23.49912,
+  "lon": 89.15155
+ },
+ {
+  "name_en": "Kaliganj",
+  "name_bn": "কালীগঞ্জ",
+  "district": "Jhenaidah",
+  "lat": 23.35625,
+  "lon": 89.15155
+ },
+ {
+  "name_en": "Kotchandpur",
+  "name_bn": "কোট চাঁদপুর",
+  "district": "Jhenaidah",
+  "lat": 23.40753,
+  "lon": 89.01196
+ },
+ {
+  "name_en": "Maheshpur",
+  "name_bn": "মহেশপুর",
+  "district": "Jhenaidah",
+  "lat": 23.33035,
+  "lon": 88.8263
+ },
+ {
+  "name_en": "Shailkupa",
+  "name_bn": "শৈলকুপা",
+  "district": "Jhenaidah",
+  "lat": 23.68408,
+  "lon": 89.24197
+ },
+ {
+  "name_en": "Akkelpur",
+  "name_bn": "আক্কেলপুর",
+  "district": "Joypurhat",
+  "lat": 24.96925,
+  "lon": 89.02032
+ },
+ {
+  "name_en": "Joypurhat S",
+  "name_bn": "জয়পুরহাট সদর",
+  "district": "Joypurhat",
+  "lat": 25.1147,
+  "lon": 89.037
+ },
+ {
+  "name_en": "Kalai",
+  "name_bn": "কালাই",
+  "district": "Joypurhat",
+  "lat": 25.08003,
+  "lon": 89.19916
+ },
+ {
+  "name_en": "Khetlal",
+  "name_bn": "খেতলাল",
+  "district": "Joypurhat",
+  "lat": 25.03801,
+  "lon": 89.10865
+ },
+ {
+  "name_en": "Panchbibi",
+  "name_bn": "পাঁচবিবি",
+  "district": "Joypurhat",
+  "lat": 25.20975,
+  "lon": 89.07525
+ },
+ {
+  "name_en": "Dighinala",
+  "name_bn": "দিঘিনালা",
+  "district": "Khagrachari",
+  "lat": 23.24085,
+  "lon": 92.06407
+ },
+ {
+  "name_en": "Khagrachhari",
+  "name_bn": "খাগড়াছড়ি",
+  "district": "Khagrachari",
+  "lat": 23.13218,
+  "lon": 91.94902
+ },
+ {
+  "name_en": "Lakshmichhari",
+  "name_bn": "লক্ষ্মীছড়ি",
+  "district": "Khagrachari",
+  "lat": 22.79617,
+  "lon": 91.91237
+ },
+ {
+  "name_en": "Mahalchhari",
+  "name_bn": "মহলছড়ি",
+  "district": "Khagrachari",
+  "lat": 22.9317,
+  "lon": 92.02977
+ },
+ {
+  "name_en": "Manikchhari",
+  "name_bn": "মানিকছড়ি",
+  "district": "Khagrachari",
+  "lat": 22.84172,
+  "lon": 91.83671
+ },
+ {
+  "name_en": "Matiranga",
+  "name_bn": "মাটিরাঙ্গা",
+  "district": "Khagrachari",
+  "lat": 23.0408,
+  "lon": 91.8733
+ },
+ {
+  "name_en": "Panchhari",
+  "name_bn": "পানছড়ি",
+  "district": "Khagrachari",
+  "lat": 23.30246,
+  "lon": 91.89771
+ },
+ {
+  "name_en": "Ramgarh",
+  "name_bn": "রামগড়",
+  "district": "Khagrachari",
+  "lat": 22.96751,
+  "lon": 91.77336
+ },
+ {
+  "name_en": "Aranghata",
+  "name_bn": "আরংঘাটা",
+  "district": "Khulna",
+  "lat": 22.81577,
+  "lon": 89.56868,
+  "coord_approx": true
+ },
+ {
+  "name_en": "Batiaghata",
+  "name_bn": "বাটিয়াঘাটা",
+  "district": "Khulna",
+  "lat": 22.72636,
+  "lon": 89.50256
+ },
+ {
+  "name_en": "Dacope",
+  "name_bn": "ডাকপে",
+  "district": "Khulna",
+  "lat": 22.60123,
+  "lon": 89.50729
+ },
+ {
+  "name_en": "Daulatpur",
+  "name_bn": "দৌলতপুর",
+  "district": "Khulna",
+  "lat": 22.86344,
+  "lon": 89.51673
+ },
+ {
+  "name_en": "Dighalia",
+  "name_bn": "দিঘলিয়া",
+  "district": "Khulna",
+  "lat": 22.88136,
+  "lon": 89.53089
+ },
+ {
+  "name_en": "Dumuria",
+  "name_bn": "ডুমুরিয়া",
+  "district": "Khulna",
+  "lat": 22.85722,
+  "lon": 89.43639
+ },
+ {
+  "name_en": "Horintana",
+  "name_bn": "হরিনটানা",
+  "district": "Khulna",
+  "lat": 22.79556,
+  "lon": 89.52956
+ },
+ {
+  "name_en": "Khalishpur",
+  "name_bn": "খালিশপুর থানা",
+  "district": "Khulna",
+  "lat": 22.85813,
+  "lon": 89.54608
+ },
+ {
+  "name_en": "Khanjahan Ali",
+  "name_bn": "খানজাহান আলী থানা",
+  "district": "Khulna",
+  "lat": 22.65846,
+  "lon": 89.75855
+ },
+ {
+  "name_en": "Koyra",
+  "name_bn": "কয়ড়া",
+  "district": "Khulna",
+  "lat": 22.09409,
+  "lon": 89.36063
+ },
+ {
+  "name_en": "Paikgachha",
+  "name_bn": "পাইকগাছা",
+  "district": "Khulna",
+  "lat": 22.59309,
+  "lon": 89.31677
+ },
+ {
+  "name_en": "Phultala",
+  "name_bn": "ফুলতলা",
+  "district": "Khulna",
+  "lat": 22.94066,
+  "lon": 89.44585
+ },
+ {
+  "name_en": "Rupsa",
+  "name_bn": "রূপসা",
+  "district": "Khulna",
+  "lat": 22.82205,
+  "lon": 89.63458
+ },
+ {
+  "name_en": "Sonadanga",
+  "name_bn": "সোনাডাঙ্গা থানা",
+  "district": "Khulna",
+  "lat": 22.82478,
+  "lon": 89.53797
+ },
+ {
+  "name_en": "Terokhada",
+  "name_bn": "তেরোখাদা",
+  "district": "Khulna",
+  "lat": 22.93532,
+  "lon": 89.66751
+ },
+ {
+  "name_en": "Astagram",
+  "name_bn": "অষ্টগ্রাম",
+  "district": "Kishoreganj",
+  "lat": 24.27953,
+  "lon": 91.11851
+ },
+ {
+  "name_en": "Bajitpur",
+  "name_bn": "বাজিতপুর",
+  "district": "Kishoreganj",
+  "lat": 24.2138,
+  "lon": 90.9522
+ },
+ {
+  "name_en": "Bhairab",
+  "name_bn": "ভৈরব",
+  "district": "Kishoreganj",
+  "lat": 24.04416,
+  "lon": 90.98565
+ },
+ {
+  "name_en": "Hossainpur",
+  "name_bn": "হোসেনপুর",
+  "district": "Kishoreganj",
+  "lat": 24.43963,
+  "lon": 90.66782
+ },
+ {
+  "name_en": "Itna",
+  "name_bn": "ইটনা",
+  "district": "Kishoreganj",
+  "lat": 24.54419,
+  "lon": 91.07777
+ },
+ {
+  "name_en": "Karimganj",
+  "name_bn": "করিমগঞ্জ",
+  "district": "Kishoreganj",
+  "lat": 24.4504,
+  "lon": 90.88658
+ },
+ {
+  "name_en": "Katiadi",
+  "name_bn": "কতিয়াদি",
+  "district": "Kishoreganj",
+  "lat": 24.30822,
+  "lon": 90.81036
+ },
+ {
+  "name_en": "Kishoreganj Sadar",
+  "name_bn": "কিশোরগঞ্জ সদর",
+  "district": "Kishoreganj",
+  "lat": 24.40349,
+  "lon": 90.7723
+ },
+ {
+  "name_en": "Kuliarchar",
+  "name_bn": "কুলিয়ারচর",
+  "district": "Kishoreganj",
+  "lat": 24.15321,
+  "lon": 90.89612
+ },
+ {
+  "name_en": "Mithamain",
+  "name_bn": "মিঠামাইন",
+  "district": "Kishoreganj",
+  "lat": 24.41956,
+  "lon": 91.0634
+ },
+ {
+  "name_en": "Nikli",
+  "name_bn": "নিকলি",
+  "district": "Kishoreganj",
+  "lat": 24.35487,
+  "lon": 90.96295
+ },
+ {
+  "name_en": "Pakundia",
+  "name_bn": "পাকুন্ডা",
+  "district": "Kishoreganj",
+  "lat": 24.30879,
+  "lon": 90.69629
+ },
+ {
+  "name_en": "Tarail",
+  "name_bn": "তাড়াইল",
+  "district": "Kishoreganj",
+  "lat": 24.5452,
+  "lon": 90.92475
+ },
+ {
+  "name_en": "Bhurungamari",
+  "name_bn": "ভুরুঙ্গামারি",
+  "district": "Kurigram",
+  "lat": 26.11196,
+  "lon": 89.68162
+ },
+ {
+  "name_en": "Char Rajibpur",
+  "name_bn": "চর রাজিবপুর",
+  "district": "Kurigram",
+  "lat": 25.46132,
+  "lon": 89.76615
+ },
+ {
+  "name_en": "Chilmari",
+  "name_bn": "চিলমারি",
+  "district": "Kurigram",
+  "lat": 25.58104,
+  "lon": 89.66164
+ },
+ {
+  "name_en": "Kurigram Sadar",
+  "name_bn": "কুড়িগ্রাম সদর",
+  "district": "Kurigram",
+  "lat": 25.81035,
+  "lon": 89.6487
+ },
+ {
+  "name_en": "Nageshwari",
+  "name_bn": "নাগেশ্বরী",
+  "district": "Kurigram",
+  "lat": 25.97025,
+  "lon": 89.75677
+ },
+ {
+  "name_en": "Phulbari",
+  "name_bn": "ফুলবাড়ি",
+  "district": "Kurigram",
+  "lat": 25.44544,
+  "lon": 88.88388
+ },
+ {
+  "name_en": "Rajarhat",
+  "name_bn": "রাজারহাট",
+  "district": "Kurigram",
+  "lat": 25.78044,
+  "lon": 89.53089
+ },
+ {
+  "name_en": "Rowmari",
+  "name_bn": "রউমারি",
+  "district": "Kurigram",
+  "lat": 25.5917,
+  "lon": 89.83177
+ },
+ {
+  "name_en": "Ulipur",
+  "name_bn": "উলিপুর",
+  "district": "Kurigram",
+  "lat": 25.65642,
+  "lon": 89.62046
+ },
+ {
+  "name_en": "Bheramara",
+  "name_bn": "ভেরামারা",
+  "district": "Kushtia",
+  "lat": 24.02097,
+  "lon": 88.99223
+ },
+ {
+  "name_en": "Daulatpur",
+  "name_bn": "দৌলতপুর",
+  "district": "Kushtia",
+  "lat": 24.02069,
+  "lon": 88.8455
+ },
+ {
+  "name_en": "Khoksa",
+  "name_bn": "খোকসা",
+  "district": "Kushtia",
+  "lat": 23.79738,
+  "lon": 89.29422
+ },
+ {
+  "name_en": "Kumarkhali",
+  "name_bn": "কুমারখালি",
+  "district": "Kushtia",
+  "lat": 23.85958,
+  "lon": 89.23959
+ },
+ {
+  "name_en": "Kushtia Sadar",
+  "name_bn": "কুষ্টিয়া সদর",
+  "district": "Kushtia",
+  "lat": 23.83192,
+  "lon": 89.07525
+ },
+ {
+  "name_en": "Mirpur",
+  "name_bn": "মিরপুর",
+  "district": "Kushtia",
+  "lat": 23.87903,
+  "lon": 88.99881
+ },
+ {
+  "name_en": "Komol Nagar",
+  "name_bn": "কমল নগর",
+  "district": "Lakshmipur",
+  "lat": 22.78447,
+  "lon": 90.84845
+ },
+ {
+  "name_en": "Lakshmipur Sadar",
+  "name_bn": "লক্ষ্মীপুর সদর",
+  "district": "Lakshmipur",
+  "lat": 22.95118,
+  "lon": 90.86751
+ },
+ {
+  "name_en": "Raipur",
+  "name_bn": "রায়পুর",
+  "district": "Lakshmipur",
+  "lat": 22.97585,
+  "lon": 90.69629
+ },
+ {
+  "name_en": "Ramganj",
+  "name_bn": "রামগঞ্জ",
+  "district": "Lakshmipur",
+  "lat": 23.11785,
+  "lon": 90.88658
+ },
+ {
+  "name_en": "Ramgati",
+  "name_bn": "রামগতি",
+  "district": "Lakshmipur",
+  "lat": 22.65291,
+  "lon": 90.9343
+ },
+ {
+  "name_en": "Aditmari",
+  "name_bn": "আদিতমারি",
+  "district": "Lalmonirhat",
+  "lat": 25.92183,
+  "lon": 89.37958
+ },
+ {
+  "name_en": "Hatibandha",
+  "name_bn": "হাতিবান্ধা",
+  "district": "Lalmonirhat",
+  "lat": 26.14222,
+  "lon": 89.13487
+ },
+ {
+  "name_en": "Kaliganj",
+  "name_bn": "কালীগঞ্জ",
+  "district": "Lalmonirhat",
+  "lat": 25.9686,
+  "lon": 89.26573
+ },
+ {
+  "name_en": "Lalmanirhat Sadar",
+  "name_bn": "লালমনিরহাট সদর",
+  "district": "Lalmonirhat",
+  "lat": 25.87482,
+  "lon": 89.45531
+ },
+ {
+  "name_en": "Patgram",
+  "name_bn": "পাটগ্রাম",
+  "district": "Lalmonirhat",
+  "lat": 26.35695,
+  "lon": 89.00837
+ },
+ {
+  "name_en": "Kalkini",
+  "name_bn": "কালকিনি",
+  "district": "Madaripur",
+  "lat": 23.07243,
+  "lon": 90.28079
+ },
+ {
+  "name_en": "Madaripur Sadar",
+  "name_bn": "মাদারীপুর সদর",
+  "district": "Madaripur",
+  "lat": 23.21553,
+  "lon": 90.16823
+ },
+ {
+  "name_en": "Rajoir",
+  "name_bn": "রাজইর",
+  "district": "Madaripur",
+  "lat": 23.20668,
+  "lon": 90.04899
+ },
+ {
+  "name_en": "Shibchar",
+  "name_bn": "শিবচর",
+  "district": "Madaripur",
+  "lat": 23.35845,
+  "lon": 90.16823
+ },
+ {
+  "name_en": "Magura Sadar",
+  "name_bn": "মাগুরা সদর",
+  "district": "Magura",
+  "lat": 23.45272,
+  "lon": 89.41746
+ },
+ {
+  "name_en": "Mohammadpur",
+  "name_bn": "মোহাম্মাদপুর",
+  "district": "Magura",
+  "lat": 23.40558,
+  "lon": 89.56863
+ },
+ {
+  "name_en": "Shalikha",
+  "name_bn": "শালিখা",
+  "district": "Magura",
+  "lat": 23.35716,
+  "lon": 89.34167
+ },
+ {
+  "name_en": "Sreepur",
+  "name_bn": "শ্রীপুর",
+  "district": "Magura",
+  "lat": 24.19966,
+  "lon": 90.48091
+ },
+ {
+  "name_en": "Daulatpur",
+  "name_bn": "দৌলতপুর",
+  "district": "Manikganj",
+  "lat": 23.94163,
+  "lon": 89.80366
+ },
+ {
+  "name_en": "Ghior",
+  "name_bn": "ঘিওর",
+  "district": "Manikganj",
+  "lat": 23.87035,
+  "lon": 89.91598
+ },
+ {
+  "name_en": "Harirampur",
+  "name_bn": "হরিরামপুর",
+  "district": "Manikganj",
+  "lat": 23.71568,
+  "lon": 89.96268
+ },
+ {
+  "name_en": "Manikganj Sadar",
+  "name_bn": "মানিকগঞ্জ সদর",
+  "district": "Manikganj",
+  "lat": 23.83468,
+  "lon": 90.01866
+ },
+ {
+  "name_en": "Saturia",
+  "name_bn": "সাঠুরিয়া",
+  "district": "Manikganj",
+  "lat": 23.97297,
+  "lon": 90.03615
+ },
+ {
+  "name_en": "Shibalaya",
+  "name_bn": "শিবালয়",
+  "district": "Manikganj",
+  "lat": 23.83462,
+  "lon": 89.86922
+ },
+ {
+  "name_en": "Singair",
+  "name_bn": "সিঙ্গাইর",
+  "district": "Manikganj",
+  "lat": 23.78699,
+  "lon": 90.16823
+ },
+ {
+  "name_en": "Gangni",
+  "name_bn": "গাংনী",
+  "district": "Meherpur",
+  "lat": 23.82065,
+  "lon": 88.74218
+ },
+ {
+  "name_en": "Meherpur Sadar",
+  "name_bn": "মেহেরপুর সদর",
+  "district": "Meherpur",
+  "lat": 23.77805,
+  "lon": 88.65094
+ },
+ {
+  "name_en": "Mujib Nagar",
+  "name_bn": "মুজিব নগর",
+  "district": "Meherpur",
+  "lat": 23.64685,
+  "lon": 88.59276
+ },
+ {
+  "name_en": "Barlekha",
+  "name_bn": "বড়লেখা",
+  "district": "Moulvibazar",
+  "lat": 24.72193,
+  "lon": 92.20399
+ },
+ {
+  "name_en": "Juri",
+  "name_bn": "জুড়ি",
+  "district": "Moulvibazar",
+  "lat": 24.58006,
+  "lon": 92.16467
+ },
+ {
+  "name_en": "Kamalganj",
+  "name_bn": "কামালগঞ্জ",
+  "district": "Moulvibazar",
+  "lat": 24.27515,
+  "lon": 91.87086
+ },
+ {
+  "name_en": "Kulaura",
+  "name_bn": "কুলাউরা",
+  "district": "Moulvibazar",
+  "lat": 24.52546,
+  "lon": 92.03467
+ },
+ {
+  "name_en": "Moulvibazar Sadar",
+  "name_bn": "মৌলভীবাজার",
+  "district": "Moulvibazar",
+  "lat": 24.46706,
+  "lon": 91.71496
+ },
+ {
+  "name_en": "Rajnagar",
+  "name_bn": "রাজনগর",
+  "district": "Moulvibazar",
+  "lat": 24.56023,
+  "lon": 91.87086
+ },
+ {
+  "name_en": "Sreemangal",
+  "name_bn": "শ্রীমঙ্গল",
+  "district": "Moulvibazar",
+  "lat": 24.30096,
+  "lon": 91.69551
+ },
+ {
+  "name_en": "Gazaria",
+  "name_bn": "গজারিয়া",
+  "district": "Munshiganj",
+  "lat": 23.54781,
+  "lon": 90.62042
+ },
+ {
+  "name_en": "Lohajang",
+  "name_bn": "লোহাজং",
+  "district": "Munshiganj",
+  "lat": 23.47431,
+  "lon": 90.32073
+ },
+ {
+  "name_en": "Munshiganj Sadar",
+  "name_bn": "মুন্সিগঞ্জ সদর",
+  "district": "Munshiganj",
+  "lat": 23.50047,
+  "lon": 90.54469
+ },
+ {
+  "name_en": "Sirajdikhan",
+  "name_bn": "সিরাজদিখান",
+  "district": "Munshiganj",
+  "lat": 23.59616,
+  "lon": 90.39367
+ },
+ {
+  "name_en": "Sreenagar",
+  "name_bn": "শ্রীনগর",
+  "district": "Munshiganj",
+  "lat": 23.54879,
+  "lon": 90.28079
+ },
+ {
+  "name_en": "Tongibari",
+  "name_bn": "টঙ্গিবাড়ি",
+  "district": "Munshiganj",
+  "lat": 23.50965,
+  "lon": 90.46675
+ },
+ {
+  "name_en": "Bhaluka",
+  "name_bn": "ভালুকা",
+  "district": "Mymensingh",
+  "lat": 24.40793,
+  "lon": 90.38661
+ },
+ {
+  "name_en": "Dhobaura",
+  "name_bn": "ধবারুয়া",
+  "district": "Mymensingh",
+  "lat": 25.1169,
+  "lon": 90.50688
+ },
+ {
+  "name_en": "Fulbaria",
+  "name_bn": "ফুলবাড়িয়া",
+  "district": "Mymensingh",
+  "lat": 24.57155,
+  "lon": 90.262
+ },
+ {
+  "name_en": "Gaffargaon",
+  "name_bn": "গফরগাঁও",
+  "district": "Mymensingh",
+  "lat": 24.45718,
+  "lon": 90.5487
+ },
+ {
+  "name_en": "Gauripur",
+  "name_bn": "গৌরিপুর",
+  "district": "Mymensingh",
+  "lat": 24.73691,
+  "lon": 90.58254
+ },
+ {
+  "name_en": "Haluaghat",
+  "name_bn": "হালুয়াঘাট",
+  "district": "Mymensingh",
+  "lat": 25.11734,
+  "lon": 90.35601
+ },
+ {
+  "name_en": "Ishwarganj",
+  "name_bn": "ঈশ্বরগঞ্জ",
+  "district": "Mymensingh",
+  "lat": 24.69234,
+  "lon": 90.59437
+ },
+ {
+  "name_en": "Muktagachha",
+  "name_bn": "মুক্তাগাছা",
+  "district": "Mymensingh",
+  "lat": 24.76602,
+  "lon": 90.25614
+ },
+ {
+  "name_en": "Mymensingh Sadar",
+  "name_bn": "ময়মনসিং সদর",
+  "district": "Mymensingh",
+  "lat": 24.78511,
+  "lon": 90.35601
+ },
+ {
+  "name_en": "Nandail",
+  "name_bn": "নন্দাইল",
+  "district": "Mymensingh",
+  "lat": 24.56872,
+  "lon": 90.69035
+ },
+ {
+  "name_en": "Phulpur",
+  "name_bn": "ফুলপুর",
+  "district": "Mymensingh",
+  "lat": 24.97508,
+  "lon": 90.31838
+ },
+ {
+  "name_en": "Trishal",
+  "name_bn": "ত্রিশাল",
+  "district": "Mymensingh",
+  "lat": 24.58166,
+  "lon": 90.39485
+ },
+ {
+  "name_en": "Atrai",
+  "name_bn": "আত্রাই",
+  "district": "Naogaon",
+  "lat": 24.59247,
+  "lon": 89.03705
+ },
+ {
+  "name_en": "Badalgachhi",
+  "name_bn": "বদলগাছি",
+  "district": "Naogaon",
+  "lat": 24.96849,
+  "lon": 88.91025
+ },
+ {
+  "name_en": "Dhamoirhat",
+  "name_bn": "ধামইরহাট",
+  "district": "Naogaon",
+  "lat": 25.1504,
+  "lon": 88.8515
+ },
+ {
+  "name_en": "Manda",
+  "name_bn": "মান্দা",
+  "district": "Naogaon",
+  "lat": 24.75659,
+  "lon": 88.7494
+ },
+ {
+  "name_en": "Mohadevpur",
+  "name_bn": "মহাদেবপুর",
+  "district": "Naogaon",
+  "lat": 24.91979,
+  "lon": 88.75181
+ },
+ {
+  "name_en": "Naogaon Sadar",
+  "name_bn": "নওগাঁ সদর",
+  "district": "Naogaon",
+  "lat": 24.78139,
+  "lon": 88.88388
+ },
+ {
+  "name_en": "Niamatpur",
+  "name_bn": "নিয়ামতপুর",
+  "district": "Naogaon",
+  "lat": 24.83362,
+  "lon": 88.56982
+ },
+ {
+  "name_en": "Patnitala",
+  "name_bn": "পত্নীতলা",
+  "district": "Naogaon",
+  "lat": 25.06492,
+  "lon": 88.73015
+ },
+ {
+  "name_en": "Porsha",
+  "name_bn": "পোরশা",
+  "district": "Naogaon",
+  "lat": 25.01533,
+  "lon": 88.4985
+ },
+ {
+  "name_en": "Raninagar",
+  "name_bn": "রাণীনগর",
+  "district": "Naogaon",
+  "lat": 24.72849,
+  "lon": 88.95575
+ },
+ {
+  "name_en": "Sapahar",
+  "name_bn": "সাপাহার",
+  "district": "Naogaon",
+  "lat": 25.13411,
+  "lon": 88.51785
+ },
+ {
+  "name_en": "Kalia",
+  "name_bn": "কালিয়া",
+  "district": "Narail",
+  "lat": 23.02463,
+  "lon": 89.64399
+ },
+ {
+  "name_en": "Lohagara",
+  "name_bn": "লোহাগাড়া",
+  "district": "Narail",
+  "lat": 23.16758,
+  "lon": 89.64399
+ },
+ {
+  "name_en": "Narail Sadar",
+  "name_bn": "নড়াইল সদর",
+  "district": "Narail",
+  "lat": 23.1657,
+  "lon": 89.499
+ },
+ {
+  "name_en": "Araihazar",
+  "name_bn": "আড়াইহাজার",
+  "district": "Narayanganj",
+  "lat": 23.79166,
+  "lon": 90.65359
+ },
+ {
+  "name_en": "Bandar",
+  "name_bn": "বান্দার",
+  "district": "Narayanganj",
+  "lat": 23.63145,
+  "lon": 90.53524
+ },
+ {
+  "name_en": "Naryanganj Sadar",
+  "name_bn": "নারায়ানগঞ্জ সদর",
+  "district": "Narayanganj",
+  "lat": 23.63157,
+  "lon": 90.49744
+ },
+ {
+  "name_en": "Rupganj",
+  "name_bn": "রূপগঞ্জ",
+  "district": "Narayanganj",
+  "lat": 23.83372,
+  "lon": 90.54469
+ },
+ {
+  "name_en": "Siddirgonj",
+  "name_bn": "সিদ্ধিরগঞ্জ",
+  "district": "Narayanganj",
+  "lat": 23.71466,
+  "lon": 90.56361
+ },
+ {
+  "name_en": "Sonargaon",
+  "name_bn": "সোনারগাঁও",
+  "district": "Narayanganj",
+  "lat": 23.69064,
+  "lon": 90.62042
+ },
+ {
+  "name_en": "Belabo",
+  "name_bn": "বেলাবো",
+  "district": "Narsingdi",
+  "lat": 24.10665,
+  "lon": 90.85143
+ },
+ {
+  "name_en": "Monohardi",
+  "name_bn": "মনোহরদি",
+  "district": "Narsingdi",
+  "lat": 24.16596,
+  "lon": 90.73427
+ },
+ {
+  "name_en": "Narsingdi Sadar",
+  "name_bn": "নরসিংদী সদর",
+  "district": "Narsingdi",
+  "lat": 23.8807,
+  "lon": 90.69629
+ },
+ {
+  "name_en": "Palash",
+  "name_bn": "পলাশ",
+  "district": "Narsingdi",
+  "lat": 23.96418,
+  "lon": 90.64885
+ },
+ {
+  "name_en": "Raipura , Narsingdi",
+  "name_bn": "রায়পুর",
+  "district": "Narsingdi",
+  "lat": 23.9749,
+  "lon": 90.8866
+ },
+ {
+  "name_en": "Shibpur",
+  "name_bn": "শিবপুর",
+  "district": "Narsingdi",
+  "lat": 24.02308,
+  "lon": 90.7723
+ },
+ {
+  "name_en": "Bagatipara",
+  "name_bn": "বাগাতিপাড়া",
+  "district": "Natore",
+  "lat": 24.3024,
+  "lon": 88.96413
+ },
+ {
+  "name_en": "Baraigram",
+  "name_bn": "বড়াই গ্রাম",
+  "district": "Natore",
+  "lat": 24.2841,
+  "lon": 89.1325
+ },
+ {
+  "name_en": "Lalpur",
+  "name_bn": "লালপুর",
+  "district": "Natore",
+  "lat": 24.21175,
+  "lon": 88.96054
+ },
+ {
+  "name_en": "Natore Sadar",
+  "name_bn": "নাটোর সদর",
+  "district": "Natore",
+  "lat": 24.40216,
+  "lon": 88.99881
+ },
+ {
+  "name_en": "Atpara",
+  "name_bn": "আটপাড়া",
+  "district": "Netrokona",
+  "lat": 24.80978,
+  "lon": 90.86037
+ },
+ {
+  "name_en": "Barhatta",
+  "name_bn": "বরহাট্টা",
+  "district": "Netrokona",
+  "lat": 24.92533,
+  "lon": 90.88658
+ },
+ {
+  "name_en": "Durgapur",
+  "name_bn": "দুর্গাপুর",
+  "district": "Netrokona",
+  "lat": 25.11327,
+  "lon": 90.67493
+ },
+ {
+  "name_en": "Kalmakanda",
+  "name_bn": "কলমাকান্দা",
+  "district": "Netrokona",
+  "lat": 25.06791,
+  "lon": 90.84845
+ },
+ {
+  "name_en": "Kendua",
+  "name_bn": "কেন্দুয়া",
+  "district": "Netrokona",
+  "lat": 24.68837,
+  "lon": 90.81036
+ },
+ {
+  "name_en": "Khaliajuri",
+  "name_bn": "খালিয়াজুরি",
+  "district": "Netrokona",
+  "lat": 24.68642,
+  "lon": 91.11612
+ },
+ {
+  "name_en": "Madan",
+  "name_bn": "মদন",
+  "district": "Netrokona",
+  "lat": 24.7143,
+  "lon": 90.9462
+ },
+ {
+  "name_en": "Mohanganj",
+  "name_bn": "মোহনগঞ্জ",
+  "district": "Netrokona",
+  "lat": 24.87432,
+  "lon": 90.97968
+ },
+ {
+  "name_en": "Netrakona Sadar",
+  "name_bn": "নেত্রকোনা সদর",
+  "district": "Netrokona",
+  "lat": 24.855,
+  "lon": 90.7153
+ },
+ {
+  "name_en": "Purbadhala",
+  "name_bn": "পূর্বধলা",
+  "district": "Netrokona",
+  "lat": 24.92682,
+  "lon": 90.58254
+ },
+ {
+  "name_en": "Dimla",
+  "name_bn": "ডিমলা",
+  "district": "Nilphamari",
+  "lat": 26.17961,
+  "lon": 88.97968
+ },
+ {
+  "name_en": "Domar",
+  "name_bn": "ডোমার",
+  "district": "Nilphamari",
+  "lat": 26.15466,
+  "lon": 88.80709
+ },
+ {
+  "name_en": "Jaldhaka",
+  "name_bn": "জলঢাকা",
+  "district": "Nilphamari",
+  "lat": 26.01966,
+  "lon": 89.01659
+ },
+ {
+  "name_en": "Kishoreganj",
+  "name_bn": "কিশোরগঞ্জ",
+  "district": "Nilphamari",
+  "lat": 25.92021,
+  "lon": 89.07525
+ },
+ {
+  "name_en": "Nilphamari Sadar",
+  "name_bn": "নীলফামারী সদর",
+  "district": "Nilphamari",
+  "lat": 25.98936,
+  "lon": 88.8263
+ },
+ {
+  "name_en": "Saidpur",
+  "name_bn": "সৈয়দপুর",
+  "district": "Nilphamari",
+  "lat": 25.78295,
+  "lon": 88.89827
+ },
+ {
+  "name_en": "Begumganj",
+  "name_bn": "বেগমগঞ্জ",
+  "district": "Noakhali",
+  "lat": 22.93193,
+  "lon": 91.09215
+ },
+ {
+  "name_en": "Chatkhil",
+  "name_bn": "চাটখিল",
+  "district": "Noakhali",
+  "lat": 23.05779,
+  "lon": 90.97251
+ },
+ {
+  "name_en": "Companyganj",
+  "name_bn": "কোম্পানীগঞ্জ",
+  "district": "Noakhali",
+  "lat": 22.82935,
+  "lon": 91.26985
+ },
+ {
+  "name_en": "Hatia",
+  "name_bn": "হাতিয়া",
+  "district": "Noakhali",
+  "lat": 22.65306,
+  "lon": 90.99806
+ },
+ {
+  "name_en": "Kobirhat",
+  "name_bn": "কবিরহাট",
+  "district": "Noakhali",
+  "lat": 22.79564,
+  "lon": 91.19892
+ },
+ {
+  "name_en": "Noakhali Sadar",
+  "name_bn": "নোয়াখালী সদর",
+  "district": "Noakhali",
+  "lat": 22.83101,
+  "lon": 91.03946
+ },
+ {
+  "name_en": "Shenbag",
+  "name_bn": "শেনবাগ",
+  "district": "Noakhali",
+  "lat": 22.97262,
+  "lon": 91.23136
+ },
+ {
+  "name_en": "Sonaimuri",
+  "name_bn": "সোনাইমুরি",
+  "district": "Noakhali",
+  "lat": 23.05093,
+  "lon": 91.11132
+ },
+ {
+  "name_en": "Suborno Char",
+  "name_bn": "সুবর্ণ চর",
+  "district": "Noakhali",
+  "lat": 22.66381,
+  "lon": 91.09694
+ },
+ {
+  "name_en": "Atgharia",
+  "name_bn": "আটঘরিয়া",
+  "district": "Pabna",
+  "lat": 24.11821,
+  "lon": 89.2277
+ },
+ {
+  "name_en": "Bera",
+  "name_bn": "বেড়া",
+  "district": "Pabna",
+  "lat": 24.07656,
+  "lon": 89.61457
+ },
+ {
+  "name_en": "Bhangura",
+  "name_bn": "ভাঙ্গুরা",
+  "district": "Pabna",
+  "lat": 24.24979,
+  "lon": 89.408
+ },
+ {
+  "name_en": "Chatmohar",
+  "name_bn": "চাটমোহর",
+  "district": "Pabna",
+  "lat": 24.21369,
+  "lon": 89.30371
+ },
+ {
+  "name_en": "Faridpur",
+  "name_bn": "ফরিদপুর",
+  "district": "Pabna",
+  "lat": 23.54239,
+  "lon": 89.63089
+ },
+ {
+  "name_en": "Ishwardi",
+  "name_bn": "ঈশ্বরদী",
+  "district": "Pabna",
+  "lat": 24.07003,
+  "lon": 89.11342
+ },
+ {
+  "name_en": "Pabna Sadar",
+  "name_bn": "পাবনা সদর",
+  "district": "Pabna",
+  "lat": 24.02326,
+  "lon": 89.26573
+ },
+ {
+  "name_en": "Santhia",
+  "name_bn": "সাথিয়া",
+  "district": "Pabna",
+  "lat": 24.07187,
+  "lon": 89.53089
+ },
+ {
+  "name_en": "Sujanagar",
+  "name_bn": "সুজানগর",
+  "district": "Pabna",
+  "lat": 23.94215,
+  "lon": 89.42101
+ },
+ {
+  "name_en": "Atwari",
+  "name_bn": "আটোয়ারি",
+  "district": "Panchagar",
+  "lat": 26.24545,
+  "lon": 88.421
+ },
+ {
+  "name_en": "Boda",
+  "name_bn": "বোদা",
+  "district": "Panchagar",
+  "lat": 26.24744,
+  "lon": 88.61448
+ },
+ {
+  "name_en": "Debiganj",
+  "name_bn": "দেবীগঞ্জ",
+  "district": "Panchagar",
+  "lat": 26.10675,
+  "lon": 88.73015
+ },
+ {
+  "name_en": "Panchagarh Sadar",
+  "name_bn": "পঞ্চগড় সদর",
+  "district": "Panchagar",
+  "lat": 26.38911,
+  "lon": 88.61448
+ },
+ {
+  "name_en": "Tetulia",
+  "name_bn": "তেতুলিয়া",
+  "district": "Panchagar",
+  "lat": 26.51701,
+  "lon": 88.4307
+ },
+ {
+  "name_en": "Bauphal",
+  "name_bn": "বাউফল",
+  "district": "Patuakhali",
+  "lat": 22.41925,
+  "lon": 90.55651
+ },
+ {
+  "name_en": "Dashmina",
+  "name_bn": "দশমিনা",
+  "district": "Patuakhali",
+  "lat": 22.27914,
+  "lon": 90.56834
+ },
+ {
+  "name_en": "Dumki",
+  "name_bn": "ডুমকি",
+  "district": "Patuakhali",
+  "lat": 22.46445,
+  "lon": 90.38425
+ },
+ {
+  "name_en": "Galachipa",
+  "name_bn": "গলাচিপা",
+  "district": "Patuakhali",
+  "lat": 22.16337,
+  "lon": 90.41016
+ },
+ {
+  "name_en": "Kalapara",
+  "name_bn": "কালাপারা",
+  "district": "Patuakhali",
+  "lat": 21.90445,
+  "lon": 90.18696
+ },
+ {
+  "name_en": "Mirzaganj",
+  "name_bn": "মির্জাগঞ্জ",
+  "district": "Patuakhali",
+  "lat": 22.36245,
+  "lon": 90.21088
+ },
+ {
+  "name_en": "Patuakhali Sadar",
+  "name_bn": "পটুয়াখালী সদর",
+  "district": "Patuakhali",
+  "lat": 22.35723,
+  "lon": 90.35601
+ },
+ {
+  "name_en": "Rangabali",
+  "name_bn": "রাঙ্গাবালি",
+  "district": "Patuakhali",
+  "lat": 21.90404,
+  "lon": 90.41252
+ },
+ {
+  "name_en": "Bhandaria",
+  "name_bn": "ভ্যান্ডারিয়া",
+  "district": "Pirojpur",
+  "lat": 22.44107,
+  "lon": 90.00933
+ },
+ {
+  "name_en": "Kaukhali",
+  "name_bn": "কাউখালি",
+  "district": "Pirojpur",
+  "lat": 22.62581,
+  "lon": 90.07
+ },
+ {
+  "name_en": "Mathbaria",
+  "name_bn": "মাঠবাড়িয়া",
+  "district": "Pirojpur",
+  "lat": 22.29205,
+  "lon": 89.95801
+ },
+ {
+  "name_en": "Nazirpur",
+  "name_bn": "নাজিরপুর",
+  "district": "Pirojpur",
+  "lat": 22.78672,
+  "lon": 89.98134
+ },
+ {
+  "name_en": "Nesarabad",
+  "name_bn": "নেসারাবাদ",
+  "district": "Pirojpur",
+  "lat": 22.74496,
+  "lon": 90.11675
+ },
+ {
+  "name_en": "Pirojpur Sadar",
+  "name_bn": "পিরোজপুর সদর",
+  "district": "Pirojpur",
+  "lat": 22.59603,
+  "lon": 89.98134
+ },
+ {
+  "name_en": "Zianagar",
+  "name_bn": "জিয়ানগর",
+  "district": "Pirojpur",
+  "lat": 22.48576,
+  "lon": 89.96035
+ },
+ {
+  "name_en": "Baliakandi",
+  "name_bn": "বালিয়াকান্দি",
+  "district": "Rajbari",
+  "lat": 23.63469,
+  "lon": 89.5474
+ },
+ {
+  "name_en": "Goalandaghat",
+  "name_bn": "গোয়ালন্দ ঘাট",
+  "district": "Rajbari",
+  "lat": 23.73929,
+  "lon": 89.75677
+ },
+ {
+  "name_en": "Kalukhali",
+  "name_bn": "কালুখালি",
+  "district": "Rajbari",
+  "lat": 23.42795,
+  "lon": 89.08314
+ },
+ {
+  "name_en": "Pangsha",
+  "name_bn": "পাংশা",
+  "district": "Rajbari",
+  "lat": 23.78002,
+  "lon": 89.41273
+ },
+ {
+  "name_en": "Rajbari Sadar",
+  "name_bn": "রাজবাড়ি সদর",
+  "district": "Rajbari",
+  "lat": 23.71532,
+  "lon": 89.66281
+ },
+ {
+  "name_en": "Bagha",
+  "name_bn": "বাঘা",
+  "district": "Rajshahi",
+  "lat": 24.21092,
+  "lon": 88.8455
+ },
+ {
+  "name_en": "Bagmara",
+  "name_bn": "বাগমারা",
+  "district": "Rajshahi",
+  "lat": 24.59084,
+  "lon": 88.80709
+ },
+ {
+  "name_en": "Boalia",
+  "name_bn": "বোয়ালিয়া থানা",
+  "district": "Rajshahi",
+  "lat": 24.36949,
+  "lon": 88.61931
+ },
+ {
+  "name_en": "Charghat",
+  "name_bn": "চারঘাট",
+  "district": "Rajshahi",
+  "lat": 24.27853,
+  "lon": 88.75181
+ },
+ {
+  "name_en": "Durgapur",
+  "name_bn": "দুর্গাপুর",
+  "district": "Rajshahi",
+  "lat": 24.44799,
+  "lon": 88.76864
+ },
+ {
+  "name_en": "Godagari",
+  "name_bn": "গোদাগারি",
+  "district": "Rajshahi",
+  "lat": 24.46874,
+  "lon": 88.44039
+ },
+ {
+  "name_en": "Mohanpur",
+  "name_bn": "মোহনপুর",
+  "district": "Rajshahi",
+  "lat": 24.54486,
+  "lon": 88.6362
+ },
+ {
+  "name_en": "Motihar",
+  "name_bn": "মতিহার থানা",
+  "district": "Rajshahi",
+  "lat": 24.36049,
+  "lon": 88.62811
+ },
+ {
+  "name_en": "Paba",
+  "name_bn": "পবা",
+  "district": "Rajshahi",
+  "lat": 24.43505,
+  "lon": 88.64343
+ },
+ {
+  "name_en": "Puthia",
+  "name_bn": "পুঠিয়া",
+  "district": "Rajshahi",
+  "lat": 24.40107,
+  "lon": 88.8455
+ },
+ {
+  "name_en": "Rajpara",
+  "name_bn": "রাজপাড়া থানা",
+  "district": "Rajshahi",
+  "lat": 24.37351,
+  "lon": 88.57223
+ },
+ {
+  "name_en": "Shahmokhdum",
+  "name_bn": "শাহমখদুম থানা",
+  "district": "Rajshahi",
+  "lat": 24.39524,
+  "lon": 88.64724
+ },
+ {
+  "name_en": "Tanore",
+  "name_bn": "তানোর",
+  "district": "Rajshahi",
+  "lat": 24.63597,
+  "lon": 88.5372
+ },
+ {
+  "name_en": "Bagaichhari",
+  "name_bn": "বাঘাইছড়ি",
+  "district": "Rangamati",
+  "lat": 23.46184,
+  "lon": 92.22367
+ },
+ {
+  "name_en": "Barkal",
+  "name_bn": "বরকল",
+  "district": "Rangamati",
+  "lat": 22.72516,
+  "lon": 92.37951
+ },
+ {
+  "name_en": "Belaichhari",
+  "name_bn": "বেলাইছড়ি",
+  "district": "Rangamati",
+  "lat": 22.36226,
+  "lon": 92.49999
+ },
+ {
+  "name_en": "Juraichhari",
+  "name_bn": "জুরাইছড়ি",
+  "district": "Rangamati",
+  "lat": 22.67082,
+  "lon": 92.37889
+ },
+ {
+  "name_en": "Kaptai",
+  "name_bn": "কাপ্তাই",
+  "district": "Rangamati",
+  "lat": 22.49438,
+  "lon": 92.22121
+ },
+ {
+  "name_en": "Kaukhali",
+  "name_bn": "কাউখালি",
+  "district": "Rangamati",
+  "lat": 22.62581,
+  "lon": 90.07
+ },
+ {
+  "name_en": "Langadu",
+  "name_bn": "লাঙ্গাডু",
+  "district": "Rangamati",
+  "lat": 22.93859,
+  "lon": 92.18433
+ },
+ {
+  "name_en": "Nannerchar",
+  "name_bn": "নান্নেরচর",
+  "district": "Rangamati",
+  "lat": 22.86217,
+  "lon": 92.11066
+ },
+ {
+  "name_en": "Rajasthali",
+  "name_bn": "রাজাস্থলি",
+  "district": "Rangamati",
+  "lat": 22.38928,
+  "lon": 92.28274
+ },
+ {
+  "name_en": "Rangamati Sadar",
+  "name_bn": "রাঙ্গামাটি সদর",
+  "district": "Rangamati",
+  "lat": 22.65273,
+  "lon": 92.18433
+ },
+ {
+  "name_en": "Badarganj",
+  "name_bn": "বদরগঞ্জ",
+  "district": "Rangpur",
+  "lat": 25.65397,
+  "lon": 89.07048
+ },
+ {
+  "name_en": "Gangachara",
+  "name_bn": "গঙ্গাচরা",
+  "district": "Rangpur",
+  "lat": 25.87379,
+  "lon": 89.2277
+ },
+ {
+  "name_en": "Kaunia",
+  "name_bn": "কাউনিয়া",
+  "district": "Rangpur",
+  "lat": 25.77417,
+  "lon": 89.43166
+ },
+ {
+  "name_en": "Mithapukur",
+  "name_bn": "মিঠাপুকুর",
+  "district": "Rangpur",
+  "lat": 25.61373,
+  "lon": 89.28472
+ },
+ {
+  "name_en": "Pirgachha",
+  "name_bn": "পীরগাছা",
+  "district": "Rangpur",
+  "lat": 25.68535,
+  "lon": 89.41746
+ },
+ {
+  "name_en": "Pirganj",
+  "name_bn": "পীরগঞ্জ",
+  "district": "Rangpur",
+  "lat": 25.43622,
+  "lon": 89.31321
+ },
+ {
+  "name_en": "Rangpur Sadar",
+  "name_bn": "রংপুর সদর",
+  "district": "Rangpur",
+  "lat": 25.73181,
+  "lon": 89.2277
+ },
+ {
+  "name_en": "Taraganj",
+  "name_bn": "তারাগঞ্জ",
+  "district": "Rangpur",
+  "lat": 25.77802,
+  "lon": 89.03705
+ },
+ {
+  "name_en": "Assasuni",
+  "name_bn": "আসসাশুনি",
+  "district": "Satkhira",
+  "lat": 22.54632,
+  "lon": 89.18964
+ },
+ {
+  "name_en": "Debhata",
+  "name_bn": "দেভাটা",
+  "district": "Satkhira",
+  "lat": 22.58095,
+  "lon": 88.98924
+ },
+ {
+  "name_en": "Kalaroa",
+  "name_bn": "কলারোয়া",
+  "district": "Satkhira",
+  "lat": 22.87915,
+  "lon": 89.03705
+ },
+ {
+  "name_en": "Kaliganj",
+  "name_bn": "কালীগঞ্জ",
+  "district": "Satkhira",
+  "lat": 23.96448,
+  "lon": 90.57307
+ },
+ {
+  "name_en": "Satkhira Sadar",
+  "name_bn": "সাতক্ষীরা সদর",
+  "district": "Satkhira",
+  "lat": 22.73616,
+  "lon": 89.03705
+ },
+ {
+  "name_en": "Shyamnagar",
+  "name_bn": "শ্যামনগর",
+  "district": "Satkhira",
+  "lat": 21.95017,
+  "lon": 89.1706
+ },
+ {
+  "name_en": "Tala",
+  "name_bn": "তালা",
+  "district": "Satkhira",
+  "lat": 22.76093,
+  "lon": 89.20868
+ },
+ {
+  "name_en": "Bhedarganj",
+  "name_bn": "ভেদারগঞ্জ",
+  "district": "Shariatpur",
+  "lat": 23.21481,
+  "lon": 90.50688
+ },
+ {
+  "name_en": "Damudya",
+  "name_bn": "দামুদিয়া",
+  "district": "Shariatpur",
+  "lat": 23.13168,
+  "lon": 90.42194
+ },
+ {
+  "name_en": "Gosairhat",
+  "name_bn": "গোসাইর হাট",
+  "district": "Shariatpur",
+  "lat": 23.09884,
+  "lon": 90.4526
+ },
+ {
+  "name_en": "Jajira",
+  "name_bn": "জাজিরা",
+  "district": "Shariatpur",
+  "lat": 23.34783,
+  "lon": 90.30075
+ },
+ {
+  "name_en": "Naria",
+  "name_bn": "নড়িয়া",
+  "district": "Shariatpur",
+  "lat": 23.26268,
+  "lon": 90.43137
+ },
+ {
+  "name_en": "Shariatpur Sadar -Palong",
+  "name_bn": "শরীয়তপুর সদর",
+  "district": "Shariatpur",
+  "lat": 23.2153,
+  "lon": 90.3184
+ },
+ {
+  "name_en": "Jhenaigati",
+  "name_bn": "ঝিনাইগাতি",
+  "district": "Sherpur",
+  "lat": 25.18594,
+  "lon": 90.063
+ },
+ {
+  "name_en": "Nakla",
+  "name_bn": "নাকলা",
+  "district": "Sherpur",
+  "lat": 24.97528,
+  "lon": 90.20571
+ },
+ {
+  "name_en": "Nalitabari",
+  "name_bn": "নালিতাবাড়ি",
+  "district": "Sherpur",
+  "lat": 25.14137,
+  "lon": 90.18696
+ },
+ {
+  "name_en": "Sherpur Sadar",
+  "name_bn": "শেরপুর সদর",
+  "district": "Sherpur",
+  "lat": 25.02287,
+  "lon": 90.01866
+ },
+ {
+  "name_en": "Sreebardi",
+  "name_bn": "শ্রীবরদি",
+  "district": "Sherpur",
+  "lat": 25.1474,
+  "lon": 89.93934
+ },
+ {
+  "name_en": "Belkuchi",
+  "name_bn": "বেলকুচি",
+  "district": "Sirajganj",
+  "lat": 24.31011,
+  "lon": 89.71921
+ },
+ {
+  "name_en": "Chauhali",
+  "name_bn": "চৌহালি",
+  "district": "Sirajganj",
+  "lat": 24.07239,
+  "lon": 89.75677
+ },
+ {
+  "name_en": "Kamarkhanda",
+  "name_bn": "কামারখান্দা",
+  "district": "Sirajganj",
+  "lat": 24.39317,
+  "lon": 89.6534
+ },
+ {
+  "name_en": "Kazipur",
+  "name_bn": "কাজীপুর",
+  "district": "Sirajganj",
+  "lat": 24.69021,
+  "lon": 89.68162
+ },
+ {
+  "name_en": "Raiganj",
+  "name_bn": "রায়গঞ্জ",
+  "district": "Sirajganj",
+  "lat": 24.49978,
+  "lon": 89.53089
+ },
+ {
+  "name_en": "Shahjadpur",
+  "name_bn": "শাহজাদপুর",
+  "district": "Sirajganj",
+  "lat": 24.19094,
+  "lon": 89.58748
+ },
+ {
+  "name_en": "Sirajganj Sadar",
+  "name_bn": "সিরাজগঞ্জ সদর",
+  "district": "Sirajganj",
+  "lat": 24.50017,
+  "lon": 89.68162
+ },
+ {
+  "name_en": "Tarash",
+  "name_bn": "তারাশ",
+  "district": "Sirajganj",
+  "lat": 24.43089,
+  "lon": 89.37248
+ },
+ {
+  "name_en": "Ullahpara",
+  "name_bn": "উল্লাপাড়া",
+  "district": "Sirajganj",
+  "lat": 24.35719,
+  "lon": 89.53089
+ },
+ {
+  "name_en": "Bishwamvarpur",
+  "name_bn": "বিসশম্ভারপুর",
+  "district": "Sunamganj",
+  "lat": 25.09876,
+  "lon": 91.29994
+ },
+ {
+  "name_en": "Chhatak",
+  "name_bn": "ছাতক",
+  "district": "Sunamganj",
+  "lat": 25.03875,
+  "lon": 91.67
+ },
+ {
+  "name_en": "Derai",
+  "name_bn": "দেড়াই",
+  "district": "Sunamganj",
+  "lat": 24.75523,
+  "lon": 91.40483
+ },
+ {
+  "name_en": "Dharampasha",
+  "name_bn": "ধরমপাশা",
+  "district": "Sunamganj",
+  "lat": 24.89932,
+  "lon": 91.01195
+ },
+ {
+  "name_en": "Dowarabazar",
+  "name_bn": "দোয়ারাবাজার",
+  "district": "Sunamganj",
+  "lat": 25.1094,
+  "lon": 91.579
+ },
+ {
+  "name_en": "Jagannathpur",
+  "name_bn": "জগন্নাথপুর",
+  "district": "Sunamganj",
+  "lat": 24.75371,
+  "lon": 91.55961
+ },
+ {
+  "name_en": "Jamalganj",
+  "name_bn": "জামালগঞ্জ",
+  "district": "Sunamganj",
+  "lat": 24.97066,
+  "lon": 91.19291
+ },
+ {
+  "name_en": "Shanthiganj",
+  "name_bn": "শান্তিগঞ্জ",
+  "district": "Sunamganj",
+  "lat": 25.0658,
+  "lon": 91.39501,
+  "coord_approx": true
+ },
+ {
+  "name_en": "Sulla",
+  "name_bn": "সুল্লা",
+  "district": "Sunamganj",
+  "lat": 24.67042,
+  "lon": 91.26263
+ },
+ {
+  "name_en": "Sunamganj Sadar",
+  "name_bn": "সুনামগঞ্জ সদর",
+  "district": "Sunamganj",
+  "lat": 25.01645,
+  "lon": 91.38552
+ },
+ {
+  "name_en": "Tahirpur",
+  "name_bn": "তাহিরপুর",
+  "district": "Sunamganj",
+  "lat": 25.09905,
+  "lon": 91.1755
+ },
+ {
+  "name_en": "Airport",
+  "name_bn": "বিমান বন্দর",
+  "district": "Sylhet",
+  "lat": 24.958,
+  "lon": 91.87095
+ },
+ {
+  "name_en": "Balaganj",
+  "name_bn": "বালাগঞ্জ",
+  "district": "Sylhet",
+  "lat": 24.68013,
+  "lon": 91.77336
+ },
+ {
+  "name_en": "Beanibazar",
+  "name_bn": "বেয়ানিবাজার",
+  "district": "Sylhet",
+  "lat": 24.82196,
+  "lon": 92.15853
+ },
+ {
+  "name_en": "Bishwanath",
+  "name_bn": "বিশ্বনাথ",
+  "district": "Sylhet",
+  "lat": 24.823,
+  "lon": 91.73442
+ },
+ {
+  "name_en": "Companiganj",
+  "name_bn": "কোম্পানিগঞ্জ",
+  "district": "Sylhet",
+  "lat": 25.08817,
+  "lon": 91.7551
+ },
+ {
+  "name_en": "Dakshin Surma",
+  "name_bn": "দক্ষিণ সুরমা",
+  "district": "Sylhet",
+  "lat": 24.82112,
+  "lon": 91.89039
+ },
+ {
+  "name_en": "Fenchuganj",
+  "name_bn": "ফেঞ্চুগঞ্জ",
+  "district": "Sylhet",
+  "lat": 24.68945,
+  "lon": 91.97837
+ },
+ {
+  "name_en": "Golapganj",
+  "name_bn": "গোলাপগঞ্জ",
+  "district": "Sylhet",
+  "lat": 24.85806,
+  "lon": 92.01508
+ },
+ {
+  "name_en": "Gowainghat",
+  "name_bn": "গোয়াইনঘাট",
+  "district": "Sylhet",
+  "lat": 25.10477,
+  "lon": 91.96858
+ },
+ {
+  "name_en": "Hazrat Shah Paran",
+  "name_bn": "হযরত শাহপরান থানা",
+  "district": "Sylhet",
+  "lat": 24.90508,
+  "lon": 91.93558
+ },
+ {
+  "name_en": "Jaintiapur",
+  "name_bn": "জয়ন্তপুর",
+  "district": "Sylhet",
+  "lat": 25.13378,
+  "lon": 92.1217
+ },
+ {
+  "name_en": "Jalalabad",
+  "name_bn": "জালালাবাদ থানা",
+  "district": "Sylhet",
+  "lat": 24.89493,
+  "lon": 91.86871
+ },
+ {
+  "name_en": "Kanaighat",
+  "name_bn": "কানাইঘাট",
+  "district": "Sylhet",
+  "lat": 25.00882,
+  "lon": 92.25565
+ },
+ {
+  "name_en": "Kowtali",
+  "name_bn": "কোতোয়ালী থানা",
+  "district": "Sylhet",
+  "lat": 24.88892,
+  "lon": 91.86537
+ },
+ {
+  "name_en": "Moglabazar",
+  "name_bn": "মোগলাবাজার থানা",
+  "district": "Sylhet",
+  "lat": 24.85213,
+  "lon": 91.89084
+ },
+ {
+  "name_en": "Nobigonj",
+  "name_bn": "নবীগঞ্জ",
+  "district": "Sylhet",
+  "lat": 24.56719,
+  "lon": 91.5136
+ },
+ {
+  "name_en": "Osmani Nagar",
+  "name_bn": "ওসমানীনগর",
+  "district": "Sylhet",
+  "lat": 24.71902,
+  "lon": 91.74658
+ },
+ {
+  "name_en": "South Surma",
+  "name_bn": "দক্ষিণ সুরমা থানা",
+  "district": "Sylhet",
+  "lat": 24.82112,
+  "lon": 91.89039
+ },
+ {
+  "name_en": "Sylhet Sadar",
+  "name_bn": "সিলেট সদর",
+  "district": "Sylhet",
+  "lat": 24.96445,
+  "lon": 91.81233
+ },
+ {
+  "name_en": "Zakiganj",
+  "name_bn": "জাকিগঞ্জ",
+  "district": "Sylhet",
+  "lat": 24.87812,
+  "lon": 92.36779
+ },
+ {
+  "name_en": "Basail",
+  "name_bn": "বাসাইল",
+  "district": "Tangail",
+  "lat": 24.2331,
+  "lon": 90.05133
+ },
+ {
+  "name_en": "Bhuapur",
+  "name_bn": "ভুয়াপুর",
+  "district": "Tangail",
+  "lat": 24.45284,
+  "lon": 89.79429
+ },
+ {
+  "name_en": "Delduar",
+  "name_bn": "দেলদুয়ার",
+  "district": "Tangail",
+  "lat": 24.12014,
+  "lon": 89.94401
+ },
+ {
+  "name_en": "Dhanbari",
+  "name_bn": "ধানবাড়ি",
+  "district": "Tangail",
+  "lat": 24.69053,
+  "lon": 89.94401
+ },
+ {
+  "name_en": "Ghatail",
+  "name_bn": "ঘাটাইল",
+  "district": "Tangail",
+  "lat": 24.47674,
+  "lon": 90.03732
+ },
+ {
+  "name_en": "Gopalpur",
+  "name_bn": "গোপালপুর",
+  "district": "Tangail",
+  "lat": 24.56285,
+  "lon": 89.92766
+ },
+ {
+  "name_en": "Kalihati",
+  "name_bn": "কালিহাতি",
+  "district": "Tangail",
+  "lat": 24.3579,
+  "lon": 89.94401
+ },
+ {
+  "name_en": "Madhupur",
+  "name_bn": "মধুপুর",
+  "district": "Tangail",
+  "lat": 24.64303,
+  "lon": 90.05599
+ },
+ {
+  "name_en": "Mirzapur",
+  "name_bn": "মির্জাপুর",
+  "district": "Tangail",
+  "lat": 24.10525,
+  "lon": 90.10506
+ },
+ {
+  "name_en": "Nagarpur",
+  "name_bn": "নগরপুর",
+  "district": "Tangail",
+  "lat": 24.05767,
+  "lon": 89.87624
+ },
+ {
+  "name_en": "Sakhipur",
+  "name_bn": "সখিপুর",
+  "district": "Tangail",
+  "lat": 24.28648,
+  "lon": 90.18696
+ },
+ {
+  "name_en": "Tangail Sadar",
+  "name_bn": "টাঙ্গাইল সদর",
+  "district": "Tangail",
+  "lat": 24.26277,
+  "lon": 89.86922
+ },
+ {
+  "name_en": "Baliadangi",
+  "name_bn": "বালিয়াডাঙ্গি",
+  "district": "Thakurgaon",
+  "lat": 26.09023,
+  "lon": 88.27531
+ },
+ {
+  "name_en": "Haripur",
+  "name_bn": "হরিপুর",
+  "district": "Thakurgaon",
+  "lat": 25.86409,
+  "lon": 88.14866
+ },
+ {
+  "name_en": "Pirganj",
+  "name_bn": "পীরগঞ্জ",
+  "district": "Thakurgaon",
+  "lat": 25.81912,
+  "lon": 88.34336
+ },
+ {
+  "name_en": "Ranisankail",
+  "name_bn": "রাণীসংকইল",
+  "district": "Thakurgaon",
+  "lat": 25.89205,
+  "lon": 88.25829
+ },
+ {
+  "name_en": "Thakurgaon Sadar",
+  "name_bn": "ঠাকুরগাঁও সদর",
+  "district": "Thakurgaon",
+  "lat": 26.08029,
+  "lon": 88.44039
+ }
+]

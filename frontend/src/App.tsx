@@ -34,6 +34,8 @@ import { BuyRequestDetailPage } from "./pages/BuyRequestDetailPage";
 import { FarmerCropsPage } from "./pages/FarmerCropsPage";
 import { EligibleBuyRequestsPage } from "./pages/EligibleBuyRequestsPage";
 import { MyBuyRequestsPage } from "./pages/MyBuyRequestsPage";
+import CropRecommendationPage from "./pages/CropRecommendationPage";
+import PriceAdvisor from "./pages/PriceAdvisorPage";
 
 // Milestone 7: the moderation dashboard is only for moderators; load it on demand.
 const AdminReviewsPage = lazy(() => import("./pages/AdminReviewsPage").then((m) => ({ default: m.AdminReviewsPage })));
@@ -78,6 +80,8 @@ export default function App() {
         {/* Signed-out visitors only */}
         <Route element={<GuestOnly />}>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/crop-reco" element={<CropRecommendationPage></CropRecommendationPage>}/>
+          <Route path="/price-advisor" element={<PriceAdvisor></PriceAdvisor>}/>
         </Route>
         {/* Verified phone, no Biponi account yet */}
         <Route element={<RegistrationOnly />}>
