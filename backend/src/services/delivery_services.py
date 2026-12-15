@@ -18,6 +18,7 @@ from src.models.models import DeliveryProgress, DriverProfile, Order, TransportJ
 from src.models.models import User as UserModel
 from src.schemas.enums import NotificationType, OrderStatus, TransportJobStatus
 from src.schemas.transport import PROGRESS_LABELS, ProgressIn, TransportJobDetail, next_progress
+from src.services.delivery_milestones import pickup_arrival_allowed
 from src.services import tracking_services
 from src.services.notification_services import notify
 from src.services.trade_common import conflict, forbidden, not_found, write_transaction
@@ -90,7 +91,7 @@ def report_progress(db: Session, me: UserModel, job_id: UUID, body: ProgressIn) 
         latest = db.execute(
             select(func.max(DeliveryProgress.progress_pct)).where(DeliveryProgress.job_id == job_id)
         ).scalar_one()
-        expected = next_progress(latest if latest is not None else 0)
+        expected = next_progress(latest if latest is not None else 0, pickup_arrival=pickup_arrival_allowed(db))
         if expected is None:
             raise conflict(E_DELIVERED)
         if body.progress_pct != expected:

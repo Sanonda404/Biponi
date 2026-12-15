@@ -110,7 +110,7 @@ def test_full_tracking_lifecycle(transport):
     assert act(client, job, "resume").status_code == 409
 
     assert call(client, "POST", f"/api/transport/jobs/{job}/start", D).status_code in (200, 201)
-    for pct in (25, 50, 75):
+    for pct in (10, 25, 50, 75):
         assert call(client, "POST", f"/api/transport/jobs/{job}/progress", D,
                     json={"progress_pct": pct}).status_code in (200, 201)
     allow_next_ping(Session, job)

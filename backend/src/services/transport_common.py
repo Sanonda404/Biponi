@@ -65,6 +65,7 @@ from src.schemas.transport import (
     TransportOfferOut,
     next_progress,
 )
+from src.services.delivery_milestones import pickup_arrival_allowed
 from src.services.listing_services import _location, area_coordinates, point_coordinates
 from src.services.trade_common import (
     UNIQUE_GUARDS,
@@ -653,7 +654,8 @@ def job_detail(db: Session, me: UserModel, job_id: UUID) -> TransportJobDetail:
         or (is_driver and status == "assigned"),
         can_start=is_driver and status == "assigned",
         can_update_progress=is_driver and status == "in_progress",
-        next_progress_pct=next_progress(latest) if is_driver and status == "in_progress" else None,
+        next_progress_pct=(next_progress(latest, pickup_arrival=pickup_arrival_allowed(db))
+                           if is_driver and status == "in_progress" else None),
     )
     return TransportJobDetail(
         **summary.model_dump(),

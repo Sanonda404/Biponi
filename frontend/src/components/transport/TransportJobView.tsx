@@ -5,6 +5,7 @@ import { Button } from "../ui/button";
 import { Detail, PartyLine } from "../trade/TradeBits";
 import { DeliveryStatus } from "../marketplace/DeliveryStatus";
 import { formatDateTime } from "../../lib/trade-format";
+import { progressLabel } from "../../lib/transport-format";
 import type { TransportJobDetail } from "../../lib/transport-types";
 import { DeliveryActions } from "./DeliveryActions";
 import { DeliveryMap } from "./DeliveryMap";
@@ -29,7 +30,7 @@ export function TransportJobView({ job, onChange }: { job: TransportJobDetail; o
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <div className="space-y-5">
-        <section className="space-y-4 rounded-lg border bg-card p-4 sm:p-5">
+        <section className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
           <RouteSummary job={job} />
           <div className="grid gap-2 sm:grid-cols-2">
             <PartyLine party={job.order.farmer} role="Farmer" reviews={partyReviews("farmer", job.order.farmer.full_name)} />
@@ -61,7 +62,7 @@ export function TransportJobView({ job, onChange }: { job: TransportJobDetail; o
         </section>
 
         {cancellation && (
-          <section role="note" className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm">
+          <section role="note" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm">
             <h2 className="font-semibold text-destructive">{t("Transport cancelled")}</h2>
             <dl className="mt-2 grid gap-3 sm:grid-cols-3">
               <Detail label="Cancelled by">{cancellation.cancelled_by ? t(cancellation.cancelled_by === "driver" ? "Driver" : cancellation.cancelled_by === "buyer" ? "Buyer" : "Farmer") : "—"}</Detail>
@@ -79,7 +80,8 @@ export function TransportJobView({ job, onChange }: { job: TransportJobDetail; o
         <NegotiationPanel job={job} onChange={onChange} />
       </div>
 
-      <aside className="space-y-3">
+      {/* Phones: the map and live status come first; desktop keeps them beside the details. */}
+      <aside className="order-first space-y-3 lg:order-none">
         <h2 className="font-display text-xl font-semibold">{t("Delivery map")}</h2>
         {/* Milestone 6: live tracking while the delivery is assigned or under way; otherwise the stored points */}
         {job.status === "assigned" || job.status === "in_progress" ? (
@@ -88,7 +90,7 @@ export function TransportJobView({ job, onChange }: { job: TransportJobDetail; o
           <DeliveryMap map={job.map} />
         )}
         {job.progress.some((p) => p.note) && (
-          <section className="space-y-2 rounded-lg border bg-card p-4 text-sm">
+          <section className="space-y-2 rounded-xl border bg-card p-4 text-sm">
             <h3 className="font-semibold">{t("Driver notes")}</h3>
             <ul className="space-y-1">
               {job.progress
@@ -96,7 +98,7 @@ export function TransportJobView({ job, onChange }: { job: TransportJobDetail; o
                 .map((p) => (
                   <li key={p.progress_pct}>
                     <span className="text-xs text-muted-foreground">
-                      {t(`${p.progress_pct}%`)} · {t(formatDateTime(p.reported_at))}:
+                      {t(progressLabel(p.progress_pct))} · {t(formatDateTime(p.reported_at))}:
                     </span>{" "}
                     {p.note}
                   </li>

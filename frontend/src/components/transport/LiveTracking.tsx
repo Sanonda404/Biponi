@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type * as LeafletNamespace from "leaflet";
 import { toast } from "sonner";
-import { Clock, Loader2, MapPin, Navigation, Pause, Play, Radio, Route, ShieldCheck, Square } from "lucide-react";
+import { Clock, Crosshair, Loader2, MapPin, Maximize2, Navigation, Pause, Play, Radio, Route, ShieldCheck, Square } from "lucide-react";
 import { useLanguage } from "../language-context";
 import { Button } from "../ui/button";
 import { Skeleton } from "../ui/skeleton";
@@ -19,26 +19,60 @@ import { useLiveResource } from "../../hooks/use-live-resource";
 import { useLocationSharing } from "../../hooks/use-location-sharing";
 import { formatDateTime } from "../../lib/trade-format";
 import { trackingApi } from "../../lib/tracking-api";
-import { ageText, canReport, FRESHNESS, routeText, STATUS_TEXT, STOP_REASON } from "../../lib/tracking-format";
+import {
+  ageText,
+  arrivalEstimate,
+  canReport,
+  distanceMeters,
+  easeOutCubic,
+  etaText,
+  FRESHNESS,
+  GLIDE_MAX_METERS,
+  interpolate,
+  routeText,
+  STATUS_TEXT,
+  STOP_REASON,
+} from "../../lib/tracking-format";
 import type { Tracking } from "../../lib/tracking-types";
 import type { LatLng } from "../../lib/transport-types";
 import { cn } from "../../lib/utils";
+import { StageHeadline } from "./DeliveryStages";
 
-const COLORS = { pickup: "#16a34a", destination: "#2563eb", driver: "#ea580c", route: "#7c3aed", trail: "#ea580c" };
+// Map colours from the Biponi palette: forest pickup, charcoal destination, terracotta driver,
+// olive road route. Leaflet draws SVG, so these are plain colour strings.
+const COLORS = { pickup: "#3c7550", destination: "#34392f", driver: "#b4613a", route: "#7b8a3a", trail: "#b4613a" };
 const AREA_RADIUS_M = 2500;
+const GLIDE_MS = 1200;
+const TRUCK_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>';
 
-/** Map of the live delivery: pickup, destination, the driver's last position and trail, and the road route if one exists. */
-export function LiveTrackingMap({ tracking }: { tracking: Tracking }) {
+const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/**
+ * Map of the live delivery: pickup, destination, road route, the driver's trail and last
+ * reported position. The driver marker glides from one real fix to the next (no points are
+ * invented between them; reduced motion jumps). The map follows the driver until you drag it;
+ * "Recentre" follows again, "Whole route" shows everything.
+ */
+export function LiveTrackingMap({ tracking, className }: { tracking: Tracking; className?: string }) {
   const { t, language } = useLanguage();
   const el = useRef<HTMLDivElement | null>(null);
   const leaflet = useRef<typeof LeafletNamespace | null>(null);
   const map = useRef<LeafletNamespace.Map | null>(null);
-  const layer = useRef<LeafletNamespace.LayerGroup | null>(null);
+  const staticLayer = useRef<LeafletNamespace.LayerGroup | null>(null);
+  const marker = useRef<LeafletNamespace.Marker | null>(null);
+  const accuracy = useRef<LeafletNamespace.Circle | null>(null);
+  const shown = useRef<LatLng | null>(null);
+  const frame = useRef<number | null>(null);
+  const bounds = useRef<[number, number][]>([]);
   const fitted = useRef(false);
   const [ready, setReady] = useState(false);
+  const [follow, setFollow] = useState(true);
+  const followRef = useRef(true);
   const label = useRef(t);
   useEffect(() => {
     label.current = t;
+    followRef.current = follow;
   });
 
   useEffect(() => {
@@ -47,79 +81,193 @@ export function LiveTrackingMap({ tracking }: { tracking: Tracking }) {
       if (dead || !el.current) return;
       const L = ((mod as { default?: typeof LeafletNamespace }).default ?? mod) as typeof LeafletNamespace;
       leaflet.current = L;
-      map.current = L.map(el.current, { maxZoom: 18, minZoom: 6 }).setView([23.7, 90.35], 7);
+      const instance = L.map(el.current, { maxZoom: 18, minZoom: 6, zoomControl: true }).setView([23.7, 90.35], 7);
+      map.current = instance;
       // Street map from the same provider the delivery map already uses (Esri), with its attribution.
       L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
         maxZoom: 18,
         attribution: "Tiles © Esri — Esri, HERE, Garmin, OpenStreetMap contributors, and the GIS User Community",
-      }).addTo(map.current);
+      }).addTo(instance);
+      // Moving the map by hand stops following the driver (until "Recentre").
+      instance.on("dragstart", () => setFollow(false));
       setReady(true);
     });
     return () => {
       dead = true;
+      if (frame.current !== null) cancelAnimationFrame(frame.current);
       map.current?.remove();
       map.current = null;
+      marker.current = null;
+      accuracy.current = null;
+      staticLayer.current = null;
     };
   }, []);
 
+  const fitAll = useCallback(() => {
+    const instance = map.current;
+    const points = [...bounds.current];
+    if (shown.current) points.push([shown.current.lat, shown.current.lng]);
+    if (!instance || points.length === 0) return;
+    if (points.length === 1) instance.setView(points[0]!, 13, { animate: !reducedMotion() });
+    else instance.fitBounds(points, { padding: [36, 36], maxZoom: 15, animate: !reducedMotion() });
+  }, []);
+
+  // Pickup, destination, road route and trail: redrawn when the data changes.
   useEffect(() => {
     const L = leaflet.current;
     const instance = map.current;
     if (!ready || !L || !instance) return;
-    const t = label.current;
-    layer.current?.remove();
+    const tr = label.current;
+    staticLayer.current?.remove();
     const group = L.layerGroup().addTo(instance);
-    layer.current = group;
-    const bounds: [number, number][] = [];
+    staticLayer.current = group;
+    const points: [number, number][] = [];
     const at = (p: LatLng): [number, number] => {
-      bounds.push([p.lat, p.lng]);
+      points.push([p.lat, p.lng]);
       return [p.lat, p.lng];
     };
     const place = (point: Tracking["pickup"], color: string, text: string) => {
       if (!point) return;
       if (point.precision === "area") {
-        L.circle(at(point), { radius: AREA_RADIUS_M, color, weight: 2, dashArray: "4 4", fillOpacity: 0.12 })
-          .bindTooltip(`${t(text)} (${t("area")})`)
+        L.circle(at(point), { radius: AREA_RADIUS_M, color, weight: 2, dashArray: "4 4", fillOpacity: 0.1 })
+          .bindTooltip(`${tr(text)} (${tr("area")})`)
           .addTo(group);
       } else {
-        L.circleMarker(at(point), { radius: 9, color: "#fff", weight: 2, fillColor: color, fillOpacity: 0.95 })
-          .bindTooltip(t(text))
+        L.circleMarker(at(point), { radius: 9, color: "#fff", weight: 3, fillColor: color, fillOpacity: 1 })
+          .bindTooltip(tr(text))
           .addTo(group);
       }
     };
     if (tracking.route.available && tracking.route.geometry.length > 1) {
-      L.polyline(tracking.route.geometry.map(at), { color: COLORS.route, weight: 5, opacity: 0.75 })
-        .bindTooltip(t("Road route"))
+      L.polyline(tracking.route.geometry.map(at), { color: COLORS.route, weight: 5, opacity: 0.8, lineCap: "round" })
+        .bindTooltip(tr("Road route"))
+        .addTo(group);
+    }
+    if (tracking.trail.length > 1) {
+      L.polyline(tracking.trail.map(at), { color: COLORS.trail, weight: 3, opacity: 0.8, dashArray: "2 7", lineCap: "round" })
+        .bindTooltip(tr("Where the driver has been"))
         .addTo(group);
     }
     place(tracking.pickup, COLORS.pickup, "Pickup");
     place(tracking.destination, COLORS.destination, "Destination");
-    if (tracking.trail.length > 1) {
-      L.polyline(tracking.trail.map(at), { color: COLORS.trail, weight: 3, dashArray: "2 6" })
-        .bindTooltip(t("Where the driver has been"))
-        .addTo(group);
-    }
-    const p = tracking.position;
-    if (p) {
-      if (p.accuracy_m && p.accuracy_m > 30) {
-        L.circle([p.lat, p.lng], { radius: p.accuracy_m, color: COLORS.driver, weight: 1, fillOpacity: 0.08, interactive: false }).addTo(group);
-      }
-      L.circleMarker(at(p), { radius: 11, color: "#fff", weight: 3, fillColor: COLORS.driver, fillOpacity: 1 })
-        .bindTooltip(`${t("Driver")} · ${t(formatDateTime(p.reported_at))}`)
-        .addTo(group);
-    }
-    if (!fitted.current && bounds.length) {
-      if (bounds.length === 1) instance.setView(bounds[0]!, 13);
-      else instance.fitBounds(bounds, { padding: [30, 30], maxZoom: 15 });
+    bounds.current = points;
+    if (!fitted.current && (points.length > 0 || tracking.position)) {
+      if (tracking.position) shown.current ??= { lat: tracking.position.lat, lng: tracking.position.lng };
+      fitAll();
       fitted.current = true;
-    } else if (p && !instance.getBounds().contains([p.lat, p.lng])) {
-      instance.panTo([p.lat, p.lng]);
     }
-  }, [ready, tracking, language]);
+  }, [ready, tracking.route, tracking.trail, tracking.pickup, tracking.destination, language, fitAll, tracking.position]);
+
+  // The driver: one marker that glides to each new reported position.
+  const position = tracking.position;
+  const live = tracking.status === "active" && tracking.freshness === "live";
+  useEffect(() => {
+    const L = leaflet.current;
+    const instance = map.current;
+    if (!ready || !L || !instance) return;
+    const tr = label.current;
+    if (!position) {
+      marker.current?.remove();
+      accuracy.current?.remove();
+      marker.current = null;
+      accuracy.current = null;
+      shown.current = null;
+      return;
+    }
+    const target: LatLng = { lat: position.lat, lng: position.lng };
+    const icon = L.divIcon({
+      className: "driver-pin-wrap",
+      html: `<span class="driver-pin${live ? " is-live" : ""}">${TRUCK_SVG}</span>`,
+      iconSize: [32, 32],
+      iconAnchor: [16, 16],
+    });
+    const tooltip = `${tr("Driver")} · ${tr(formatDateTime(position.reported_at))}`;
+    if (!marker.current) {
+      marker.current = L.marker([target.lat, target.lng], { icon, keyboard: false, zIndexOffset: 1000 })
+        .bindTooltip(tooltip)
+        .addTo(instance);
+      shown.current = target;
+    } else {
+      marker.current.setIcon(icon);
+      marker.current.setTooltipContent(tooltip);
+      const from = shown.current ?? target;
+      if (frame.current !== null) cancelAnimationFrame(frame.current);
+      if (reducedMotion() || distanceMeters(from, target) > GLIDE_MAX_METERS) {
+        marker.current.setLatLng([target.lat, target.lng]);
+        shown.current = target;
+      } else {
+        const start = performance.now();
+        const step = (now: number) => {
+          const point = interpolate(from, target, easeOutCubic((now - start) / GLIDE_MS));
+          marker.current?.setLatLng([point.lat, point.lng]);
+          shown.current = point;
+          frame.current = now - start < GLIDE_MS ? requestAnimationFrame(step) : null;
+        };
+        frame.current = requestAnimationFrame(step);
+      }
+    }
+    const radius = position.accuracy_m && position.accuracy_m > 30 ? position.accuracy_m : null;
+    if (radius) {
+      if (!accuracy.current) {
+        accuracy.current = L.circle([target.lat, target.lng], {
+          radius, color: COLORS.driver, weight: 1, fillOpacity: 0.08, interactive: false,
+        }).addTo(instance);
+      } else {
+        accuracy.current.setLatLng([target.lat, target.lng]).setRadius(radius);
+      }
+    } else {
+      accuracy.current?.remove();
+      accuracy.current = null;
+    }
+    if (followRef.current && !instance.getBounds().pad(-0.2).contains([target.lat, target.lng])) {
+      instance.panTo([target.lat, target.lng], { animate: !reducedMotion() });
+    }
+  }, [ready, position, live, language]);
+
+  const recentre = () => {
+    setFollow(true);
+    const instance = map.current;
+    if (position && instance) instance.setView([position.lat, position.lng], Math.max(instance.getZoom(), 14), { animate: !reducedMotion() });
+    else fitAll();
+  };
 
   return (
-    <div className="space-y-2">
-      <div ref={el} role="region" aria-label={t("Live delivery map")} className="geo-map h-80 w-full overflow-hidden rounded-lg border" />
+    <div className={cn("space-y-2", className)}>
+      <div className="relative">
+        <div
+          ref={el}
+          role="region"
+          aria-label={t("Live delivery map")}
+          className="geo-map h-[min(56dvh,26rem)] min-h-72 w-full overflow-hidden rounded-xl border lg:h-96"
+        />
+        <div className="absolute right-2 top-2 z-[500] flex flex-col gap-1.5">
+          {position && (
+            <button
+              type="button"
+              onClick={recentre}
+              aria-pressed={follow}
+              className={cn(
+                "flex h-10 items-center gap-1.5 rounded-lg border bg-card/95 px-3 text-xs font-semibold shadow-soft backdrop-blur-[2px] transition-colors duration-150 active:scale-[0.97] pointer-coarse:h-11",
+                follow ? "text-primary" : "text-foreground hover:bg-muted",
+              )}
+            >
+              <Crosshair className="size-4" aria-hidden />
+              {t(follow ? "Following driver" : "Recentre")}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              setFollow(false);
+              fitAll();
+            }}
+            className="flex h-10 items-center gap-1.5 rounded-lg border bg-card/95 px-3 text-xs font-semibold shadow-soft backdrop-blur-[2px] transition-colors duration-150 hover:bg-muted active:scale-[0.97] pointer-coarse:h-11"
+          >
+            <Maximize2 className="size-4" aria-hidden />
+            {t("Whole route")}
+          </button>
+        </div>
+      </div>
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-label={t("Map legend")}>
         {tracking.pickup && <Legend color={COLORS.pickup} text={tracking.pickup.precision === "area" ? "Pickup (area)" : "Pickup"} />}
         {tracking.destination && (
@@ -142,26 +290,57 @@ function Legend({ color, text }: { color: string; text: string }) {
   );
 }
 
-/** Status line: sharing state, freshness, last update, route and ETA (or why there is none). */
+/** A clock that ticks every `ms` (for "arrives in N min" between polls). */
+function useNow(ms: number): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), ms);
+    return () => window.clearInterval(id);
+  }, [ms]);
+  return now;
+}
+
+/** Sharing state, freshness, the arrival estimate (only when it can be honest) and the route. */
 export function TrackingStatusPanel({ tracking }: { tracking: Tracking }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const now = useNow(30_000);
   const fresh = FRESHNESS[tracking.freshness];
   const route = routeText(tracking.route);
   const age = ageText(tracking.age_seconds);
+  const eta = arrivalEstimate(tracking, now);
+  const sharing = tracking.status === "active" || tracking.status === "paused";
+  const beforePickup = tracking.job_status !== "completed" && (tracking.progress_pct ?? 0) < 25;
   return (
-    <div className="space-y-2 rounded-lg border bg-card p-3 text-sm" aria-live="polite">
+    <div className="space-y-3 rounded-xl border bg-card p-4 text-sm" aria-live="polite">
+      {tracking.progress_pct !== null && <StageHeadline job={{ status: tracking.job_status, progress_pct: tracking.progress_pct }} />}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="flex items-center gap-2 font-medium">
-          <Radio className={cn("size-4", tracking.status === "active" ? "animate-pulse text-green-600" : "text-muted-foreground")} />
+          <Radio className={cn("size-4", tracking.status === "active" ? "text-success motion-safe:animate-pulse" : "text-muted-foreground")} aria-hidden />
           {t(STATUS_TEXT[tracking.status])}
         </span>
-        {(tracking.status === "active" || tracking.status === "paused") && (
-          <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", fresh.tone)}>{t(fresh.label)}</span>
-        )}
+        {sharing && <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", fresh.tone)}>{t(fresh.label)}</span>}
       </div>
+
+      {eta && (
+        <div className="rounded-lg bg-secondary/70 px-3 py-2.5">
+          <p className="text-xs font-medium text-secondary-foreground/80">{t("Estimated arrival")}</p>
+          <p className="font-display text-2xl font-semibold leading-tight tabular">{t(etaText(eta.minutes))}</p>
+          <p className="text-xs text-muted-foreground">
+            {t("around")}{" "}
+            {new Date(eta.at).toLocaleTimeString(language === "bn" ? "bn-BD" : "en-GB", {
+              hour: "2-digit",
+              minute: "2-digit",
+              hour12: false,
+              timeZone: "Asia/Dhaka",
+            })}{" "}
+            · {t("by road, from the driver's last position")}
+          </p>
+        </div>
+      )}
+
       {tracking.position && (
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <Clock className="size-3.5" />
+          <Clock className="size-3.5" aria-hidden />
           {t("Last update")}: {t(formatDateTime(tracking.position.reported_at))}
           {age && ` (${t(age)})`}
           {tracking.position.accuracy_m !== null && ` · ±${t(String(Math.round(tracking.position.accuracy_m)))} m`}
@@ -170,24 +349,16 @@ export function TrackingStatusPanel({ tracking }: { tracking: Tracking }) {
       {tracking.status === "stopped" && tracking.stop_reason && (
         <p className="text-xs text-muted-foreground">{t(STOP_REASON[tracking.stop_reason] ?? "")}</p>
       )}
-      {tracking.progress_pct !== null && (
-        <div className="space-y-1">
-          <div className="flex justify-between text-xs text-muted-foreground">
-            <span>{t("Delivery progress")}</span>
-            <span>{t(`${tracking.progress_pct}%`)}</span>
-          </div>
-          <div className="h-2 overflow-hidden rounded-full bg-muted">
-            <div className="h-full rounded-full bg-primary transition-[width] duration-500" style={{ width: `${tracking.progress_pct}%` }} />
-          </div>
-        </div>
-      )}
       <p className="flex items-start gap-1.5 text-xs">
-        <Route className="mt-0.5 size-3.5 shrink-0 text-primary" />
+        <Route className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden />
         <span>
           <span className="font-medium">{t(route.summary)}</span>
           {route.detail && <span className="block text-muted-foreground">{t(route.detail)}</span>}
           {!tracking.route.available && (
             <span className="block text-muted-foreground">{t("A straight line is not a road route, so none is drawn.")}</span>
+          )}
+          {tracking.route.available && beforePickup && (
+            <span className="block text-muted-foreground">{t("The arrival time appears once the harvest is picked up.")}</span>
           )}
         </span>
       </p>
@@ -222,16 +393,16 @@ export function TrackingControls({ tracking, onChange }: { tracking: Tracking; o
 
   const spinner = (action: string) => busy === action && <Loader2 className="animate-spin" />;
   return (
-    <section aria-label={t("Share my location")} className="space-y-3 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">
+    <section aria-label={t("Share my location")} className="space-y-3 rounded-xl border border-primary/30 bg-secondary/40 p-4 text-sm">
       <h3 className="flex items-center gap-2 font-semibold">
         <Navigation className="size-4 text-primary" />
         {t("Share my location")}
       </h3>
       {tracking.status === "active" && (
-        <p className="flex items-center gap-2 rounded-md bg-green-600/10 px-2 py-1.5 text-xs font-medium text-green-800 dark:text-green-300">
+        <p className="flex items-center gap-2 rounded-md bg-success/12 px-2 py-1.5 text-xs font-medium text-success">
           <span className="relative flex size-2.5">
-            <span className="absolute inline-flex size-full animate-ping rounded-full bg-green-500 opacity-75" />
-            <span className="relative inline-flex size-2.5 rounded-full bg-green-600" />
+            <span className="absolute inline-flex size-full rounded-full bg-success opacity-75 motion-safe:animate-ping" />
+            <span className="relative inline-flex size-2.5 rounded-full bg-success" />
           </span>
           {t("Your location is being shared with this order's buyer and farmer.")}
         </p>
@@ -309,7 +480,7 @@ export function TrackingControls({ tracking, onChange }: { tracking: Tracking; o
   );
 }
 
-/** Live tracking for the delivery's buyer, farmer and driver, refreshed every few seconds. */
+/** Live tracking for the delivery's buyer, farmer and driver, refreshed as often as the server allows. */
 export function LiveTracking({ jobId }: { jobId: string }) {
   const { t } = useLanguage();
   const resource = useLiveResource(`tracking-${jobId}`, (signal) => trackingApi.get(jobId, signal), { pollMs: 10_000 });
@@ -317,16 +488,16 @@ export function LiveTracking({ jobId }: { jobId: string }) {
   if (resource.state.status === "loading") {
     return (
       <div role="status" aria-label={t("Loading…")} className="space-y-2">
-        <Skeleton className="h-80 w-full" />
-        <Skeleton className="h-20 w-full" />
+        <Skeleton className="h-80 w-full rounded-xl" />
+        <Skeleton className="h-20 w-full rounded-xl" />
       </div>
     );
   }
   if (resource.state.status === "error") {
     return (
-      <div className="space-y-2 rounded-lg border border-dashed p-4 text-sm">
+      <div className="space-y-2 rounded-xl border border-dashed p-4 text-sm">
         <p className="flex items-center gap-2 text-muted-foreground">
-          <MapPin className="size-4" />
+          <MapPin className="size-4" aria-hidden />
           {t("Live tracking is not available for this delivery.")}
         </p>
         <Button size="sm" variant="outline" onClick={resource.reload}>

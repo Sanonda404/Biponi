@@ -1,16 +1,9 @@
-import { BadgeCheck, CheckCircle2, Circle, Star, Truck } from "lucide-react";
+import { BadgeCheck, Star, Truck } from "lucide-react";
 import { useLanguage } from "../language-context";
 import { cn } from "../../lib/utils";
 import { formatTaka } from "../../lib/marketplace-query";
-import { formatDateTime } from "../../lib/trade-format";
-import {
-  PROGRESS_STEPS,
-  jobStatusInfo,
-  milestoneTimeline,
-  progressLabel,
-  vehicleLabel,
-  verificationLabel,
-} from "../../lib/transport-format";
+import { jobStatusInfo, vehicleLabel, verificationLabel } from "../../lib/transport-format";
+import { DeliveryStages, StageHeadline } from "../transport/DeliveryStages";
 import type { DriverPublic, TransportJob, TransportJobDetail } from "../../lib/transport-types";
 
 const TONES = {
@@ -48,7 +41,7 @@ export function DriverLine({ driver }: { driver: DriverPublic }) {
         )}
         {rating !== null && Number.isFinite(rating) && (
           <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-            <Star className="size-3 fill-current text-amber-500" />
+            <Star className="size-3 fill-current text-warning" />
             {t(rating.toFixed(1))}
           </span>
         )}
@@ -63,15 +56,13 @@ export function DriverLine({ driver }: { driver: DriverPublic }) {
 }
 
 /**
- * Live delivery status from the transport API: who is driving, the agreed fare and how
- * far the delivery has come (0, 25, 50, 75, 100%). With a job detail, each reached
- * milestone shows when the driver reported it.
+ * Live delivery status from the transport API: who is driving, the agreed fare and the stage
+ * the delivery is in. With a job detail, every stage shows when the driver reported it.
  */
 export function DeliveryStatus({ job, showDriver = true }: { job: TransportJob | TransportJobDetail; showDriver?: boolean }) {
   const { t } = useLanguage();
-  const progress = job.progress_pct ?? null;
-  const timeline = "progress" in job ? milestoneTimeline(job.progress) : null;
   const live = job.status === "assigned" || job.status === "in_progress" || job.status === "completed";
+  const detail = "progress" in job;
 
   return (
     <div className="space-y-3 text-sm">
@@ -84,31 +75,9 @@ export function DeliveryStatus({ job, showDriver = true }: { job: TransportJob |
         )}
       </div>
       {showDriver && job.driver && <DriverLine driver={job.driver} />}
-      {live && (
-        <div className="space-y-2">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-medium">{t(progressLabel(progress))}</span>
-            <span className="text-muted-foreground">{t(`${progress ?? 0}%`)}</span>
-          </div>
-          <progress
-            aria-label={t("Delivery progress")}
-            value={progress ?? 0}
-            max={100}
-            className="h-2 w-full overflow-hidden rounded-full accent-primary"
-          />
-          <ol className="grid grid-cols-5 gap-1 text-[11px]" aria-label={t("Delivery milestones")}>
-            {(timeline ?? PROGRESS_STEPS.map((s) => ({ ...s, reportedAt: null, note: null }))).map((step) => {
-              const reached = progress !== null && step.pct <= progress;
-              return (
-                <li key={step.pct} className="flex flex-col items-center gap-0.5 text-center" aria-current={step.pct === progress ? "step" : undefined}>
-                  {reached ? <CheckCircle2 className="size-4 text-primary" /> : <Circle className="size-4 text-muted-foreground" />}
-                  <span className={reached ? "font-medium" : "text-muted-foreground"}>{t(step.label)}</span>
-                  {step.reportedAt && <span className="text-muted-foreground">{t(formatDateTime(step.reportedAt))}</span>}
-                </li>
-              );
-            })}
-          </ol>
-        </div>
+      {live && <StageHeadline job={job} />}
+      {detail && (live || job.status === "cancelled") && (
+        <DeliveryStages job={{ ...job, progress: job.progress }} />
       )}
     </div>
   );

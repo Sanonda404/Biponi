@@ -477,7 +477,7 @@ test("buyers and farmers see status, freshness and an honest route line; no cont
   assert.match(html, /20 s ago/);
   assert.match(html, /No road route available No road-routing service is configured\./);
   assert.match(html, /A straight line is not a road route/);
-  assert.match(html, /Delivery progress 50%/);
+  assert.match(html, /^Heading to buyer /);   // the stage, first, in words
   const ended = text(render(h(TrackingStatusPanel, { tracking: tracking({ status: "stopped", stop_reason: "delivered", position: null, freshness: "none" }) })));
   assert.match(ended, /Location sharing ended/);
   assert.match(ended, /trail was deleted/);

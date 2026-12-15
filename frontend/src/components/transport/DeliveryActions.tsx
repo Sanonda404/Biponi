@@ -3,7 +3,7 @@ import { Ban, Loader2, MapPin, Navigation, PlayCircle } from "lucide-react";
 import { useLanguage } from "../language-context";
 import { Button } from "../ui/button";
 import { ActionError } from "../trade/TradeBits";
-import { currentPosition, nextStepAction, validateCancelTransport, validateProgressNote } from "../../lib/transport-format";
+import { currentPosition, nextStepAction, progressLabel, validateCancelTransport, validateProgressNote } from "../../lib/transport-format";
 import { transportApi } from "../../lib/transport-api";
 import type { LatLng, TransportJobDetail } from "../../lib/transport-types";
 import { useJobAction } from "../../hooks/use-job-action";
@@ -51,18 +51,24 @@ function DriverProgress({ job, onChange }: { job: TransportJobDetail; onChange: 
   if (job.permissions.can_start) {
     return (
       <div className="space-y-2">
-        <Button disabled={busy} onClick={() => run(() => transportApi.startDelivery(job.job_id))}>
+        <Button size="lg" className="w-full sm:w-auto" disabled={busy} onClick={() => run(() => transportApi.startDelivery(job.job_id))}>
           {busy ? <Loader2 className="animate-spin" /> : <PlayCircle />}
           {t("Start delivery")}
         </Button>
+        <p className="text-xs text-muted-foreground">{t("Start when you set off for the pickup.")}</p>
         <ActionError message={error} />
       </div>
     );
   }
   if (!job.permissions.can_update_progress || next === null) return null;
   return (
-    <form onSubmit={report} className="space-y-3 rounded-lg border bg-card p-4" noValidate>
-      <h3 className="font-semibold">{t("Update delivery progress")}</h3>
+    <form onSubmit={report} className="space-y-3 rounded-xl border border-primary/30 bg-secondary/40 p-4" noValidate>
+      <div>
+        <h3 className="font-semibold">{t("Update delivery progress")}</h3>
+        <p className="text-xs text-muted-foreground">
+          {t("Next step")}: {t(progressLabel(next))}
+        </p>
+      </div>
       <label className="block text-xs font-medium">
         {t("Note (optional)")}
         <textarea rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} className={field} />
@@ -72,7 +78,7 @@ function DriverProgress({ job, onChange }: { job: TransportJobDetail; onChange: 
         <Navigation className="size-4 text-primary" />
         {t("Share my current location with this update")}
       </label>
-      <Button type="submit" disabled={busy || locating}>
+      <Button type="submit" size="lg" className="w-full sm:w-auto" disabled={busy || locating}>
         {busy || locating ? <Loader2 className="animate-spin" /> : <MapPin />}
         {t(nextStepAction(next) ?? "")}
       </Button>

@@ -5,7 +5,7 @@ Set BIPONI_PG_TEST_URL to a throwaway LOCAL database whose name ends in _test or
     BIPONI_PG_TEST_URL=postgresql://postgres@127.0.0.1:54329/biponi_it
 
 build_database() DROPS the public schema of that database and rebuilds it from the real
-migrations (000, 001, 002, then 003), so the URL is checked before anything runs. Supabase is
+migrations (000 to 008, in order), so the URL is checked before anything runs. Supabase is
 never touched.
 
 Without PostGIS on the test server, geometry/geography columns become bytea holding
@@ -38,6 +38,10 @@ INTELLIGENCE_MIGRATION = MIGRATIONS / "005_agricultural_intelligence_and_trackin
 INTELLIGENCE_ROLLBACK = MIGRATIONS / "005_agricultural_intelligence_and_tracking_rollback.sql"
 REVIEWS_MIGRATION = MIGRATIONS / "006_ratings_reviews_and_trust.sql"
 REVIEWS_ROLLBACK = MIGRATIONS / "006_ratings_reviews_and_trust_rollback.sql"
+GROUP_DEALS_MIGRATION = MIGRATIONS / "007_group_deals_and_user_upazila.sql"
+GROUP_DEALS_ROLLBACK = MIGRATIONS / "007_group_deals_and_user_upazila_rollback.sql"
+PICKUP_ARRIVAL_MIGRATION = MIGRATIONS / "008_delivery_pickup_arrival.sql"
+PICKUP_ARRIVAL_ROLLBACK = MIGRATIONS / "008_delivery_pickup_arrival_rollback.sql"
 
 requires_postgres = pytest.mark.skipif(not PG_URL, reason="BIPONI_PG_TEST_URL not set")
 
@@ -110,11 +114,15 @@ def build_database(
     apply_transport_migration: bool | None = None,
     apply_intelligence_migration: bool | None = None,
     apply_reviews_migration: bool | None = None,
+    apply_group_deals_migration: bool | None = None,
+    apply_pickup_arrival_migration: bool | None = None,
 ) -> None:
     """Fresh schema: 000 initial schema, seed rows, then 001 (firebase_uid), 002 (trade),
     003 (listing description, selling unit, photo metadata), 004 (transport and delivery),
-    005 (agricultural intelligence and live tracking) and 006 (ratings, reviews and community
-    trust). Each of 003 to 006 follows the one before it unless told otherwise."""
+    005 (agricultural intelligence and live tracking), 006 (ratings, reviews and community
+    trust), 007 (Group Deals and users.upazila_id) and 008 (the "Arrived at pickup" delivery
+    milestone). Each of 003 to 007 follows the one before it unless told otherwise; 008 follows
+    007 only when 004 was applied."""
     assert_throwaway(engine.url.render_as_string(hide_password=False))
     raw = engine.raw_connection()
     try:
@@ -141,8 +149,16 @@ def build_database(
         intelligence = transport if apply_intelligence_migration is None else apply_intelligence_migration
         if intelligence:
             conn.execute(INTELLIGENCE_MIGRATION.read_text(encoding="utf-8"))
-        if intelligence if apply_reviews_migration is None else apply_reviews_migration:
+        reviews = intelligence if apply_reviews_migration is None else apply_reviews_migration
+        if reviews:
             conn.execute(REVIEWS_MIGRATION.read_text(encoding="utf-8"))
+        group_deals = reviews if apply_group_deals_migration is None else apply_group_deals_migration
+        if group_deals:
+            conn.execute(GROUP_DEALS_MIGRATION.read_text(encoding="utf-8"))
+        # 008 changes delivery_progress, which 004 creates, so by default it needs 004 too.
+        pickup_arrival = group_deals and transport
+        if pickup_arrival if apply_pickup_arrival_migration is None else apply_pickup_arrival_migration:
+            conn.execute(PICKUP_ARRIVAL_MIGRATION.read_text(encoding="utf-8"))
     finally:
         _release(raw)
 

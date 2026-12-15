@@ -302,7 +302,7 @@ def test_complete_delivery_workflow(transport):
     assert call(client, "POST", f"/api/transport/jobs/{job_id}/start", B).status_code == 403
     started = call(client, "POST", f"/api/transport/jobs/{job_id}/start", D)
     assert started.status_code == 200 and started.json()["status"] == "in_progress"
-    assert started.json()["permissions"]["next_progress_pct"] == 25
+    assert started.json()["permissions"]["next_progress_pct"] == 10   # heading to pickup: next is "Arrived at pickup"
     assert "Delivery started" in titles(Session, BUYER)
     # once under way the order can no longer be cancelled
     blocked = call(client, "POST", f"/api/orders/{ORDER}/cancel", B, json={"reason": "Changed my mind"})
@@ -311,7 +311,10 @@ def test_complete_delivery_workflow(transport):
 
     # 9-11. milestones in order only, each with an optional position and note
     skip = call(client, "POST", f"/api/transport/jobs/{job_id}/progress", D, json={"progress_pct": 50})
-    assert (skip.status_code, skip.json()["detail"]) == (409, "The next milestone for this delivery is 25%.")
+    assert (skip.status_code, skip.json()["detail"]) == (409, "The next milestone for this delivery is 10%.")
+    arrived = call(client, "POST", f"/api/transport/jobs/{job_id}/progress", D, json={"progress_pct": 10})
+    assert arrived.status_code == 201 and arrived.json()["permissions"]["next_progress_pct"] == 25
+    assert order_status(Session) == "awaiting_driver"   # nothing is loaded yet
     steps = [(25, 24.8466, 89.3712, "Loaded 20 sacks."), (50, 24.40, 89.70, None), (75, 23.80, 90.30, None)]
     for pct, lat, lng, note in steps:
         response = call(client, "POST", f"/api/transport/jobs/{job_id}/progress", D,
@@ -319,9 +322,11 @@ def test_complete_delivery_workflow(transport):
         assert response.status_code == 201, response.text
     assert order_status(Session) == "in_transit"
     midway = detail(client, job_id, F)
-    assert [p["progress_pct"] for p in midway["progress"]] == [0, 25, 50, 75]
-    assert midway["progress"][1]["note"] == "Loaded 20 sacks."
-    assert midway["progress"][1]["location"] == {"lat": 24.8466, "lng": 89.3712}
+    assert [p["progress_pct"] for p in midway["progress"]] == [0, 10, 25, 50, 75]
+    assert [p["label"] for p in midway["progress"]] == ["Assigned", "Arrived at pickup", "Harvest picked up",
+                                                         "Heading to buyer", "Arrived at destination"]
+    assert midway["progress"][2]["note"] == "Loaded 20 sacks."
+    assert midway["progress"][2]["location"] == {"lat": 24.8466, "lng": 89.3712}
     assert len(midway["map"]["trail"]) == 3
     assert midway["map"]["driver"]["lat"] == 23.8  # last reported position, visible to the farmer
     assert "Delivery progress updated" in titles(Session, FARMER)
@@ -338,7 +343,7 @@ def test_complete_delivery_workflow(transport):
     assert done.json()["map"]["driver"] is None  # position is no longer shared after delivery
     history = sql(Session, "SELECT progress_pct, previous_pct, driver_id::text, reported_at FROM delivery_progress"
                            " WHERE job_id = :j ORDER BY progress_pct", j=job_id)
-    assert [(r[0], r[1]) for r in history] == [(0, None), (25, 0), (50, 25), (75, 50), (100, 75)]
+    assert [(r[0], r[1]) for r in history] == [(0, None), (10, 0), (25, 10), (50, 25), (75, 50), (100, 75)]
     assert {r[2] for r in history} == {DRIVER}
     assert [r[3] for r in history] == sorted(r[3] for r in history)
     assert "Delivery completed" in titles(Session, BUYER) and "Delivery completed" in titles(Session, FARMER)
@@ -442,7 +447,7 @@ def test_capacity_counts_active_deliveries(transport):
     assert detail(client, second)["status"] == "open"
     # once the first delivery is finished the capacity is free again
     assert call(client, "POST", f"/api/transport/jobs/{first}/start", D).status_code == 200
-    for pct in (25, 50, 75, 100):
+    for pct in (10, 25, 50, 75, 100):
         assert call(client, "POST", f"/api/transport/jobs/{first}/progress", D, json={"progress_pct": pct}).status_code == 201
     fits = call(client, "POST", f"/api/transport/offers/{latest_offer_id(detail(client, second), 'Sumon Ali')}/accept", B)
     assert fits.status_code == 200 and fits.json()["status"] == "assigned"
@@ -570,7 +575,28 @@ def test_progress_guards(transport):
     outside = call(client, "POST", path, D, json={"progress_pct": 25, "lat": 51.5, "lng": -0.12})
     assert (outside.status_code, "outside Bangladesh" in outside.text) == (422, True)
     assert call(client, "POST", path, D, json={"progress_pct": 25, "note": "x" * 501}).status_code == 422
+    assert call(client, "POST", path, D, json={"progress_pct": 25}).status_code == 409   # arrive at the pickup first
+    assert call(client, "POST", path, D, json={"progress_pct": 10}).status_code == 201
+    assert call(client, "POST", path, D, json={"progress_pct": 10}).status_code == 409   # never twice
     assert call(client, "POST", path, D, json={"progress_pct": 25}).status_code == 201
+
+
+def test_without_migration_008_the_pickup_arrival_step_is_skipped(pg_engine, pg_client_factory):
+    """A database where 008 has not run yet keeps the 004 milestones: nothing fails."""
+    build_database(pg_engine, seed, apply_pickup_arrival_migration=False)
+    with pg_engine.begin() as conn:
+        conn.execute(text(f"UPDATE users SET firebase_uid = 'uid-buyer' WHERE user_id = '{BUYER}'"))
+        conn.execute(text(f"UPDATE users SET firebase_uid = 'uid-driver' WHERE user_id = '{DRIVER}'"))
+        conn.execute(text(f"UPDATE driver_profiles SET verification_status = 'verified', verified_at = now()"
+                          f" WHERE user_id = '{DRIVER}'"))
+    client, Session = pg_client_factory(pg_engine)
+    job = assigned_job(client, Session)
+    started = call(client, "POST", f"/api/transport/jobs/{job}/start", D)
+    assert started.json()["permissions"]["next_progress_pct"] == 25
+    path = f"/api/transport/jobs/{job}/progress"
+    assert call(client, "POST", path, D, json={"progress_pct": 10}).status_code == 409
+    for pct in (25, 50, 75, 100):
+        assert call(client, "POST", path, D, json={"progress_pct": pct}).status_code == 201
 
 
 def test_driver_profile_and_location(transport):
