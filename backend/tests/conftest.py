@@ -73,6 +73,8 @@ DRIVER_2_PHONE = "+8801911000021"
 DRIVER_3_PHONE = "+8801911000022"
 DRIVER_4_PHONE = "+8801911000023"
 DRIVER_5_PHONE = "+8801911000024"
+# Payments (migration 009): an administrator.
+ADMIN_PHONE = "+8801311000099"
 
 TOKENS = {
     "farmer-token": phone_claims("uid-farmer", FARMER_PHONE),
@@ -89,6 +91,7 @@ TOKENS = {
     "driver3-token": phone_claims("uid-driver-3", DRIVER_3_PHONE),
     "driver4-token": phone_claims("uid-driver-4", DRIVER_4_PHONE),
     "driver5-token": phone_claims("uid-driver-5", DRIVER_5_PHONE),
+    "admin-token": phone_claims("uid-admin", ADMIN_PHONE),
     "email-token": {
         "uid": "uid-email",
         "email": "someone@example.com",

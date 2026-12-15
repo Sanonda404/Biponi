@@ -14,6 +14,7 @@ import { NegotiationPanel } from "./NegotiationPanel";
 import { RouteSummary } from "./TransportJobCard";
 import { OrderReviewsSection } from "../reviews/OrderReviewsSection";
 import { ReputationDialog } from "../reviews/ReputationPanel";
+import { CodCollectPanel } from "../payments/CodCollectPanel";
 
 /** One transport job for whoever may see it: route, status, map, actions and negotiation. */
 export function TransportJobView({ job, onChange }: { job: TransportJobDetail; onChange: (job: TransportJobDetail) => void }) {
@@ -51,6 +52,10 @@ export function TransportJobView({ job, onChange }: { job: TransportJobDetail; o
             <ReputationDialog subject={{ kind: "job", job_id: job.job_id }} name={job.driver.full_name} label="Driver reviews" />
           )}
           <DeliveryActions job={job} onChange={onChange} />
+          {/* Cash on delivery: the assigned driver records the cash and the buyer's code */}
+          {job.my_relation === "driver" && job.assigned_to_me && (job.status === "assigned" || job.status === "in_progress") && (
+            <CodCollectPanel key={`cod-${job.job_id}-${job.status}`} orderId={job.order.order_id} />
+          )}
           {party && (
             <Button variant="ghost" size="sm" asChild>
               <Link to={`/orders/${encodeURIComponent(job.order.order_id)}`}>

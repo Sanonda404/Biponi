@@ -1419,3 +1419,275 @@ class DriverLocationPing(Base):
     lng: Mapped[Decimal] = mapped_column(Numeric(9, 6), nullable=False)
     accuracy_m: Mapped[Optional[Decimal]] = mapped_column(Numeric(8, 1))
     recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+# ==========================================================================
+# H. Payments, COD, ledger and payouts (migration 009)
+# The CHECK constraints, the deferred "every journal balances" trigger and the append-only
+# triggers live in migrations/009_payments_and_settlement.sql. Balances are never stored:
+# they are sums of ledger_entries (src/services/ledger_services.py).
+# ==========================================================================
+LIVE_PAYMENT_STATUSES = "('initiated', 'verifying', 'cod_pending')"
+OPEN_REFUND_STATUSES = "('requested', 'approved', 'processing')"
+OPEN_PAYOUT_STATUSES = "('requested', 'approved')"
+
+
+class FinanceSettings(Base):
+    """Commission, fee and limit policy. Append-only: the newest row applies."""
+    __tablename__ = "finance_settings"
+
+    __table_args__ = (
+        Index("ix_finance_settings_created", text("created_at DESC")),
+    )
+
+    settings_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    farmer_commission_pct: Mapped[Decimal] = mapped_column(Numeric(5, 2), server_default=text("0"))
+    driver_commission_pct: Mapped[Decimal] = mapped_column(Numeric(5, 2), server_default=text("0"))
+    buyer_platform_fee_pct: Mapped[Decimal] = mapped_column(Numeric(5, 2), server_default=text("0"))
+    buyer_platform_fee_fixed: Mapped[Decimal] = mapped_column(Numeric(10, 2), server_default=text("0"))
+    cod_fee: Mapped[Decimal] = mapped_column(Numeric(10, 2), server_default=text("0"))
+    cod_max_amount: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2))
+    min_withdrawal: Mapped[Decimal] = mapped_column(Numeric(10, 2), server_default=text("100"))
+    withdrawal_fee: Mapped[Decimal] = mapped_column(Numeric(10, 2), server_default=text("0"))
+    bkash_enabled: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+    cod_enabled: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+    note: Mapped[Optional[str]] = mapped_column(Text)
+    created_by: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class OrderPayment(Base):
+    """One payment attempt for an order: a bKash checkout session or a COD promise."""
+    __tablename__ = "order_payments"
+
+    __table_args__ = (
+        UniqueConstraint("idempotency_key", name="uq_order_payments_idempotency_key"),
+        UniqueConstraint("provider_payment_id", name="uq_order_payments_provider_payment_id"),
+        UniqueConstraint("provider_trx_id", name="uq_order_payments_provider_trx_id"),
+        Index("ux_order_payments_one_live", "order_id", unique=True,
+              postgresql_where=text(f"status IN {LIVE_PAYMENT_STATUSES}"),
+              sqlite_where=text(f"status IN {LIVE_PAYMENT_STATUSES}")),
+        Index("ix_order_payments_order", "order_id", "created_at"),
+        Index("ix_order_payments_buyer_created", "buyer_id", text("created_at DESC")),
+        Index("ix_order_payments_status_updated", "status", "updated_at"),
+    )
+
+    payment_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    order_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("orders.order_id", ondelete="RESTRICT"))
+    buyer_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"))
+    method: Mapped[str] = mapped_column(String(20))
+    status: Mapped[str] = mapped_column(String(20))
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    currency: Mapped[str] = mapped_column(String(3), server_default=text("'BDT'"))
+    subtotal: Mapped[Decimal] = mapped_column(Numeric(12, 2), server_default=text("0"))
+    delivery_fee: Mapped[Decimal] = mapped_column(Numeric(12, 2), server_default=text("0"))
+    platform_fee: Mapped[Decimal] = mapped_column(Numeric(12, 2), server_default=text("0"))
+    cod_fee: Mapped[Decimal] = mapped_column(Numeric(12, 2), server_default=text("0"))
+    discount: Mapped[Decimal] = mapped_column(Numeric(12, 2), server_default=text("0"))
+    settings_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("finance_settings.settings_id", ondelete="RESTRICT"))
+    idempotency_key: Mapped[str] = mapped_column(String(80))
+    provider_payment_id: Mapped[Optional[str]] = mapped_column(String(100))
+    provider_trx_id: Mapped[Optional[str]] = mapped_column(String(100))
+    provider_status: Mapped[Optional[str]] = mapped_column(String(40))
+    payer_account: Mapped[Optional[str]] = mapped_column(String(20))
+    redirect_url: Mapped[Optional[str]] = mapped_column(Text)
+    failure_reason: Mapped[Optional[str]] = mapped_column(Text)
+    expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    paid_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class PaymentEvent(Base):
+    """Append-only timeline of a payment (provider responses are stored sanitized)."""
+    __tablename__ = "payment_events"
+
+    __table_args__ = (
+        Index("ix_payment_events_payment_created", "payment_id", "created_at"),
+    )
+
+    event_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    payment_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("order_payments.payment_id", ondelete="RESTRICT"))
+    kind: Mapped[str] = mapped_column(String(40))
+    from_status: Mapped[Optional[str]] = mapped_column(String(20))
+    to_status: Mapped[Optional[str]] = mapped_column(String(20))
+    actor_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"))
+    detail: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class CodCollection(Base):
+    """The cash collected for a COD payment, by the delivering driver or the farmer."""
+    __tablename__ = "cod_collections"
+
+    __table_args__ = (
+        UniqueConstraint("payment_id", name="uq_cod_collections_payment"),
+        Index("ix_cod_collections_order", "order_id"),
+        Index("ix_cod_collections_collector_status", "collector_id", "status"),
+        Index("ix_cod_collections_status_updated", "status", "updated_at"),
+    )
+
+    collection_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    payment_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("order_payments.payment_id", ondelete="RESTRICT"))
+    order_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("orders.order_id", ondelete="RESTRICT"))
+    status: Mapped[str] = mapped_column(String(20), server_default=text("'pending'"))
+    delivery_code: Mapped[str] = mapped_column(String(6))
+    code_attempts: Mapped[int] = mapped_column(SmallInteger, server_default=text("0"))
+    collector_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"))
+    job_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("transport_jobs.job_id", ondelete="RESTRICT"))
+    amount_expected: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2))
+    amount_collected: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2))
+    collected_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    failure_reason: Mapped[Optional[str]] = mapped_column(Text)
+    remitted_amount: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2))
+    remittance_reference: Mapped[Optional[str]] = mapped_column(String(100))
+    reconciled_by: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"))
+    reconciled_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Refund(Base):
+    __tablename__ = "refunds"
+
+    __table_args__ = (
+        UniqueConstraint("provider_refund_trx_id", name="uq_refunds_provider_refund_trx_id"),
+        Index("ux_refunds_one_open_per_payment", "payment_id", unique=True,
+              postgresql_where=text(f"status IN {OPEN_REFUND_STATUSES}"),
+              sqlite_where=text(f"status IN {OPEN_REFUND_STATUSES}")),
+        Index("ix_refunds_order", "order_id"),
+        Index("ix_refunds_status_created", "status", "created_at"),
+    )
+
+    refund_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    order_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("orders.order_id", ondelete="RESTRICT"))
+    payment_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("order_payments.payment_id", ondelete="RESTRICT"))
+    buyer_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"))
+    method: Mapped[str] = mapped_column(String(20))
+    status: Mapped[str] = mapped_column(String(20), server_default=text("'requested'"))
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    product_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), server_default=text("0"))
+    delivery_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), server_default=text("0"))
+    fee_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), server_default=text("0"))
+    reason: Mapped[str] = mapped_column(Text)
+    requested_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"))
+    decided_by: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"))
+    decision_note: Mapped[Optional[str]] = mapped_column(Text)
+    provider_refund_trx_id: Mapped[Optional[str]] = mapped_column(String(100))
+    reference: Mapped[Optional[str]] = mapped_column(String(100))
+    failure_reason: Mapped[Optional[str]] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    decided_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class PayoutAccount(Base):
+    """The bKash number a farmer or driver is paid to. An admin verifies it; any edit
+    makes it unverified again."""
+    __tablename__ = "payout_accounts"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True)
+    provider: Mapped[str] = mapped_column(String(20), server_default=text("'bkash'"))
+    account_number: Mapped[str] = mapped_column(String(11))
+    holder_name: Mapped[str] = mapped_column(String(100))
+    account_type: Mapped[str] = mapped_column(String(20), server_default=text("'personal'"))
+    status: Mapped[str] = mapped_column(String(20), server_default=text("'unverified'"))
+    verified_by: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="SET NULL"))
+    verified_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    rejection_reason: Mapped[Optional[str]] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class PayoutRequest(Base):
+    """A withdrawal. Settled manually by an admin who records the transfer reference."""
+    __tablename__ = "payout_requests"
+
+    __table_args__ = (
+        UniqueConstraint("idempotency_key", name="uq_payout_requests_idempotency_key"),
+        Index("ux_payout_requests_one_open", "user_id", unique=True,
+              postgresql_where=text(f"status IN {OPEN_PAYOUT_STATUSES}"),
+              sqlite_where=text(f"status IN {OPEN_PAYOUT_STATUSES}")),
+        Index("ix_payout_requests_user_created", "user_id", text("created_at DESC")),
+        Index("ix_payout_requests_status_created", "status", "created_at"),
+    )
+
+    payout_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"))
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    fee: Mapped[Decimal] = mapped_column(Numeric(12, 2), server_default=text("0"))
+    net_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    method: Mapped[str] = mapped_column(String(20), server_default=text("'manual_bkash'"))
+    account_number: Mapped[str] = mapped_column(String(11))
+    holder_name: Mapped[str] = mapped_column(String(100))
+    status: Mapped[str] = mapped_column(String(20), server_default=text("'requested'"))
+    idempotency_key: Mapped[str] = mapped_column(String(80))
+    reference: Mapped[Optional[str]] = mapped_column(String(100))
+    admin_note: Mapped[Optional[str]] = mapped_column(Text)
+    decided_by: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"))
+    decided_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class LedgerJournal(Base):
+    """One balanced financial event. unique_key makes posting it idempotent."""
+    __tablename__ = "ledger_journals"
+
+    __table_args__ = (
+        UniqueConstraint("unique_key", name="uq_ledger_journals_unique_key"),
+        Index("ix_ledger_journals_order", "order_id"),
+        Index("ix_ledger_journals_created", text("created_at DESC")),
+    )
+
+    journal_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    unique_key: Mapped[str] = mapped_column(String(120))
+    kind: Mapped[str] = mapped_column(String(40))
+    order_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("orders.order_id", ondelete="RESTRICT"))
+    payment_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("order_payments.payment_id", ondelete="RESTRICT"))
+    refund_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("refunds.refund_id", ondelete="RESTRICT"))
+    payout_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("payout_requests.payout_id", ondelete="RESTRICT"))
+    collection_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("cod_collections.collection_id", ondelete="RESTRICT"))
+    memo: Mapped[Optional[str]] = mapped_column(Text)
+    created_by: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class LedgerEntry(Base):
+    """A signed amount on one account (debit positive). Append-only."""
+    __tablename__ = "ledger_entries"
+
+    __table_args__ = (
+        Index("ix_ledger_entries_journal", "journal_id"),
+        Index("ix_ledger_entries_user_account", "user_id", "account"),
+        Index("ix_ledger_entries_order_account", "order_id", "account"),
+        Index("ix_ledger_entries_account_created", "account", "created_at"),
+    )
+
+    entry_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    journal_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("ledger_journals.journal_id", ondelete="RESTRICT"))
+    account: Mapped[str] = mapped_column(String(30))
+    user_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"))
+    order_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("orders.order_id", ondelete="RESTRICT"))
+    amount: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class FinanceAuditLog(Base):
+    """Append-only record of every admin finance action."""
+    __tablename__ = "finance_audit_log"
+
+    __table_args__ = (
+        Index("ix_finance_audit_log_created", text("created_at DESC")),
+        Index("ix_finance_audit_log_target", "target_type", "target_id"),
+    )
+
+    audit_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    actor_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"))
+    action: Mapped[str] = mapped_column(String(60))
+    target_type: Mapped[str] = mapped_column(String(30))
+    target_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True))
+    detail: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

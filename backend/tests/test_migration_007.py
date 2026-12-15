@@ -19,6 +19,9 @@ from tests.pg_support import (
     GROUP_DEALS_MIGRATION,
     GROUP_DEALS_ROLLBACK,
     MIGRATIONS,
+    PAYMENT_TABLES,
+    PAYMENTS_MIGRATION,
+    PICKUP_ARRIVAL_MIGRATION,
     _release,
     build_database,
     requires_postgres,
@@ -218,7 +221,8 @@ def test_startup_check_names_what_a_database_without_007_lacks(before_007, caplo
     from src.core.schema_check import log_schema_status, missing_schema
 
     tables, columns = missing_schema(before_007, Base.metadata)
-    assert set(tables) == NEW_TABLES
+    # Without 007 the later migrations are missing too: 009's tables are named as well.
+    assert set(tables) == NEW_TABLES | PAYMENT_TABLES
     assert columns == {"users": ["upazila_id"]}
     with caplog.at_level("ERROR", logger="src.core.schema_check"):
         assert log_schema_status(before_007, Base.metadata) is False
@@ -231,6 +235,8 @@ def test_startup_check_is_quiet_and_read_only_after_007(before_007):
     from src.core.schema_check import log_schema_status, missing_schema
 
     run_sql_file(before_007, GROUP_DEALS_MIGRATION)
+    run_sql_file(before_007, PICKUP_ARRIVAL_MIGRATION)  # the later migrations, so nothing is missing
+    run_sql_file(before_007, PAYMENTS_MIGRATION)
     snapshot = _rows(before_007)
     assert missing_schema(before_007, Base.metadata) == ([], {})
     assert log_schema_status(before_007, Base.metadata) is True

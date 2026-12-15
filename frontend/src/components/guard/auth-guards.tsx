@@ -285,6 +285,17 @@ export function TransportAccess() {
   );
 }
 
+/** Wallet pages: farmers and drivers, who earn from orders and deliveries. The backend checks the role again. */
+export function EarnerAccess() {
+  return (
+    <RoleOnly
+      roles={["farmer", "driver"]}
+      title="Farmers and drivers only"
+      body="The wallet is only available to farmer and driver accounts."
+    />
+  );
+}
+
 /** Farmer-only pages (mounted by the farmer side under /farmer/...). */
 export function FarmerOnly() {
   return <RoleOnly roles={["farmer"]} title="Farmer accounts only" body="This page is only available to farmer accounts." />;
