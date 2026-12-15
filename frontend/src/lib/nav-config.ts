@@ -3,7 +3,7 @@
 //
 // Organisation (decided from the routes and how each role works day to day):
 // - Farmers sell: their dashboard, listings, offers and orders are one tap away; group selling,
-//   samples and crop intelligence are secondary. "New listing" is the contextual action.
+//   buy posts, crops, samples and crop intelligence are secondary. "New listing" is the contextual action.
 // - Buyers shop: the marketplace first, then offers, orders and delivery tracking.
 // - Drivers work: the jobs board, open requests, their offers and history, all on one page
 //   (/?jobs=...), so a delivery is never more than one tap away.
@@ -25,6 +25,7 @@ import {
   Settings,
   ShieldCheck,
   ShoppingBasket,
+  Sprout,
   Star,
   Truck,
   Users,
@@ -83,6 +84,8 @@ const NAV: Record<NavRole, RoleNav> = {
       {
         label: "Grow & sell",
         items: [
+          { id: "buy-posts", to: "/buy-requests/eligible", label: "Buy posts", short: "Buy posts", icon: ClipboardList },
+          { id: "my-crops", to: "/crops", label: "My crops", short: "Crops", icon: Sprout },
           { id: "groups", to: "/group-deals", label: "Group selling", short: "Groups", icon: Users },
           { id: "samples", to: "/samples", label: "Samples", icon: FlaskConical },
           intelligence,
@@ -101,6 +104,7 @@ const NAV: Record<NavRole, RoleNav> = {
         label: "Shop",
         items: [
           { id: "home", to: "/", label: "Marketplace", short: "Market", icon: ShoppingBasket },
+          { id: "buy-posts", to: "/buy-requests", label: "Buy posts", short: "Buy posts", icon: ClipboardList },
           { id: "groups", to: "/group-deals", label: "Group buying", short: "Groups", icon: Users },
           intelligence,
         ],

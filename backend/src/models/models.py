@@ -657,7 +657,6 @@ class Order(Base):
     )
 
     order_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
-    listing_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("listings.listing_id", ondelete="RESTRICT"))
     farmer_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"))
     buyer_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"))
     accepted_offer_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("offers.offer_id", ondelete="SET NULL"))
@@ -681,6 +680,16 @@ class Order(Base):
     farmer: Mapped["User"] = relationship(foreign_keys="Order.farmer_id", lazy="raise")
     buyer: Mapped["User"] = relationship(foreign_keys="Order.buyer_id", lazy="raise")
     accepted_offer: Mapped[Optional["Offer"]] = relationship(foreign_keys="Order.accepted_offer_id", lazy="raise")
+    
+    listing_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("listings.listing_id", ondelete="RESTRICT"), nullable=True
+    )
+    bid_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("bids.bid_id", ondelete="RESTRICT"),
+        nullable=True,
+        unique=True,
+    )
 
 class TransportJob(Base):
     __tablename__ = "transport_jobs"

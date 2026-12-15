@@ -25,6 +25,7 @@ from src.routers.farmer_listing_router import router as farmer_listing_router
 from src.routers.payment_router import router as payment_router
 from src.routers.wallet_router import router as wallet_router
 from src.routers.finance_admin_router import router as finance_admin_router
+from src.routers.buy_requests_router import router as buy_requests_router
 
 logger = logging.getLogger(__name__)
 config = get_config()
@@ -90,6 +91,7 @@ app.include_router(listing_router)
 #                          /api/orders/{id}/confirm-receipt, /api/orders/{id}/refund-requests
 #   wallet_router          /api/wallet... (farmer and driver earnings, payout number, withdrawals)
 #   finance_admin_router   /api/admin/finance... (migration 009 payments, COD, refunds, payouts)
+#   buy_requests_router    /api/buy-requests... (buyer crop requests, farmer crops and bids)
 app.include_router(farmer_router)
 app.include_router(crop_router)
 app.include_router(trade_router)
@@ -104,3 +106,4 @@ app.include_router(farmer_listing_router)
 app.include_router(payment_router)
 app.include_router(wallet_router)
 app.include_router(finance_admin_router)
+app.include_router(buy_requests_router)
