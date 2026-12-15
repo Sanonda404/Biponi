@@ -48,7 +48,7 @@ import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { NotificationBell } from "../transport/NotificationBell";
-import { CreateListingModal } from "../farmer/dashboard/CreateListingModal";
+import { CreateListingModal } from "../farmer/listings/CreateListingModal";
 import { BottomSheet } from "../kit/BottomSheet";
 import { SegmentedControl } from "../kit/SegmentedControl";
 import { ViewModeSwitch } from "./ViewModeSwitch";

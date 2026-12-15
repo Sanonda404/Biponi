@@ -28,6 +28,11 @@ import { ViewModeProvider } from "./components/shell/ViewModeProvider";
 import { EmptyState } from "./components/kit/States";
 import { Compass } from "lucide-react";
 import { Button } from "./components/ui/button";
+import { BuyerOnly } from "./components/guard/auth-guards";
+import { CreateBuyRequestPage } from "./pages/CreateBuyRequestPage";
+import { BuyRequestDetailPage } from "./pages/BuyRequestDetailPage";
+import { FarmerCropsPage } from "./pages/FarmerCropsPage";
+import { EligibleBuyRequestsPage } from "./pages/EligibleBuyRequestsPage";
 
 // Milestone 7: the moderation dashboard is only for moderators; load it on demand.
 const AdminReviewsPage = lazy(() => import("./pages/AdminReviewsPage").then((m) => ({ default: m.AdminReviewsPage })));
@@ -102,6 +107,7 @@ export default function App() {
               <Route path="/group-deals" element={<GroupDealsPage />} />
               {/* One selling or buying group (notifications link here); the backend checks access */}
               <Route path="/group-deals/:mode/:groupId" element={<GroupDealDetailPage />} />
+              <Route path="/buy-requests/:requestId" element={<BuyRequestDetailPage></BuyRequestDetailPage>}></Route>
             </Route>
             {/* Deliveries (Milestone 5): buyers, farmers and drivers; the backend checks each job */}
             <Route element={<TransportAccess />}>
@@ -110,8 +116,7 @@ export default function App() {
             </Route>
             {/* Farmers only (others go home) */}
             <Route
-              path="/farmer-dashboard"
-              element={
+              path="/farmer-dashboard" element={
                 <FarmersOnly>
                   <FarmerDashboardPage />
                 </FarmersOnly>
@@ -125,6 +130,12 @@ export default function App() {
                 </FarmersOnly>
               }
             />
+            <Route path="/crops" element={<FarmersOnly><FarmerCropsPage/></FarmersOnly>}></Route>
+            <Route path="/buy-requests/eligibles" element={<FarmersOnly><EligibleBuyRequestsPage/></FarmersOnly>}></Route>
+          </Route>
+          {/*Buyer's only*/}
+          <Route element={<BuyerOnly/>}>
+            <Route path="/buy-requests/new" element={<CreateBuyRequestPage></CreateBuyRequestPage>}></Route>
           </Route>
         </Route>
         {/* Milestone 7: review moderation (admin accounts only; the backend checks every request) */}

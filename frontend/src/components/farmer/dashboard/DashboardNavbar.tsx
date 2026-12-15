@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   ChevronDown,
+  ClipboardList,
   FlaskConical,
   Handshake,
   Loader2,
@@ -37,6 +38,8 @@ interface DashboardNavbarProps {
   negotiationsPath?: string;
   ordersPath?: string;
   samplesPath?: string;
+  cropsPath?: string;
+  buyRequestsPath?: string;
 }
 
 export function DashboardNavbar({
@@ -45,6 +48,8 @@ export function DashboardNavbar({
   negotiationsPath = "/negotiations",
   ordersPath = "/orders",
   samplesPath = "/samples",
+  cropsPath = "/farmer-crops",
+  buyRequestsPath = "/buy-requests/eligible",
 }: DashboardNavbarProps) {
   const { t } = useLanguage();
   const { pathname } = useLocation();
@@ -54,6 +59,8 @@ export function DashboardNavbar({
   const navItems: NavItem[] = [
     { to: "/", label: "Marketplace", icon: <ShoppingBasket /> },
     { to: listingsPath, label: "Listings", icon: <Package /> },
+    { to: buyRequestsPath, label: "Wholesale Calls", icon: <ClipboardList /> },
+    { to: cropsPath, label: "My Crops", icon: <Sprout /> },
     { to: negotiationsPath, label: "Negotiations", icon: <MessagesSquare /> },
     { to: ordersPath, label: "Orders", icon: <Handshake /> },
     { to: "/deliveries", label: "Deliveries", icon: <Truck /> },
@@ -68,7 +75,7 @@ export function DashboardNavbar({
   return (
     <>
       <header className="sticky top-0 z-30 border-b bg-card">
-        <div className="mx-auto flex h-14 max-w-7xl items-center gap-3 px-4 sm:px-6 lg:gap-5">
+        <div className="mx-auto flex h-14 max-w-7xl items-center gap-3 px-4 sm:px-6 lg:gap-4">
           <Link to="/" className="flex shrink-0 items-center gap-2 text-primary" aria-label={t("Biponi home")}>
             <span className="flex size-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
               <Sprout className="size-5" aria-hidden />
@@ -110,7 +117,7 @@ function DesktopLink({ item, active }: { item: NavItem; active: boolean }) {
       to={item.to}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         active ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
       )}
     >
@@ -221,8 +228,6 @@ function AccountMenu() {
   const [open, setOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
-  // AuthContext is the source of truth for the dashboard; this menu must not
-  // depend on MarketProvider being mounted.
   const user = state.status === "authenticated" ? state.user : null;
   const displayName = user?.full_name?.trim() || t("Account");
   const roleLabel = user?.role ? t(user.role) : t("Signed in");
