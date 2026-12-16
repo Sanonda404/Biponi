@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ArrowUpRight, Clock, ShieldCheck, TrendingUp, Wheat } from 'lucide-react';
-import { LanguageSelect, useLanguage } from '../components/language-context';
+import { ArrowUpRight, Clock, ShieldCheck, TrendingUp, Wheat } from 'lucide-react';
+import { useLanguage } from '../components/language-context';
 import { Button } from '../components/ui/button';
 import { usePriceForecast } from '../hooks/use-price-forecast';
 import { cropNames, forecastRange,isForecastStale } from '../lib/price-forcast';
@@ -26,7 +26,6 @@ function PriceAdvisor() {
   const label = (id: string) => cropNames[id]?.[language === 'bn' ? 1 : 0] ?? t(id);
   const range = row ? forecastRange(row, input) : null;
   return <div className="min-h-screen bg-background">
-    <header className="border-b bg-card"><div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-4"><Button variant="ghost" asChild><Link to="/"><ArrowLeft />{text('Marketplace', 'বাজার')}</Link></Button><LanguageSelect /></div></header>
     <main className="mx-auto max-w-5xl space-y-7 px-4 py-8 sm:py-12">
       <div className="max-w-2xl"><p className="mb-3 flex items-center gap-2 text-sm font-semibold text-primary"><Wheat className="size-5" />{text('BIPONI · FARMER INSIGHTS', 'বিপণি · কৃষকের পরামর্শ')}</p><h1 className="font-display text-3xl font-bold sm:text-4xl">{text('Crop Price Advisor', 'ফসলের মূল্য পরামর্শ')}</h1><p className="mt-3 leading-relaxed text-muted-foreground">{text('A clearer picture of what your harvest could earn. Choose a crop and use your local price to explore the forecast.', 'আপনার ফসলের সম্ভাব্য দাম বুঝুন। ফসল বেছে নিয়ে স্থানীয় দাম দিয়ে পূর্বাভাস দেখুন।')}</p></div>
       {loading ? <p role="status" className="p-8 text-center">{text('Loading your forecasts…', 'পূর্বাভাস লোড হচ্ছে…')}</p> : error ? <section className="mx-auto max-w-lg space-y-4 rounded-xl border bg-card p-8 text-center"><h2 className="text-xl font-bold">{text('Forecasts are unavailable right now', 'পূর্বাভাস এখন পাওয়া যাচ্ছে না')}</h2><p>{text('Please try again, or return to the marketplace.', 'আবার চেষ্টা করুন অথবা বাজারে ফিরে যান।')}</p><Button onClick={refetch}>{text('Try again', 'আবার চেষ্টা করুন')}</Button><Button variant="outline" asChild><Link to="/">{text('Back to marketplace', 'বাজারে ফিরুন')}</Link></Button></section> : !row ? <section className="rounded-xl border bg-card p-8 text-center"><Wheat className="mx-auto mb-3 size-10 text-primary" /><h2 className="text-xl font-semibold">{text('No forecasts yet', 'এখনও কোনো পূর্বাভাস নেই')}</h2><p className="mt-2 text-muted-foreground">{text('Your model data will appear here when it is available.', 'মডেলের তথ্য পাওয়া গেলে এখানে দেখা যাবে।')}</p></section> : <div className="grid items-start gap-6 md:grid-cols-[minmax(0,0.85fr)_minmax(0,1.4fr)]">

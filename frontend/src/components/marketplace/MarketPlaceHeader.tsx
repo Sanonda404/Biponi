@@ -184,7 +184,7 @@ function BottomNav({
   return (
     <nav
       aria-label={label}
-      className="app-bottom-nav fixed inset-x-0 bottom-0 z-30 border-t bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
+      className="app-bottom-nav fixed inset-x-0 bottom-0 z-30 border-t bg-card pb-safe lg:hidden"
     >
       <div className="mx-auto flex max-w-xl">
         {items.map((item) => {

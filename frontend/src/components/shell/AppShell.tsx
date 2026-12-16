@@ -10,12 +10,10 @@ import {
 } from "react";
 import { Link, Outlet, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import {
-  ChevronRight,
   Loader2,
   LogOut,
   Monitor,
   Moon,
-  MoreHorizontal,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
@@ -35,13 +33,13 @@ import { tradeApi } from "../../lib/trade-api";
 import { badgeCount } from "../../lib/trade-format";
 import { THEME_CHOICES, type ThemeChoice } from "../../lib/theme";
 import {
-  activeItemId,
-  allItems,
+  activeItem,
   bottomItems,
-  moreGroups,
+  matchesRoute,
   navFor,
   type NavItem,
   type RoleNav,
+  type SubNavItem,
 } from "../../lib/nav-config";
 import { ShellContext, type ListingCreatedListener } from "../../lib/shell-context";
 import { cn } from "../../lib/utils";
@@ -74,28 +72,26 @@ export function AppLayout() {
   );
 }
 
-/**
- * Role-aware navigation for farmers, buyers, drivers and moderators, from one definition
- * (lib/nav-config.ts):
- * - Desktop (lg, 1024px+): a grouped sidebar that collapses to icons, a slim top bar with
- *   search (buyers), notifications and the account menu.
- * - Phones and tablets: a compact top bar, a bottom tab bar with the role's four most used
- *   places and "More" (a bottom sheet with everything else, grouped).
- * Pages render only their content; the shell stays mounted, so moving between pages animates.
- */
 export function AppShell({ children }: { children: ReactNode }) {
   const { t } = useLanguage();
   const { state } = useAuth();
   const user = state.status === "authenticated" ? state.user : null;
   const nav = navFor(user?.role);
   const location = useLocation();
-  const active = nav ? activeItemId(nav, location.pathname, location.search) : null;
+  const currentSection = nav ? activeItem(nav, location.pathname, location.search) : null;
+  const active = currentSection?.id ?? null;
+
   const trades = nav?.role === "farmer" || nav?.role === "buyer";
-  const summary = useLiveResource(trades ? "trade-summary" : null, (signal) => tradeApi.summary(signal), { pollMs: 60_000 });
+  const summary = useLiveResource(
+    trades ? "trade-summary" : null,
+    (signal) => tradeApi.summary(signal),
+    { pollMs: 60_000 },
+  );
   const waiting =
     summary.state.status === "success"
       ? badgeCount(summary.state.data.offers_awaiting_me + summary.state.data.unread_messages)
       : null;
+
   const market = useOptionalMarket();
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [createOpen, setCreateOpen] = useState(false);
@@ -127,7 +123,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 
   const runAction = nav?.action ? () => setCreateOpen(true) : undefined;
-  const activeLabel = nav ? allItems(nav).find((item) => item.id === active) : undefined;
 
   return (
     <ShellContext.Provider value={shell}>
@@ -139,12 +134,23 @@ export function AppShell({ children }: { children: ReactNode }) {
       </a>
       <div className="min-h-dvh bg-background lg:flex">
         {nav && (
-          <Sidebar nav={nav} active={active} collapsed={collapsed} onToggle={toggleCollapsed} waiting={waiting} onAction={runAction} />
+          <Sidebar
+            nav={nav}
+            active={active}
+            collapsed={collapsed}
+            onToggle={toggleCollapsed}
+            waiting={waiting}
+            onAction={runAction}
+          />
         )}
         <div className="flex min-w-0 flex-1 flex-col">
-          <TopBar nav={nav} title={activeLabel ? t(activeLabel.label) : null} onAction={runAction} />
+          <TopBar
+            nav={nav}
+            currentSection={currentSection}
+            onAction={runAction}
+          />
           {market?.demoMode && <DemoBar />}
-          <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">
+          <main id="main" tabIndex={-1} className="flex-1 pb-20 focus:outline-none lg:pb-0">
             <PageTransition>{children}</PageTransition>
           </main>
           <footer className="hidden border-t lg:block">
@@ -155,7 +161,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           </footer>
         </div>
       </div>
-      {nav && nav.bottom.length > 0 && <BottomNav nav={nav} active={active} waiting={waiting} />}
+
+      {/* Mobile bottom bar: 4 clean text-only tabs, no icons, no "More" button */}
+      {nav && nav.bottom.length > 0 && (
+        <BottomNav nav={nav} active={active} waiting={waiting} />
+      )}
+
       {nav?.role === "farmer" && user && (
         <CreateListingModal
           open={createOpen}
@@ -179,20 +190,23 @@ function Brand({ compact = false, className }: { compact?: boolean; className?: 
         className,
       )}
     >
-      <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-        <Sprout className="size-[18px]" aria-hidden />
+      <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+        <Sprout className="size-5" aria-hidden />
       </span>
-      {!compact && <span className="font-display text-xl font-semibold tracking-tight">{t("Biponi")}</span>}
+      {!compact && <span className="font-display text-xl font-bold tracking-tight">{t("Biponi")}</span>}
     </Link>
   );
 }
 
-function CountBadge({ value, className }: { value: string; className?: string }) {
+function CountBadge({ value, active = false, className }: { value: string; active?: boolean; className?: string }) {
   const { t } = useLanguage();
   return (
     <span
       className={cn(
-        "inline-flex min-w-5 items-center justify-center rounded-full bg-clay px-1.5 text-[11px] font-semibold leading-5 text-clay-foreground tabular",
+        "inline-flex min-w-6 items-center justify-center rounded-full px-2 py-0.5 text-xs font-bold tabular",
+        active
+          ? "bg-primary-foreground text-primary"
+          : "bg-clay text-clay-foreground",
         className,
       )}
     >
@@ -203,7 +217,7 @@ function CountBadge({ value, className }: { value: string; className?: string })
 }
 
 // ---------------------------------------------------------------------------
-// desktop sidebar
+// Desktop sidebar: large, readable labels and strong active highlight
 // ---------------------------------------------------------------------------
 function Sidebar({
   nav,
@@ -221,67 +235,46 @@ function Sidebar({
   onAction?: () => void;
 }) {
   const { t } = useLanguage();
-  const list = useRef<HTMLElement>(null);
-  const [box, setBox] = useState<{ y: number; h: number } | null>(null);
-
-  // One highlight slides to the current page (it never jumps between groups).
-  useLayoutEffect(() => {
-    const container = list.current;
-    if (!container) return;
-    const measure = () => {
-      const current = container.querySelector<HTMLElement>('[aria-current="page"]');
-      setBox(current ? { y: current.offsetTop, h: current.offsetHeight } : null);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(container);
-    return () => observer.disconnect();
-  }, [active, collapsed]);
 
   return (
     <aside
       className={cn(
         "sticky top-0 hidden h-dvh shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground transition-[width] duration-300 ease-[var(--ease-out-soft)] lg:flex",
-        collapsed ? "w-[4.75rem]" : "w-64",
+        collapsed ? "w-20" : "w-72",
       )}
     >
       <div className={cn("flex h-16 shrink-0 items-center", collapsed ? "justify-center" : "px-5")}>
         <Brand compact={collapsed} />
       </div>
+
       {nav.action && onAction && (
-        <div className={cn("pb-2", collapsed ? "px-3" : "px-4")}>
+        <div className={cn("pb-3", collapsed ? "px-3" : "px-4")}>
           <Button
             type="button"
+            size="lg"
             onClick={onAction}
-            className={cn("w-full", collapsed && "px-0")}
+            className={cn("min-h-12 w-full rounded-xl text-base font-bold", collapsed && "px-0")}
             aria-label={collapsed ? t(nav.action.label) : undefined}
             title={collapsed ? t(nav.action.label) : undefined}
           >
-            <Plus />
+            <Plus className="size-5" />
             {!collapsed && t(nav.action.label)}
           </Button>
         </div>
       )}
-      <nav ref={list} aria-label={t(nav.menuLabel)} className="no-scrollbar relative flex-1 overflow-y-auto px-3 pb-4">
-        {box && (
-          <span
-            aria-hidden
-            className="pointer-events-none absolute inset-x-3 top-0 rounded-lg bg-sidebar-accent transition-[transform,height] duration-200 ease-[var(--ease-out-soft)]"
-            style={{ height: box.h, transform: `translateY(${box.y}px)` }}
-          />
-        )}
+
+      <nav aria-label={t(nav.menuLabel)} className="no-scrollbar flex-1 space-y-4 overflow-y-auto px-3 pb-4">
         {nav.groups.map((group) => (
-          <div key={group.label} className="pt-4 first:pt-2">
+          <div key={group.label} className="space-y-1.5">
             <p
               className={cn(
-                "px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground",
+                "px-3 pt-2 text-xs font-bold uppercase tracking-wider text-muted-foreground",
                 collapsed && "sr-only",
               )}
             >
               {t(group.label)}
             </p>
-            {collapsed && <div aria-hidden className="mx-3 mb-2 border-t first:hidden" />}
-            <ul className="space-y-0.5">
+            <ul className="space-y-1.5">
               {group.items.map((item) => {
                 const current = item.id === active;
                 const Icon = item.icon;
@@ -292,18 +285,23 @@ function Sidebar({
                       aria-current={current ? "page" : undefined}
                       title={collapsed ? t(item.label) : undefined}
                       className={cn(
-                        "relative z-10 flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+                        "relative flex min-h-12 items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-base font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
                         collapsed && "justify-center px-0",
                         current
-                          ? "text-sidebar-accent-foreground"
-                          : "text-sidebar-foreground/75 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
-                        current && !box && "bg-sidebar-accent",
+                          ? "bg-primary text-primary-foreground shadow-xs"
+                          : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                       )}
                     >
-                      <Icon className={cn("size-[18px] shrink-0", current && "text-primary")} aria-hidden />
-                      <span className={cn("min-w-0 flex-1 truncate", collapsed && "sr-only")}>{t(item.label)}</span>
+                      <Icon className="size-5 shrink-0" aria-hidden />
+                      <span className={cn("min-w-0 flex-1 truncate", collapsed && "sr-only")}>
+                        {t(item.label)}
+                      </span>
                       {item.badge === "trade" && waiting && (
-                        <CountBadge value={waiting} className={cn(collapsed && "absolute right-1.5 top-1 min-w-4 px-1 text-[10px] leading-4")} />
+                        <CountBadge
+                          value={waiting}
+                          active={current}
+                          className={cn(collapsed && "absolute right-1.5 top-1 min-w-5 px-1 text-[11px]")}
+                        />
                       )}
                     </Link>
                   </li>
@@ -313,6 +311,7 @@ function Sidebar({
           </div>
         ))}
       </nav>
+
       <div className="border-t p-3">
         <button
           type="button"
@@ -320,11 +319,11 @@ function Sidebar({
           aria-expanded={!collapsed}
           aria-label={t(collapsed ? "Expand menu" : "Collapse menu")}
           className={cn(
-            "flex h-9 w-full items-center gap-3 rounded-lg px-3 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+            "flex min-h-11 w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
             collapsed && "justify-center px-0",
           )}
         >
-          {collapsed ? <PanelLeftOpen className="size-[18px]" /> : <PanelLeftClose className="size-[18px]" />}
+          {collapsed ? <PanelLeftOpen className="size-5" /> : <PanelLeftClose className="size-5" />}
           {!collapsed && t("Collapse menu")}
         </button>
       </div>
@@ -333,28 +332,114 @@ function Sidebar({
 }
 
 // ---------------------------------------------------------------------------
-// top bar
+// Top bar + merged section sub-navbar (like CropToolsNavbar, for all sections)
 // ---------------------------------------------------------------------------
-function TopBar({ nav, title, onAction }: { nav: RoleNav | null; title: string | null; onAction?: () => void }) {
+function SectionSubNavbar({
+  items,
+  label,
+  className,
+}: {
+  items: SubNavItem[];
+  label: string;
+  className?: string;
+}) {
   const { t } = useLanguage();
+  const { pathname, search } = useLocation();
+
+  // Pick the highest-scoring matching sub-item so only one sub-tab highlights at a time.
+  let activeIndex = -1;
+  let bestScore = -1;
+  items.forEach((sub, idx) => {
+    const score = matchesRoute(sub.to, pathname, search, sub.matchPrefixes);
+    if (score >= 0 && score > bestScore) {
+      bestScore = score;
+      activeIndex = idx;
+    }
+  });
+
   return (
-    <header className="sticky top-0 z-30 border-b bg-background/92 pt-safe backdrop-blur-[6px]">
-      <div className="flex h-14 items-center gap-2 px-4 sm:px-6 lg:h-16 lg:px-8">
+    <nav
+      aria-label={t(label)}
+      className={cn("no-scrollbar flex items-center gap-2 overflow-x-auto", className)}
+    >
+      {items.map((sub, idx) => {
+        const active = idx === activeIndex;
+        return (
+          <Link
+            key={sub.to}
+            to={sub.to}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "inline-flex min-h-10 shrink-0 items-center rounded-xl border px-4 py-1.5 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11",
+              active
+                ? "border-primary bg-primary text-primary-foreground shadow-xs"
+                : "border-border bg-card text-foreground hover:border-primary/50 hover:bg-muted/60",
+            )}
+          >
+            {t(sub.label)}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+function TopBar({
+  nav,
+  currentSection,
+  onAction,
+}: {
+  nav: RoleNav | null;
+  currentSection: NavItem | null;
+  onAction?: () => void;
+}) {
+  const { t } = useLanguage();
+  const subItems = currentSection?.subItems ?? [];
+  const hasSubItems = subItems.length > 0;
+
+  return (
+    <header className="sticky top-0 z-30 border-b bg-background/95 pt-safe backdrop-blur-[6px]">
+      <div className="flex h-14 items-center gap-3 px-4 sm:px-6 lg:h-16 lg:px-8">
         <Brand compact className="lg:hidden" />
-        {title && <p className="min-w-0 truncate pl-1 font-display text-lg font-semibold lg:hidden">{title}</p>}
+        {currentSection && (
+          <p className="min-w-0 truncate font-display text-lg font-bold lg:hidden">
+            {t(currentSection.label)}
+          </p>
+        )}
         {!nav && <Brand className="hidden lg:flex" />}
-        {nav?.role === "buyer" && <TopSearch />}
-        <div className="ml-auto flex shrink-0 items-center gap-1">
+
+        {/* Desktop: sub-options for the active section sit right inside the top bar */}
+        {hasSubItems && (
+          <SectionSubNavbar
+            items={subItems}
+            label={currentSection?.label ?? "Section navigation"}
+            className="hidden lg:flex"
+          />
+        )}
+
+        {!hasSubItems && nav?.role === "buyer" && <TopSearch />}
+
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
           {nav?.action && onAction && (
-            <Button type="button" size="sm" onClick={onAction} className="lg:hidden">
-              <Plus />
-              <span className="max-[359px]:sr-only">{t("Sell")}</span>
+            <Button type="button" size="sm" onClick={onAction} className="min-h-10 rounded-xl px-3 font-bold lg:hidden">
+              <Plus className="size-4" />
+              <span>{t("Sell")}</span>
             </Button>
           )}
           {nav && <NotificationBell />}
           <AccountMenu />
         </div>
       </div>
+
+      {/* Mobile & tablet: sub-options appear as a clean scrollable strip directly below */}
+      {hasSubItems && (
+        <div className="border-t bg-muted/20 px-4 py-2 sm:px-6 lg:hidden">
+          <SectionSubNavbar
+            items={subItems}
+            label={currentSection?.label ?? "Section navigation"}
+          />
+        </div>
+      )}
     </header>
   );
 }
@@ -392,122 +477,61 @@ function TopSearch() {
 }
 
 // ---------------------------------------------------------------------------
-// phone and tablet bottom bar
+// Mobile bottom bar: text-only, no icons, no "More" button, bold highlight
 // ---------------------------------------------------------------------------
-function BottomNav({ nav, active, waiting }: { nav: RoleNav; active: string | null; waiting: string | null }) {
+function BottomNav({
+  nav,
+  active,
+  waiting,
+}: {
+  nav: RoleNav;
+  active: string | null;
+  waiting: string | null;
+}) {
   const { t } = useLanguage();
-  const [moreOpen, setMoreOpen] = useState(false);
   const items = bottomItems(nav);
-  const groups = moreGroups(nav);
-  const location = useLocation();
-  const moreActive = active !== null && !nav.bottom.includes(active);
-  const index = moreActive || moreOpen ? items.length : items.findIndex((item) => item.id === active);
-  const columns = items.length + 1;
-  const moreBadge = waiting && groups.some((g) => g.items.some((i) => i.badge === "trade"));
-
-  // Close the sheet when its link has been followed.
-  useEffect(() => setMoreOpen(false), [location.pathname, location.search]);
-
-  const cell =
-    "relative z-10 flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium leading-none transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 
   return (
-    <>
-      <nav
-        aria-label={t(nav.menuLabel)}
-        className="app-bottom-nav fixed inset-x-0 bottom-0 z-40 border-t bg-card/96 pb-safe backdrop-blur-[6px] lg:hidden"
-      >
-        <div className="relative mx-auto grid max-w-xl" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
-          {/* The pill behind the current tab slides between tabs. */}
-          <span
-            aria-hidden
-            className={cn(
-              "pointer-events-none absolute left-0 top-2 flex h-8 justify-center transition-[transform,opacity] duration-250 ease-[var(--ease-out-soft)]",
-              index < 0 && "opacity-0",
-            )}
-            style={{ width: `${100 / columns}%`, transform: `translateX(${Math.max(index, 0) * 100}%)` }}
-          >
-            <span className="h-8 w-14 rounded-full bg-secondary" />
-          </span>
-          {items.map((item) => {
-            const current = item.id === active;
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.id}
-                to={item.to}
-                aria-current={current ? "page" : undefined}
-                className={cn(cell, current ? "text-secondary-foreground" : "text-muted-foreground hover:text-foreground")}
-              >
-                <span className="relative flex h-8 items-center">
-                  <Icon className={cn("size-[22px] transition-transform duration-200", current && "scale-105")} aria-hidden />
-                  {item.badge === "trade" && waiting && (
-                    <CountBadge value={waiting} className="absolute -right-3.5 -top-1 min-w-4 px-1 text-[10px] leading-4" />
-                  )}
-                </span>
-                <span className={cn("max-w-full truncate px-1", current && "font-semibold")}>{t(item.short ?? item.label)}</span>
-              </Link>
-            );
-          })}
-          <button
-            type="button"
-            onClick={() => setMoreOpen(true)}
-            aria-haspopup="dialog"
-            aria-expanded={moreOpen}
-            className={cn(cell, moreActive || moreOpen ? "text-secondary-foreground" : "text-muted-foreground hover:text-foreground")}
-          >
-            <span className="relative flex h-8 items-center">
-              <MoreHorizontal className="size-[22px]" aria-hidden />
-              {moreBadge && <span aria-hidden className="absolute -right-1 top-1 size-2 rounded-full bg-clay" />}
-            </span>
-            <span className={cn(moreActive && "font-semibold")}>{t("More")}</span>
-          </button>
-        </div>
-      </nav>
-      <BottomSheet open={moreOpen} onOpenChange={setMoreOpen} title={t("More")}>
-        <div className="space-y-5 pt-1">
-          {groups.map((group) => (
-            <section key={group.label} aria-label={t(group.label)}>
-              <p className="pb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{t(group.label)}</p>
-              <ul className="overflow-hidden rounded-xl border bg-card">
-                {group.items.map((item) => (
-                  <li key={item.id} className="border-b last:border-b-0">
-                    <MoreLink item={item} current={item.id === active} badge={item.badge === "trade" ? waiting : null} />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
-        </div>
-      </BottomSheet>
-    </>
-  );
-}
-
-function MoreLink({ item, current, badge }: { item: NavItem; current: boolean; badge: string | null }) {
-  const { t } = useLanguage();
-  const Icon = item.icon;
-  return (
-    <Link
-      to={item.to}
-      aria-current={current ? "page" : undefined}
-      className={cn(
-        "flex min-h-14 items-center gap-3 px-4 text-[0.95rem] font-medium transition-colors active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-        current && "bg-secondary/60",
-      )}
+    <nav
+      aria-label={t(nav.menuLabel)}
+      className="app-bottom-nav fixed inset-x-0 bottom-0 z-40 border-t bg-card/98 pb-safe shadow-sm backdrop-blur-[6px] lg:hidden"
     >
-      <span className="flex size-9 items-center justify-center rounded-lg bg-muted text-foreground">
-        <Icon className="size-[18px]" aria-hidden />
-      </span>
-      <span className="min-w-0 flex-1 truncate">{t(item.label)}</span>
-      {badge && <CountBadge value={badge} />}
-      <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
-    </Link>
+      <div
+        className="mx-auto grid max-w-xl gap-1.5 px-2 py-2"
+        style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}
+      >
+        {items.map((item) => {
+          const current = item.id === active;
+          return (
+            <Link
+              key={item.id}
+              to={item.to}
+              aria-current={current ? "page" : undefined}
+              className={cn(
+                "relative flex min-h-12 items-center justify-center gap-1.5 rounded-xl px-2 text-center text-sm font-bold leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                current
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "bg-muted/40 text-foreground hover:bg-muted",
+              )}
+            >
+              <span className="truncate">{t(item.short)}</span>
+              {item.badge === "trade" && waiting && (
+                <CountBadge
+                  value={waiting}
+                  active={current}
+                  className="min-w-5 px-1.5 text-[11px]"
+                />
+              )}
+            </Link>
+          );
+        })}
+      </div>
+    </nav>
   );
 }
 
 // ---------------------------------------------------------------------------
-// account menu: a popover on desktop, a bottom sheet on phones
+// Account menu: a popover on desktop, a bottom sheet on phones
 // ---------------------------------------------------------------------------
 function AccountMenu() {
   const { t } = useLanguage();
@@ -584,7 +608,6 @@ const THEME_ICONS: Record<ThemeChoice, ReactNode> = {
   system: <Monitor aria-hidden />,
 };
 
-/** Language, colour theme, layout, the account's own pages and sign-out. */
 function AccountPanel({ onDone }: { onDone: () => void }) {
   const { t, language, setLanguage } = useLanguage();
   const { choice, setChoice } = useTheme();
@@ -658,12 +681,8 @@ function AccountPanel({ onDone }: { onDone: () => void }) {
 }
 
 // ---------------------------------------------------------------------------
-// page transitions
+// Page transitions
 // ---------------------------------------------------------------------------
-/**
- * Each new page fades and rises 8px into place (240ms, transform and opacity only); going
- * back keeps the scroll position, going forward starts at the top. Nothing remounts.
- */
 function PageTransition({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const { pathname } = useLocation();

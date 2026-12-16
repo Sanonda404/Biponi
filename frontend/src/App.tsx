@@ -132,23 +132,6 @@ export default function App() {
             inside one persistent app shell (role-aware navigation, page transitions). */}
             <Route element={<MarketplaceAccess />}>
               {/* Farmer AI services */}
-              <Route
-                path="/crop-reco"
-                element={
-                  <FarmersOnly>
-                    <CropRecommendationPage />
-                  </FarmersOnly>
-                }
-              />
-
-              <Route
-                path="/price-advisor"
-                element={
-                  <FarmersOnly>
-                    <PriceAdvisor />
-                  </FarmersOnly>
-                }
-              />
               <Route element={<AppLayout />}>
                 <Route path="/" element={<MarketplacePage />} />
                 {/* Milestone 6: real data replaces the demo crop map; old links land on the new page */}
@@ -272,6 +255,23 @@ export default function App() {
                     </FarmersOnly>
                   }
                 ></Route>
+                <Route
+                  path="/crop-reco"
+                  element={
+                    <FarmersOnly>
+                      <CropRecommendationPage />
+                    </FarmersOnly>
+                  }
+                />
+
+                <Route
+                  path="/price-advisor"
+                  element={
+                    <FarmersOnly>
+                      <PriceAdvisor />
+                    </FarmersOnly>
+                  }
+                />
               </Route>
               {/*Buyer's only*/}
               <Route element={<BuyerOnly />}>

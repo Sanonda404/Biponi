@@ -128,7 +128,7 @@ export function ListingsPage() {
 
       return true;
     });
-  }, [listings, statusFilter, cropFilter, searchQuery, cropMap]);
+  }, [listings, statusFilter, cropFilter, searchQuery, cropMap, categoryFilter]);
 
   async function handleCancelListing(listingId: string) {
     if (cancelling.current.has(listingId)) return;
