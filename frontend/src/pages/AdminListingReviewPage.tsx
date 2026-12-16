@@ -3,12 +3,15 @@
 // (or whose agent is away). Buyers never see a post before it is approved. The page is behind
 // AdminAccess and every request is authorised again by the backend.
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { BadgeCheck, Check, MapPin, RefreshCw, ShieldAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "../components/language-context";
 import { PageHeader } from "../components/kit/PageHeader";
 import { EmptyState, ErrorState, SkeletonRows } from "../components/kit/States";
 import { SegmentedControl } from "../components/kit/SegmentedControl";
+import { TabPanel, UnderlineTabs } from "../components/kit/UnderlineTabs";
+import { AdminListingsTab } from "../components/admin/AdminListingsTab";
 import { Button } from "../components/ui/button";
 import { useLiveResource } from "../hooks/use-live-resource";
 import { ApiError } from "../lib/api";
@@ -18,6 +21,8 @@ import type { SellingUnit } from "../lib/marketplace-types";
 import type { PendingListingItem } from "../types/districtAgent";
 
 type Scope = "all" | "uncovered";
+type Tab = "pending_review" | "active" | "rejected" | "other";
+const TABS: readonly Tab[] = ["pending_review", "active", "rejected", "other"];
 
 function pick(language: string, en?: string | null, bn?: string | null): string | null {
   const first = language === "bn" ? bn || en : en || bn;
@@ -121,6 +126,7 @@ export function AdminListingReviewPage() {
   const { t } = useLanguage();
   const [scope, setScope] = useState<Scope>("uncovered");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [params, setParams] = useSearchParams();
   const queue = useLiveResource("admin-listing-review", (signal) => listingReviewAdminApi.pending(null, signal), {
     pollMs: 60_000,
   });
@@ -148,12 +154,20 @@ export function AdminListingReviewPage() {
 
   const all = queue.state.status === "success" ? queue.state.data : [];
   const shown = scope === "uncovered" ? uncovered(all) : all;
+  const requested = params.get("tab") as Tab | null;
+  const tab: Tab = requested && TABS.includes(requested) ? requested : "pending_review";
+  const setTab = (next: Tab) => {
+    const p = new URLSearchParams(params);
+    if (next === "pending_review") p.delete("tab");
+    else p.set("tab", next);
+    setParams(p, { replace: true });
+  };
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
       <PageHeader
         eyebrow={t("Admin")}
-        title={t("Listing review")}
+        title={t("Listings")}
         description={t("New crop posts wait here until a district agent or an admin approves them. Buyers cannot see them before that.")}
         actions={
           <Button type="button" variant="outline" size="sm" onClick={queue.reload}>
@@ -162,6 +176,24 @@ export function AdminListingReviewPage() {
           </Button>
         }
       />
+      <UnderlineTabs<Tab>
+        label={t("Listings by status")}
+        idPrefix="admin-listings"
+        value={tab}
+        onChange={setTab}
+        items={[
+          { value: "pending_review", label: t("Waiting for review"), badge: all.length ? t(String(all.length)) : undefined },
+          { value: "active", label: t("Live") },
+          { value: "rejected", label: t("Rejected") },
+          { value: "other", label: t("Sold or closed") },
+        ]}
+      />
+      {tab !== "pending_review" ? (
+        <TabPanel idPrefix="admin-listings" value={tab}>
+          <AdminListingsTab key={tab} status={tab} />
+        </TabPanel>
+      ) : (
+      <TabPanel idPrefix="admin-listings" value={tab}>
       <SegmentedControl<Scope>
         label={t("Which posts")}
         value={scope}
@@ -197,6 +229,8 @@ export function AdminListingReviewPage() {
             />
           ))}
         </div>
+      )}
+      </TabPanel>
       )}
     </div>
   );

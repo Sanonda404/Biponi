@@ -1,6 +1,7 @@
 import {
   ClipboardCheck,
   ClipboardList,
+  Gavel,
   Handshake,
   History,
   Landmark,
@@ -9,10 +10,12 @@ import {
   MessagesSquare,
   Package,
   Route,
+  ScrollText,
   ShieldCheck,
   ShoppingBasket,
   Sprout,
   Truck,
+  Users,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -236,16 +239,33 @@ const NAV: Record<NavRole, RoleNav> = {
     menuLabel: "Admin menu",
     groups: [
       {
+        label: "Overview",
+        items: [{ id: "dashboard", to: "/admin", label: "Dashboard", short: "Home", icon: LayoutDashboard }],
+      },
+      {
+        label: "People",
+        items: [
+          { id: "users", to: "/admin/users", label: "Users", short: "Users", icon: Users },
+          { id: "drivers", to: "/admin/drivers", label: "Drivers", short: "Drivers", icon: Truck },
+          { id: "agents", to: "/admin/agents", label: "Agents and districts", short: "Agents", icon: MapPinned },
+        ],
+      },
+      {
         label: "Moderation",
         items: [
-          { id: "reviews", to: "/admin/reviews", label: "Review moderation", short: "Reviews", icon: ShieldCheck },
           // Migration 011: new listings from districts without an agent wait for an admin.
           { id: "listings", to: "/admin/listings", label: "Listing review", short: "Listings", icon: ClipboardCheck },
+          { id: "reviews", to: "/admin/reviews", label: "Review moderation", short: "Reviews", icon: ShieldCheck },
+          { id: "disputes", to: "/admin/disputes", label: "Disputes", short: "Disputes", icon: Gavel },
         ],
       },
       {
         label: "Money",
-        items: [{ id: "finance", to: "/admin/finance", label: "Finance", short:"Finance", icon: Landmark }],
+        items: [
+          { id: "orders", to: "/admin/orders", label: "Orders", short: "Orders", icon: Package },
+          { id: "finance", to: "/admin/finance", label: "Finance", short: "Finance", icon: Landmark },
+          { id: "audit", to: "/admin/audit", label: "Audit trail", short: "Audit", icon: ScrollText },
+        ],
       },
     ],
     bottom: [],

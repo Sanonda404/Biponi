@@ -24,6 +24,9 @@ export interface ApiUser {
   /** Decimals arrive as strings to keep their precision. */
   avg_rating: string | null;
   created_at: string;
+  /** Migration 012: an administrator can suspend an account (the reason is shown to its owner). */
+  account_status?: "active" | "suspended";
+  suspension_reason?: string | null;
 }
 
 export interface FarmerProfile {

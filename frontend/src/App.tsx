@@ -78,6 +78,28 @@ const AdminListingReviewPage = lazy(() =>
     default: m.AdminListingReviewPage,
   })),
 );
+// Migration 012: the admin workspace (dashboard, people, moderation, orders, audit).
+const AdminDashboardPage = lazy(() =>
+  import("./pages/AdminDashboardPage").then((m) => ({ default: m.AdminDashboardPage })),
+);
+const AdminUsersPage = lazy(() =>
+  import("./pages/AdminUsersPage").then((m) => ({ default: m.AdminUsersPage })),
+);
+const AdminDriversPage = lazy(() =>
+  import("./pages/AdminDriversPage").then((m) => ({ default: m.AdminDriversPage })),
+);
+const AdminAgentsPage = lazy(() =>
+  import("./pages/AdminAgentsPage").then((m) => ({ default: m.AdminAgentsPage })),
+);
+const AdminOrdersPage = lazy(() =>
+  import("./pages/AdminOrdersPage").then((m) => ({ default: m.AdminOrdersPage })),
+);
+const AdminDisputesPage = lazy(() =>
+  import("./pages/AdminDisputesPage").then((m) => ({ default: m.AdminDisputesPage })),
+);
+const AdminAuditPage = lazy(() =>
+  import("./pages/AdminAuditPage").then((m) => ({ default: m.AdminAuditPage })),
+);
 const AdminFinancePage = lazy(() =>
   import("./pages/AdminFinancePage").then((m) => ({
     default: m.AdminFinancePage,
@@ -300,6 +322,62 @@ export default function App() {
             {/* Milestone 7: review moderation (admin accounts only; the backend checks every request) */}
             <Route element={<AdminAccess />}>
               <Route element={<AppLayout />}>
+                <Route
+                  path="/admin"
+                  element={
+                    <Suspense fallback={<PageLoading />}>
+                      <AdminDashboardPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/admin/users"
+                  element={
+                    <Suspense fallback={<PageLoading />}>
+                      <AdminUsersPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/admin/drivers"
+                  element={
+                    <Suspense fallback={<PageLoading />}>
+                      <AdminDriversPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/admin/agents"
+                  element={
+                    <Suspense fallback={<PageLoading />}>
+                      <AdminAgentsPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/admin/orders"
+                  element={
+                    <Suspense fallback={<PageLoading />}>
+                      <AdminOrdersPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/admin/disputes"
+                  element={
+                    <Suspense fallback={<PageLoading />}>
+                      <AdminDisputesPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/admin/audit"
+                  element={
+                    <Suspense fallback={<PageLoading />}>
+                      <AdminAuditPage />
+                    </Suspense>
+                  }
+                />
                 <Route
                   path="/admin/finance"
                   element={

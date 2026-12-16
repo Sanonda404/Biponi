@@ -97,7 +97,31 @@ function AreaGuard({ area, children }: { area: RouteArea; children: ReactNode })
     }
     return <Navigate to={decision.to} replace />;
   }
+  if (area === "app" && state.status === "authenticated" && state.user?.account_status === "suspended") {
+    return <SuspendedScreen reason={state.user.suspension_reason ?? null} />;
+  }
   return <>{children}</>;
+}
+
+/** Migration 012: a suspended account keeps its records but cannot act; it is told why. */
+export function SuspendedScreen({ reason }: { reason: string | null }) {
+  const { t } = useLanguage();
+  return (
+    <StatusShell>
+      <h1 className="font-display text-2xl font-semibold">{t("Your account is suspended")}</h1>
+      <p className="mt-2 text-sm text-muted-foreground">
+        {t("Your orders, payments and reviews are kept. Please contact Biponi support to appeal.")}
+      </p>
+      {reason && (
+        <p role="alert" className="mt-3 rounded-md border bg-card p-3 text-sm">
+          {t("Reason")}: {reason}
+        </p>
+      )}
+      <div className="mt-6 flex justify-center">
+        <SignOutButton />
+      </div>
+    </StatusShell>
+  );
 }
 
 /** /login: only for signed-out visitors. */
@@ -149,6 +173,8 @@ function MarketplaceShell() {
   }
 
   if (!user) return null;
+  // Migration 012: administrators work in the admin workspace.
+  if (!account && user.role === "admin") return <Navigate to="/admin" replace />;
   if (!account) {
     return (
       <StatusShell>

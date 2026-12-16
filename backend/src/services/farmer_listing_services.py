@@ -363,6 +363,8 @@ def update_listing(db: Session, me: UserModel, listing_id: UUID, body: ListingUp
             values["status"] = ListingStatus.PENDING_REVIEW.value
             values["reject_reason"] = None
             values["reviewed_at"] = None
+            values["reviewed_by"] = None
+            values["reviewed_by_agent"] = None
         elif available == 0:
             values["status"] = ListingStatus.SOLD.value
         elif status in (ListingStatus.SOLD.value, ListingStatus.EXPIRED.value) and (

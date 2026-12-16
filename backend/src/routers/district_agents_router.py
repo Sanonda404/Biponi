@@ -150,11 +150,11 @@ def admin_pending_listings_endpoint(
 @router.post(
     "/admin/listings/{listing_id}/review",
     response_model=ListingReviewResponse,
-    dependencies=[Depends(require_admin)],
 )
 def admin_review_listing_endpoint(
     listing_id: UUID,
     payload: ListingReviewRequest,
+    admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     return service.admin_review_listing(
@@ -162,4 +162,5 @@ def admin_review_listing_endpoint(
         listing_id=listing_id,
         new_status=payload.status,
         reject_reason=payload.reject_reason,
+        admin=admin,  # recorded on the listing and in the audit trail
     )

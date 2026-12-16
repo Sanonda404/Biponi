@@ -309,6 +309,8 @@ def _decide_listing(
     reject_reason: str | None,
     *,
     district_id: int | None,
+    admin: User | None = None,
+    agent_id: UUID | None = None,
 ) -> ListingReviewResponse:
     """Approve (active) or reject one listing that is waiting for review.
 
@@ -358,6 +360,13 @@ def _decide_listing(
         listing.reject_reason = None
 
     listing.reviewed_at = _utcnow()
+    # Integration (admin workspace, migration 012): remember who decided, and audit an admin's
+    # decision. Lazy import: admin_services imports this module's neighbours.
+    from src.services.admin_services import record_listing_review
+
+    db.flush()
+    record_listing_review(db, listing.listing_id, admin=admin, agent_id=agent_id,
+                          decision=_status_text(listing.status), reason=listing.reject_reason)
     db.commit()
     db.refresh(listing)
 
@@ -380,7 +389,8 @@ def review_listing(
     new_status: str,
     reject_reason: str | None = None,
 ) -> ListingReviewResponse:
-    return _decide_listing(db, listing_id, new_status, reject_reason, district_id=agent.district_id)
+    return _decide_listing(db, listing_id, new_status, reject_reason, district_id=agent.district_id,
+                           agent_id=agent.agent_id)
 
 
 def admin_review_listing(
@@ -388,8 +398,9 @@ def admin_review_listing(
     listing_id: UUID,
     new_status: str,
     reject_reason: str | None = None,
+    admin: User | None = None,
 ) -> ListingReviewResponse:
-    return _decide_listing(db, listing_id, new_status, reject_reason, district_id=None)
+    return _decide_listing(db, listing_id, new_status, reject_reason, district_id=None, admin=admin)
 
 
 def _build_message_response(

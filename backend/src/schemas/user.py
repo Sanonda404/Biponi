@@ -76,6 +76,10 @@ class User(BaseModel):
     is_verified: bool | None = None
     avg_rating: Decimal | None = None
     created_at: datetime
+    # migration 012: an administrator may suspend an account. The app shows the reason to
+    # the account holder; every other request from a suspended account is refused (403).
+    account_status: Literal["active", "suspended"] = "active"
+    suspension_reason: str | None = None
 
 
 # --------------------------------------------------------------------------

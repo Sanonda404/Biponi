@@ -30,6 +30,9 @@ logger = logging.getLogger(__name__)
 # Tolerate small clock differences between this server and Google's token issuer.
 CLOCK_SKEW_SECONDS = 10
 
+# migration 012
+E_SUSPENDED = "This account is suspended. Please contact Biponi support."
+
 _bd_phone = re.compile(BD_PHONE_PATTERN)
 
 bearer_scheme = HTTPBearer(
@@ -124,6 +127,12 @@ def get_current_user(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Registration required.",
+        )
+    if getattr(user, "account_status", "active") == "suspended":
+        # Sign-in (POST /api/auth/session) still answers, so the app can show the reason.
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=E_SUSPENDED,
         )
     return user
 
