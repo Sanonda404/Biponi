@@ -48,7 +48,7 @@ function PriceAdvisor() {
             </div>
           </section>
           {today && isForecastStale(row.ref_date, today) && <p role="status" className="rounded-lg border bg-muted p-4 text-sm leading-relaxed">{text('Older data: these reference prices are more than 30 days old. This is a historical forecast, not a live market quote.', 'পুরোনো তথ্য: দামের এই তথ্য ৩০ দিনের বেশি পুরোনো। এটি ঐতিহাসিক পূর্বাভাস, সরাসরি বাজারদর নয়।')}</p>}
-          <Button variant="outline" asChild><Link to="/crop-recommendations">{text('Explore crop recommendations', 'ফসলের সুপারিশ দেখুন')}<ArrowUpRight /></Link></Button>
+          <Button variant="outline" asChild><Link to="/crop-reco">{text('Explore crop recommendations', 'ফসলের সুপারিশ দেখুন')}<ArrowUpRight /></Link></Button>
         </div>
       </div>}
     </main>
