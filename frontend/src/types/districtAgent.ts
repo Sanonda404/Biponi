@@ -1,0 +1,107 @@
+export type ListingModerationDecision = "active" | "rejected";
+export type MessageStatus = "open" | "in_progress" | "resolved";
+
+export interface BilingualName {
+  en?: string | null;
+  bn?: string | null;
+}
+
+export interface DistrictAgentProfile {
+  agent_id: string;
+  user_id?: string | null;
+  name: string;
+  phone_number: string;
+  status : string
+  is_active: boolean;
+  district_id: number;
+  district_name_en: string;
+  district_name_bn: string;
+  district: BilingualName;
+  created_at: string;
+}
+
+export interface DistrictFarmerSummary {
+  user_id: string;
+  full_name: string;
+  phone: string;
+  is_verified: boolean;
+  avg_rating?: number | null;
+  upazila_name_en?: string | null;
+  upazila_name_bn?: string | null;
+  upazila: BilingualName;
+  union_name_en?: string | null;
+  union_name_bn?: string | null;
+  union: BilingualName;
+  district_name_en?: string | null;
+  district_name_bn?: string | null;
+  district: BilingualName;
+}
+
+export interface PendingListingItem {
+  listing_id: string;
+  farmer_id: string;
+  farmer_name: string;
+  farmer_phone: string;
+  farmer_is_verified: boolean;
+  farmer_avg_rating?: number | null;
+  crop_name_en: string;
+  crop_name_bn: string;
+  crop: BilingualName;
+  union_name_en?: string | null;
+  union_name_bn?: string | null;
+  union: BilingualName;
+  upazila_name_en?: string | null;
+  upazila_name_bn?: string | null;
+  upazila: BilingualName;
+  district_name_en?: string | null;
+  district_name_bn?: string | null;
+  district: BilingualName;
+  quantity_kg: number | string;
+  available_qty_kg: number | string;
+  asking_price_per_kg: number | string;
+  selling_unit: string;
+  description?: string | null;
+  status?: string | null;
+  created_at?: string | null;
+}
+
+export interface ListingReviewPayload {
+  status: ListingModerationDecision;
+  reject_reason?: string | null;
+}
+
+export interface ListingReviewResult {
+  listing_id: string;
+  crop_name_en: string;
+  crop_name_bn: string;
+  crop: BilingualName;
+  farmer_name: string;
+  status: string;
+  reject_reason?: string | null;
+  reviewed_at?: string | null;
+}
+
+export interface FarmerMessageItem {
+  message_id: string;
+  farmer_id: string;
+  farmer_name: string;
+  farmer_phone: string;
+  agent_name?: string | null;
+  district_name_en?: string | null;
+  district_name_bn?: string | null;
+  district: BilingualName;
+  upazila_name_en?: string | null;
+  upazila_name_bn?: string | null;
+  upazila: BilingualName;
+  subject?: string | null;
+  message_text: string;
+  status: MessageStatus | string;
+  reply?: string | null;
+  replied_at?: string | null;
+  created_at: string;
+}
+
+export interface FarmerMessageReplyPayload {
+  reply: string;
+  status?: MessageStatus;
+}

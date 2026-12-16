@@ -9,6 +9,7 @@ import reviewPairsJson from "./translations-reviews.json";
 import uiPairsJson from "./translations-ui.json";
 import paymentPairsJson from "./translations-payments.json";
 import buyRequestPairsJson from "./tarnslations-buy-requests.json";
+import agentPairsJson from "./translations-agent.json"
 
 const basePairs = basePairsJson as [string, string][];
 const tradePairs = tradePairsJson as [string, string][];
@@ -19,6 +20,7 @@ const reviewPairs = reviewPairsJson as [string, string][];
 const uiPairs = uiPairsJson as [string, string][];
 const paymentPairs = paymentPairsJson as [string, string][];
 const buyRequestPairs = buyRequestPairsJson as [string, string][];
+const agentPairs = agentPairsJson as [string, string][];
 
 const pairs: [string, string][] = [
   ...basePairs,
@@ -30,6 +32,7 @@ const pairs: [string, string][] = [
   ...uiPairs,
   ...paymentPairs,
   ...buyRequestPairs,
+  ...agentPairs
 ];
 const entries: [string, string][] = pairs.map(p => [p[0] ?? '', p[1] ?? '']);
 for (const place of [...geography.districts, ...geography.upazilas]) entries.push([place.name, place.bn]);

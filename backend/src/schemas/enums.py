@@ -77,7 +77,9 @@ class ListingCreatedVia(str, Enum):
     VOICE = "voice"
 
 class ListingStatus(str, Enum):
+    PENDING_REVIEW = "pending_review"
     ACTIVE = "active"
+    REJECTED = "rejected"
     RESERVED = "reserved"
     SOLD = "sold"
     EXPIRED = "expired"

@@ -18,6 +18,7 @@ from src.models.models import (
     Division,
     District,
 )
+from src.models.district_agents import DistrictAgent
 from src.schemas.enums import UserRole
 from src.schemas.user import (
     BuyerProfileCreate,
@@ -32,6 +33,8 @@ from src.schemas.user import (
     UserUpdate,
     Address,
 )
+from src.schemas.district_agent import DistrictAgentResponse
+from src.services.district_agent_services import _build_agent_response
 
 
 ProfileModel = FarmerProfileModel | BuyerProfileModel | DriverProfileModel
@@ -78,6 +81,11 @@ def _conflict(detail: str) -> HTTPException:
 def _user_by_uid(db: Session, uid: str) -> UserModel | None:
     return db.scalar(
         select(UserModel).where(UserModel.firebase_uid == uid)
+    )
+
+def _agent_by_uid(db: Session, uid: str) -> DistrictAgent | None:
+    return db.scalar(
+        select(DistrictAgent).where(DistrictAgent.firebase_uid == uid)
     )
 
 
@@ -256,6 +264,15 @@ def _sync_verified_phone(
 
     db.refresh(user)
 
+def get_agent(db: Session, identity : FirebaseIdentity)-> DistrictAgent | None:
+    agent = _agent_by_uid(db, identity.uid)
+    return agent
+
+def check_agent(db: Session, identity : FirebaseIdentity)-> DistrictAgentResponse | None:
+    agent = _agent_by_uid(db, identity.uid)
+    if agent is None:
+        return None
+    return _build_agent_response(db, agent)
 
 def resolve_user_from_claims(
     db: Session,

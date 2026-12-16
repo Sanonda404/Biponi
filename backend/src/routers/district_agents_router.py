@@ -1,0 +1,127 @@
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Query, status
+from sqlalchemy.orm import Session
+
+# Replace with your actual auth/db dependencies
+from src.core.security import get_current_agent, get_current_user, get_db, require_admin
+from src.models.models import User
+from src.models.district_agents import DistrictAgent
+from src.schemas.district_agent import (
+    DistrictAgentCreate,
+    DistrictAgentResponse,
+    FarmerMessageCreate,
+    FarmerMessageReply,
+    FarmerMessageResponse,
+    FarmerSummaryResponse,
+    ListingReviewRequest,
+    ListingReviewResponse,
+    MessageStatus,
+)
+from src.schemas.district_agent import PendingListingResponse
+from src.services import district_agent_services as service
+
+router = APIRouter(prefix="/api/district-agents", tags=["District Agents"])
+
+
+@router.post(
+    "/",
+    response_model=DistrictAgentResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_admin)],
+)
+def create_agent_endpoint(
+    payload: DistrictAgentCreate,
+    db: Session = Depends(get_db),
+):
+    return service.create_district_agent(db, payload)
+
+
+@router.get("/me", response_model=DistrictAgentResponse)
+def get_my_agent_profile(
+    current_user: DistrictAgent = Depends(get_current_agent),
+    db: Session = Depends(get_db),
+):
+    return service._build_agent_response(db, current_user)
+
+
+@router.get("/farmers", response_model=list[FarmerSummaryResponse])
+def get_district_farmers_endpoint(
+    verified_only: bool | None = Query(default=None),
+    current_agent: DistrictAgentResponse = Depends(get_current_agent),
+    db: Session = Depends(get_db),
+):
+    return service.list_district_farmers(db, current_agent, verified_only=verified_only)
+
+
+@router.post("/farmers/{farmer_id}/verify", response_model=FarmerSummaryResponse)
+def verify_farmer_endpoint(
+    farmer_id: UUID,
+    current_agent: DistrictAgent = Depends(get_current_agent),
+    db: Session = Depends(get_db),
+):
+    return service.verify_farmer(db, current_agent, farmer_id)
+
+
+@router.get("/listings/pending", response_model=list[PendingListingResponse])
+def get_pending_listings_endpoint(
+    current_user: DistrictAgent = Depends(get_current_agent),
+    db: Session = Depends(get_db),
+):
+    return service.list_pending_listings_for_agent(db, current_user)
+
+
+@router.post("/listings/{listing_id}/review", response_model=ListingReviewResponse)
+def review_listing_endpoint(
+    listing_id: UUID,
+    payload: ListingReviewRequest,
+    current_agent : DistrictAgent = Depends(get_current_agent),
+    db: Session = Depends(get_db),
+):
+    return service.review_listing(
+        db=db,
+        agent=current_agent,
+        listing_id=listing_id,
+        new_status=payload.status,
+        reject_reason=payload.reject_reason,
+    )
+
+
+@router.post(
+    "/messages",
+    response_model=FarmerMessageResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def send_farmer_message_endpoint(
+    payload: FarmerMessageCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return service.create_farmer_message(db, current_user, payload)
+
+
+@router.get("/messages/mine", response_model=list[FarmerMessageResponse])
+def get_my_messages_endpoint(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return service.list_my_farmer_messages(db, current_user)
+
+
+@router.get("/messages/inbox", response_model=list[FarmerMessageResponse])
+def get_agent_inbox_endpoint(
+    status_filter: MessageStatus | None = Query(default=None, alias="status"),
+    agent : DistrictAgent = Depends(get_current_agent),
+    db: Session = Depends(get_db),
+):
+    return service.list_agent_messages(db, agent, status_filter=status_filter)
+
+
+@router.post("/messages/{message_id}/reply", response_model=FarmerMessageResponse)
+def reply_to_message_endpoint(
+    message_id: UUID,
+    payload: FarmerMessageReply,
+    agent : DistrictAgent = Depends(get_current_agent),
+    db: Session = Depends(get_db),
+):
+    return service.reply_to_farmer_message(db, agent, message_id, payload)
