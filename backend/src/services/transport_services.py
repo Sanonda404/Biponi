@@ -225,8 +225,13 @@ def request_transport(db: Session, me: UserModel, order_id: UUID, body: Transpor
             raise conflict(E_JOB_EXISTS)
         if status != OrderStatus.CONFIRMED.value:
             raise conflict(E_ORDER_NOT_ELIGIBLE)
+
+        farmer_union_id = db.execute(
+            select(UserModel.union_id).where(UserModel.user_id == order.farmer_id)
+        ).scalar_one()
+
         listing = db.execute(
-            select(Listing.selling_unit, Listing.union_id).where(Listing.listing_id == order.listing_id)
+            select(Listing.selling_unit).where(Listing.listing_id == order.listing_id)
         ).one()
         if value(listing.selling_unit) == SellingUnit.PIECE.value:
             if body.estimated_load_kg is None:
@@ -247,16 +252,24 @@ def request_transport(db: Session, me: UserModel, order_id: UUID, body: Transpor
                 total_load_kg=load,
             ).returning(TransportJob.job_id)
         ).scalar_one()
-        # Plain SQL copies the listing's stored point as-is (no geometry conversion round trip).
+
+        # Derive pickup_location from the farmer's union centroid, falling back to their upazila centroid.
         db.execute(
-            text("INSERT INTO transport_job_orders (job_id, order_id, pickup_sequence, pickup_location)"
-                 " SELECT :job, :order, 1, l.location FROM listings l WHERE l.listing_id = :listing"),
-            {"job": job_id, "order": order_id, "listing": order.listing_id},
+            text(
+                "INSERT INTO transport_job_orders (job_id, order_id, pickup_sequence, pickup_location) "
+                "SELECT :job, :order, 1, COALESCE(ST_Centroid(u.geom), ST_Centroid(up.geom))::geography "
+                "FROM users f "
+                "LEFT JOIN unions u ON u.union_id = f.union_id "
+                "LEFT JOIN upazilas up ON up.upazila_id = f.upazila_id "
+                "WHERE f.user_id = :farmer_id"
+            ),
+            {"job": job_id, "order": order_id, "farmer_id": order.farmer_id},
         )
+
         crop = crop_name(db, job_id)
         notify(db, [order.buyer_id, order.farmer_id], exclude=me.user_id, type=NotificationType.ORDER_UPDATE,
                title="Transport requested", body=f"{crop}: drivers can now send fare offers.", ref_id=job_id)
-        notify(db, _drivers_near(db, listing.union_id, load, body.required_vehicle_type),
+        notify(db, _drivers_near(db, farmer_union_id, load, body.required_vehicle_type),
                type=NotificationType.ORDER_UPDATE, title="New transport request",
                body=f"{crop}: {load:.2f} kg, pickup {body.pickup_date.isoformat()}.", ref_id=job_id)
     return job_detail(db, me, job_id)

@@ -7,7 +7,8 @@ export type CropUnit = "kg" | "maund" | "piece";
 export type SellingUnit = "kg" | "piece";
 export type ListingGrade = "A" | "B" | "C" | "ungraded";
 export type ListingStatus = "active" | "reserved" | "sold" | "expired" | "cancelled";
-export type ListingSort = "newest" | "price_asc" | "price_desc";
+export type ListingSort = "all" | "newest" | "price_asc" | "price_desc" | "expires_soon";
+export type NearScope = "district" | "division" | "union";
 export type MediaType = "photo" | "video";
 
 export interface Place {
@@ -69,6 +70,7 @@ export interface ListingCard {
   farmer: FarmerPublic;
   location: ListingLocation | null;
   photo_url: string | null;
+  photos?: ListingPhoto[];
 }
 
 export interface ListingPage {

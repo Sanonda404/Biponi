@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useState } from "react";
 import { LocateFixed, Search, X } from "lucide-react";
 import { useLanguage } from "../language-context";
 import { fieldClass as field } from "../../lib/buyer";
@@ -10,14 +10,20 @@ import {
   SORTS,
   placeName,
   type MarketQuery,
+  type NearScope,
 } from "../../lib/marketplace-query";
 import type { ListingSort, LocationOptions, Place } from "../../lib/marketplace-types";
 import { CategoryIcon } from "./ListingPhoto";
 
 type Change = (patch: Partial<MarketQuery>) => void;
 
-/** Search box. Remount it (key) when the URL's search changes to resync the text. */
-export function SearchForm({ value, onSearch }: { value: string; onSearch: (q: string) => void }) {
+export const SearchForm = memo(function SearchForm({
+  value,
+  onSearch,
+}: {
+  value: string;
+  onSearch: (q: string) => void;
+}) {
   const { t } = useLanguage();
   const [text, setText] = useState(value);
   return (
@@ -58,9 +64,15 @@ export function SearchForm({ value, onSearch }: { value: string; onSearch: (q: s
       <Button type="submit">{t("Search")}</Button>
     </form>
   );
-}
+});
 
-export function CategoryChips({ value, onChange }: { value: MarketQuery["category"]; onChange: Change }) {
+export const CategoryChips = memo(function CategoryChips({
+  value,
+  onChange,
+}: {
+  value: MarketQuery["category"];
+  onChange: Change;
+}) {
   const { t } = useLanguage();
   return (
     <div
@@ -90,7 +102,7 @@ export function CategoryChips({ value, onChange }: { value: MarketQuery["categor
       ))}
     </div>
   );
-}
+});
 
 function PlaceSelect({
   label,
@@ -128,22 +140,111 @@ function PlaceSelect({
   );
 }
 
+export interface BuyerHomeIds {
+  districtId: number | null;
+  upazilaId: number | null;
+  divisionName: string | null;
+  districtName: string | null;
+  upazilaName: string | null;
+}
+
 export function LocationFilters({
   query,
   locations,
+  buyerHome,
   onChange,
 }: {
   query: MarketQuery;
   locations: Resource<LocationOptions>;
+  buyerHome: BuyerHomeIds;
   onChange: Change;
 }) {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
   const data = locations.status === "success" ? locations.data : null;
   const noGeography = data !== null && data.districts.length === 0;
-  const home = data?.home?.district ?? null;
+
+  const hasDistrict = buyerHome.districtId !== null;
+  const hasUpazila = buyerHome.upazilaId !== null;
+  const hasDivision = Boolean(buyerHome.divisionName);
+
+  function toggleNear(scope: NearScope) {
+    if (query.nearScope === scope) {
+      onChange({ nearScope: null, districtId: null, upazilaId: null, unionId: null, divisionId: null });
+      return;
+    }
+    if (scope === "district" && buyerHome.districtId) {
+      onChange({
+        nearScope: "district",
+        districtId: buyerHome.districtId,
+        upazilaId: null,
+        unionId: null,
+        divisionId: null,
+      });
+    } else if (scope === "upazila" && buyerHome.upazilaId) {
+      onChange({
+        nearScope: "upazila",
+        districtId: buyerHome.districtId,
+        upazilaId: buyerHome.upazilaId,
+        unionId: null,
+        divisionId: null,
+      });
+    } else if (scope === "division") {
+      onChange({
+        nearScope: "division",
+        districtId: null,
+        upazilaId: null,
+        unionId: null,
+      });
+    }
+  }
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
+      {(hasDistrict || hasDivision || hasUpazila) && (
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t("Near me")}>
+          <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
+            <LocateFixed className="size-3.5 text-primary" />
+            {t("Near me")}:
+          </span>
+          {hasDistrict && (
+            <Button
+              type="button"
+              size="sm"
+              variant={query.nearScope === "district" ? "default" : "outline"}
+              aria-pressed={query.nearScope === "district"}
+              onClick={() => toggleNear("district")}
+            >
+              {t("Same district")}
+              {buyerHome.districtName ? ` (${buyerHome.districtName})` : ""}
+            </Button>
+          )}
+          {hasDivision && (
+            <Button
+              type="button"
+              size="sm"
+              variant={query.nearScope === "division" ? "default" : "outline"}
+              aria-pressed={query.nearScope === "division"}
+              onClick={() => toggleNear("division")}
+            >
+              {t("Same division")}
+              {buyerHome.divisionName ? ` (${buyerHome.divisionName})` : ""}
+            </Button>
+          )}
+          {hasUpazila && (
+            <Button
+              type="button"
+              size="sm"
+              variant={query.nearScope === "upazila" ? "default" : "outline"}
+              aria-pressed={query.nearScope === "upazila"}
+              onClick={() => toggleNear("upazila")}
+            >
+              {t("Same upazila")}
+              {buyerHome.upazilaName ? ` (${buyerHome.upazilaName})` : ""}
+            </Button>
+          )}
+        </div>
+      )}
+
       <div className="grid gap-3 sm:grid-cols-3">
         <PlaceSelect
           label="District"
@@ -151,7 +252,7 @@ export function LocationFilters({
           value={query.districtId}
           places={data?.districts ?? []}
           disabled={!data || noGeography}
-          onSelect={(districtId) => onChange({ districtId })}
+          onSelect={(districtId) => onChange({ districtId, nearScope: null })}
         />
         <PlaceSelect
           label="Upazila"
@@ -159,7 +260,7 @@ export function LocationFilters({
           value={query.upazilaId}
           places={data?.upazilas ?? []}
           disabled={!data || !query.districtId}
-          onSelect={(upazilaId) => onChange({ upazilaId })}
+          onSelect={(upazilaId) => onChange({ upazilaId, nearScope: null })}
         />
         <PlaceSelect
           label="Union"
@@ -167,9 +268,10 @@ export function LocationFilters({
           value={query.unionId}
           places={data?.unions ?? []}
           disabled={!data || !query.upazilaId}
-          onSelect={(unionId) => onChange({ unionId })}
+          onSelect={(unionId) => onChange({ unionId, nearScope: null })}
         />
       </div>
+
       {locations.status === "error" && (
         <p className="text-xs text-muted-foreground">{t("Location filters are unavailable right now.")}</p>
       )}
@@ -178,17 +280,17 @@ export function LocationFilters({
           {t("Location filters will appear once district and union data has been added.")}
         </p>
       )}
-      {home && query.districtId !== home.id && (
-        <Button variant="ghost" size="sm" className="px-2" onClick={() => onChange({ districtId: home.id })}>
-          <LocateFixed />
-          {t("Show crops near me")} ({placeName(home, language)})
-        </Button>
-      )}
     </div>
   );
 }
 
-export function SortSelect({ value, onChange }: { value: ListingSort; onChange: Change }) {
+export const SortSelect = memo(function SortSelect({
+  value,
+  onChange,
+}: {
+  value: ListingSort;
+  onChange: Change;
+}) {
   const { t } = useLanguage();
   return (
     <label className="flex items-center gap-2 text-sm">
@@ -206,4 +308,4 @@ export function SortSelect({ value, onChange }: { value: ListingSort; onChange: 
       </select>
     </label>
   );
-}
+});

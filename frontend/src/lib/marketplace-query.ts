@@ -15,11 +15,11 @@ import type {
 } from "./marketplace-types";
 
 export type Language = "en" | "bn";
+export type NearScope = "district" | "division" | "upazila";
 
 export const PAGE_SIZE = 12;
 export const MAX_SEARCH_LENGTH = 80;
 
-/** Labels are English keys for translate(); values are the backend's crops.category values. */
 export const CATEGORIES: readonly { value: CropCategory; label: string }[] = [
   { value: "vegetable", label: "Vegetables" },
   { value: "fruit", label: "Fruits" },
@@ -30,9 +30,11 @@ export const CATEGORIES: readonly { value: CropCategory; label: string }[] = [
 ];
 
 export const SORTS: readonly { value: ListingSort; label: string }[] = [
-  { value: "newest", label: "Newest listings" },
+  { value: "all", label: "All (Default)" },
   { value: "price_asc", label: "Price: Low to High" },
   { value: "price_desc", label: "Price: High to Low" },
+  { value: "expires_soon", label: "Expiry date: Soonest first" },
+  { value: "newest", label: "Newest listings" },
 ];
 
 export interface MarketQuery {
@@ -41,6 +43,8 @@ export interface MarketQuery {
   districtId: number | null;
   upazilaId: number | null;
   unionId: number | null;
+  divisionId: number | null;
+  nearScope: NearScope | null;
   sort: ListingSort;
   page: number;
 }
@@ -51,42 +55,43 @@ export const DEFAULT_QUERY: MarketQuery = Object.freeze({
   districtId: null,
   upazilaId: null,
   unionId: null,
-  sort: "newest",
+  divisionId: null,
+  nearScope: null,
+  sort: "all",
   page: 1,
 });
 
 const CATEGORY_VALUES = new Set<string>(CATEGORIES.map((c) => c.value));
 const SORT_VALUES = new Set<string>(SORTS.map((s) => s.value));
+const NEAR_VALUES = new Set<string>(["district", "division", "upazila"]);
 
-/** Unicode NFC (Bangla য়/ড়/ঢ় typed either way), collapsed whitespace, capped at the API's length. */
 export function normalizeSearch(text: string | null | undefined): string {
   return (text ?? "").normalize("NFC").split(/\s+/).filter(Boolean).join(" ").slice(0, MAX_SEARCH_LENGTH);
 }
 
 function positiveInt(value: string | null, max = 2_147_483_647): number | null {
-  if (!value || !/^\d+$/.test(value)) return null;
+  if (!value || !/^\d+\$/.test(value)) return null;
   const n = Number(value);
   return n >= 1 && n <= max ? n : null;
 }
 
-/** Read the marketplace state from the URL; anything invalid falls back to the default. */
 export function parseMarketQuery(params: URLSearchParams): MarketQuery {
   const category = params.get("category");
   const sort = params.get("sort");
-  const districtId = positiveInt(params.get("district"));
-  const upazilaId = positiveInt(params.get("upazila"));
+  const near = params.get("near");
   return {
     q: normalizeSearch(params.get("q")),
     category: category && CATEGORY_VALUES.has(category) ? (category as CropCategory) : null,
-    districtId,
-    upazilaId,
+    districtId: positiveInt(params.get("district")),
+    upazilaId: positiveInt(params.get("upazila")),
     unionId: positiveInt(params.get("union")),
+    divisionId: positiveInt(params.get("division")),
+    nearScope: near && NEAR_VALUES.has(near) ? (near as NearScope) : null,
     sort: sort && SORT_VALUES.has(sort) ? (sort as ListingSort) : DEFAULT_QUERY.sort,
     page: positiveInt(params.get("page"), 10_000) ?? 1,
   };
 }
 
-/** The URL form of the state; defaults are left out to keep links short. */
 export function toSearchParams(query: MarketQuery): URLSearchParams {
   const params = new URLSearchParams();
   if (query.q) params.set("q", query.q);
@@ -94,12 +99,13 @@ export function toSearchParams(query: MarketQuery): URLSearchParams {
   if (query.districtId) params.set("district", String(query.districtId));
   if (query.upazilaId) params.set("upazila", String(query.upazilaId));
   if (query.unionId) params.set("union", String(query.unionId));
+  if (query.divisionId) params.set("division", String(query.divisionId));
+  if (query.nearScope) params.set("near", query.nearScope);
   if (query.sort !== DEFAULT_QUERY.sort) params.set("sort", query.sort);
   if (query.page > 1) params.set("page", String(query.page));
   return params;
 }
 
-/** Query string for GET /api/listings. */
 export function toApiParams(query: MarketQuery, pageSize = PAGE_SIZE): URLSearchParams {
   const params = new URLSearchParams();
   if (query.q) params.set("q", query.q);
@@ -107,53 +113,40 @@ export function toApiParams(query: MarketQuery, pageSize = PAGE_SIZE): URLSearch
   if (query.districtId) params.set("district_id", String(query.districtId));
   if (query.upazilaId) params.set("upazila_id", String(query.upazilaId));
   if (query.unionId) params.set("union_id", String(query.unionId));
+  if (query.divisionId) params.set("division_id", String(query.divisionId));
+  if (query.nearScope) params.set("near_scope", query.nearScope);
   params.set("sort", query.sort);
   params.set("page", String(query.page));
   params.set("page_size", String(pageSize));
   return params;
 }
 
-/**
- * Apply a change. Any change other than the page itself goes back to page 1, and a
- * new district/upazila clears the narrower levels below it.
- */
 export function updateQuery(query: MarketQuery, patch: Partial<MarketQuery>): MarketQuery {
   const next: MarketQuery = { ...query, ...patch };
   if ("q" in patch) next.q = normalizeSearch(patch.q);
   if ("districtId" in patch && patch.districtId !== query.districtId) {
     if (!("upazilaId" in patch)) next.upazilaId = null;
     if (!("unionId" in patch)) next.unionId = null;
+    if (!("nearScope" in patch)) next.nearScope = null;
   }
-  if ("upazilaId" in patch && patch.upazilaId !== query.upazilaId && !("unionId" in patch)) {
-    next.unionId = null;
+  if ("upazilaId" in patch && patch.upazilaId !== query.upazilaId) {
+    if (!("unionId" in patch)) next.unionId = null;
+    if (!("nearScope" in patch)) next.nearScope = null;
   }
   if (!("page" in patch)) next.page = 1;
   return next;
 }
 
-/** Route of a listing's details page. */
-export const listingPath = (listingId: string) => `/listings/${encodeURIComponent(listingId)}`;
-
-/** Listing IDs are UUIDs; anything else is rejected before calling the API. */
-const LISTING_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-export function isListingId(value: string | undefined): value is string {
-  return typeof value === "string" && LISTING_ID.test(value);
-}
-
-/** Router state carried to the details page: where "Back to marketplace" returns to. */
-export interface ReturnState {
-  from: string;
-}
-
-/** Only an internal marketplace URL is accepted as the way back (never an external link). */
-export function backToMarketplace(state: unknown): string {
-  const from = (state as { from?: unknown } | null)?.from;
-  return typeof from === "string" && /^\/(\?[^\s]*)?$/.test(from) ? from : "/";
-}
-
 export function hasActiveFilters(query: MarketQuery): boolean {
-  return Boolean(query.q || query.category || query.districtId || query.upazilaId || query.unionId);
+  return Boolean(
+    query.q ||
+      query.category ||
+      query.districtId ||
+      query.upazilaId ||
+      query.unionId ||
+      query.divisionId ||
+      query.nearScope,
+  );
 }
 
 export function clearFilters(query: MarketQuery): MarketQuery {
@@ -253,4 +246,25 @@ export function rangeLabel(page: number, pageSize: number, total: number): { fro
   if (total === 0) return { from: 0, to: 0 };
   const from = (page - 1) * pageSize + 1;
   return { from: Math.min(from, total), to: Math.min(page * pageSize, total) };
+}
+
+/** Route of a listing's details page. */
+export const listingPath = (listingId: string) => `/listings/${encodeURIComponent(listingId)}`;
+
+/** Listing IDs are UUIDs; anything else is rejected before calling the API. */
+const LISTING_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isListingId(value: string | undefined): value is string {
+  return typeof value === "string" && LISTING_ID.test(value);
+}
+
+/** Router state carried to the details page: where "Back to marketplace" returns to. */
+export interface ReturnState {
+  from: string;
+}
+
+/** Only an internal marketplace URL is accepted as the way back (never an external link). */
+export function backToMarketplace(state: unknown): string {
+  const from = (state as { from?: unknown } | null)?.from;
+  return typeof from === "string" && /^\/(\?[^\s]*)?$/.test(from) ? from : "/";
 }
