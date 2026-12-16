@@ -1,6 +1,10 @@
 import { Link } from "react-router-dom";
-import { ArrowUpRight, Sprout } from "lucide-react";
-import { perUnitText, quantityText } from "../../../lib/farmer-listings";
+import { ArrowUpRight } from "lucide-react";
+import {
+  formatLongDate,
+  getFriendlyListingStatus,
+  perUnitText,
+} from "../../../lib/farmer-listings";
 import type { ActiveListingItem } from "../../../types/types";
 import { useLanguage } from "../../language-context";
 import { Button } from "../../ui/button";
@@ -8,6 +12,48 @@ import { Button } from "../../ui/button";
 interface RecentListingsCardProps {
   listings: ActiveListingItem[];
   viewAllTo?: string;
+}
+
+function unitLabel(unit: string | null | undefined, isBn: boolean): string {
+  if (unit === "piece") {
+    return isBn ? "পিস" : "pieces";
+  }
+  return isBn ? "কেজি" : "kg";
+}
+
+function formatRemainingStock(
+  availableRaw: string | number | null | undefined,
+  totalRaw: string | number | null | undefined,
+  unit: string | null | undefined,
+  language: string,
+): string {
+  const isBn = language === "bn";
+  const locale = isBn ? "bn-BD" : "en-BD";
+  const label = unitLabel(unit, isBn);
+
+  const availNum = Number(availableRaw);
+  const totalNum = Number(totalRaw);
+
+  if (!Number.isFinite(availNum)) {
+    return isBn ? "বিক্রির পরিমাণ দেখা যাচ্ছে না" : "Remaining amount not set";
+  }
+
+  if (availNum <= 0) {
+    return isBn ? "সব বিক্রি হয়ে গেছে" : "All sold out";
+  }
+
+  const availText = `${availNum.toLocaleString(locale, { maximumFractionDigits: 2 })} ${label}`;
+
+  if (Number.isFinite(totalNum) && totalNum > 0) {
+    const totalText = `${totalNum.toLocaleString(locale, { maximumFractionDigits: 2 })} ${label}`;
+    return isBn
+      ? `মোট ${totalText}-এর মধ্যে ${availText} এখনো বিক্রি বাকি`
+      : `${availText} still left to sell out of ${totalText}`;
+  }
+
+  return isBn
+    ? `${availText} এখনো বিক্রি বাকি`
+    : `${availText} still left to sell`;
 }
 
 export function RecentListingsCard({
@@ -18,77 +64,91 @@ export function RecentListingsCard({
   const locale = language === "bn" ? "bn-BD" : "en-BD";
 
   return (
-    <section className="rounded-xl border bg-card p-5 shadow-xs">
+    <section className="rounded-2xl border bg-card p-5 shadow-xs">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Sprout className="size-5 text-primary" />
-          <h2 className="text-lg font-semibold">{t("Recent Listings")}</h2>
-          <span className="text-xs text-muted-foreground">
-            ({listings.length.toLocaleString(locale)}{" "}
-            {listings.length === 1 ? t("Listing") : t("Listings")})
-          </span>
+        <div>
+          <h2 className="text-lg font-bold text-foreground">
+            {t("Your recent crop posts")}
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            {t("Your latest posts and how much crop is still left to sell.")}
+          </p>
         </div>
 
-        <Button variant="ghost" size="sm" asChild>
+        <Button variant="ghost" size="sm" asChild className="font-semibold">
           <Link to={viewAllTo}>
-            {t("View all listings")}
-            <ArrowUpRight className="size-4" />
+            {t("See all posts")}
+            <ArrowUpRight className="size-4" aria-hidden />
           </Link>
         </Button>
       </div>
 
       {listings.length === 0 ? (
-        <p className="py-8 text-center text-sm text-muted-foreground">
-          {t("No active crop listings found.")}
+        <p className="rounded-xl border border-dashed bg-muted/20 py-8 text-center text-sm text-muted-foreground">
+          {t("You have not posted any crops yet.")}
         </p>
       ) : (
         <div className="divide-y">
           {listings.map((item) => {
-            const primaryCrop =
-              language === "bn" ? item.crop_name_bn : item.crop_name_en;
-            const secondaryCrop =
-              language === "bn" ? item.crop_name_en : item.crop_name_bn;
+            const primaryCrop = language === "bn" ? item.crop_name_bn : item.crop_name_en;
+            const secondaryCrop = language === "bn" ? item.crop_name_en : item.crop_name_bn;
+            const statusLabel = item.status
+              ? t(getFriendlyListingStatus(item.status).label)
+              : null;
+            const remainingText = formatRemainingStock(
+              item.available_qty_kg,
+              item.quantity_kg,
+              item.selling_unit,
+              language,
+            );
+            const harvestText = formatLongDate(item.harvest_date, language);
+            const expiresText = formatLongDate(item.expires_at, language);
 
             return (
               <div
                 key={item.listing_id}
-                className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                className="flex flex-col gap-2.5 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
               >
-                <div className="min-w-0">
+                <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-medium">
-                      {primaryCrop}{" "}
-                      <span className="text-xs font-normal text-muted-foreground">
+                    <Link
+                      to={`/listings/${encodeURIComponent(item.listing_id)}`}
+                      className="text-base font-bold text-foreground underline-offset-4 hover:text-primary hover:underline"
+                    >
+                      {primaryCrop}
+                    </Link>
+                    {secondaryCrop && secondaryCrop !== primaryCrop && (
+                      <span className="text-xs text-muted-foreground">
                         ({secondaryCrop})
                       </span>
-                    </p>
-                    {item.status && (
-                      <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium capitalize text-secondary-foreground">
-                        {t(item.status)}
+                    )}
+                    {statusLabel && (
+                      <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold text-secondary-foreground">
+                        {statusLabel}
                       </span>
                     )}
                   </div>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {t("Available")}:{" "}
-                    <strong>{t(quantityText(item.available_qty_kg, item))}</strong>{" "}
-                    / {t(quantityText(item.quantity_kg, item))}
-                    {item.harvest_date
-                      ? ` · ${t("Harvest")}: ${item.harvest_date}`
-                      : ""}
-                  </p>
-                </div>
 
-                <div className="text-right">
-                  <p className="text-sm font-semibold text-primary">
-                    ৳{Number(item.asking_price_per_kg).toLocaleString(locale)}{" "}
-                    <span className="text-xs font-normal text-muted-foreground">{t(perUnitText(item))}</span>
+                  <p className="text-sm font-medium text-foreground/90">
+                    {remainingText}
                   </p>
-                  {item.expires_at && (
-                    <p className="text-[11px] text-muted-foreground">
-                      {t("Expires")}:{" "}
-                      {new Date(item.expires_at).toLocaleDateString(locale)}
+
+                  {(harvestText || expiresText) && (
+                    <p className="text-xs text-muted-foreground">
+                      {harvestText ? `${t("Harvested")}: ${harvestText}` : ""}
+                      {harvestText && expiresText ? " · " : ""}
+                      {expiresText ? `${t("Available until")}: ${expiresText}` : ""}
                     </p>
                   )}
+                </div>
+
+                <div className="shrink-0 sm:text-right">
+                  <p className="text-base font-bold text-primary">
+                    ৳{Number(item.asking_price_per_kg).toLocaleString(locale)}{" "}
+                    <span className="text-xs font-normal text-muted-foreground">
+                      {t(perUnitText(item))}
+                    </span>
+                  </p>
                 </div>
               </div>
             );
