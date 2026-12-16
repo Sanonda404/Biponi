@@ -1,0 +1,68 @@
+import { api } from "./api";
+import type {
+  DistrictAgentProfile,
+  DistrictFarmerSummary,
+  FarmerMessageItem,
+  FarmerMessageReplyPayload,
+  ListingReviewPayload,
+  ListingReviewResult,
+  MessageStatus,
+  PendingListingItem,
+} from "../types/districtAgent";
+
+const BASE = "/api/district-agents";
+
+export const districtAgentApi = {
+  async getMe(): Promise<DistrictAgentProfile> {
+    const { data } = await api.get<DistrictAgentProfile>(`${BASE}/me`);
+    return data;
+  },
+
+  async listFarmers(verifiedOnly?: boolean): Promise<DistrictFarmerSummary[]> {
+    const { data } = await api.get<DistrictFarmerSummary[]>(`${BASE}/farmers`, {
+      params: verifiedOnly === undefined ? undefined : { verified_only: verifiedOnly },
+    });
+    return Array.isArray(data) ? data : [];
+  },
+
+  async verifyFarmer(farmerId: string): Promise<DistrictFarmerSummary> {
+    const { data } = await api.post<DistrictFarmerSummary>(
+      `${BASE}/farmers/${farmerId}/verify`,
+    );
+    return data;
+  },
+
+  async listPendingListings(): Promise<PendingListingItem[]> {
+    const { data } = await api.get<PendingListingItem[]>(`${BASE}/listings/pending`);
+    return Array.isArray(data) ? data : [];
+  },
+
+  async reviewListing(
+    listingId: string,
+    payload: ListingReviewPayload,
+  ): Promise<ListingReviewResult> {
+    const { data } = await api.post<ListingReviewResult>(
+      `${BASE}/listings/${listingId}/review`,
+      payload,
+    );
+    return data;
+  },
+
+  async listInboxMessages(status?: MessageStatus): Promise<FarmerMessageItem[]> {
+    const { data } = await api.get<FarmerMessageItem[]>(`${BASE}/messages/inbox`, {
+      params: status ? { status } : undefined,
+    });
+    return Array.isArray(data) ? data : [];
+  },
+
+  async replyToMessage(
+    messageId: string,
+    payload: FarmerMessageReplyPayload,
+  ): Promise<FarmerMessageItem> {
+    const { data } = await api.post<FarmerMessageItem>(
+      `${BASE}/messages/${messageId}/reply`,
+      payload,
+    );
+    return data;
+  },
+};

@@ -26,8 +26,10 @@ from src.services.user_services import (
     resolve_user_from_claims,
     update_user_account,
     update_user_profile,
-    get_address
+    get_address,
+    check_agent
 )
+from src.schemas.district_agent import DistrictAgentResponse
 
 router = APIRouter(tags=["auth"], prefix="/api/auth")
 
@@ -53,16 +55,20 @@ def _auth_user_response(user: UserModel, profile: Any | None, db:Session) -> Aut
 # Handlers are plain `def`: the SQLAlchemy session is synchronous, so FastAPI runs them
 # in its threadpool instead of blocking the event loop.
 
-@router.post("/session", response_model=SessionResponse)
+@router.post("/session", response_model=SessionResponse | DistrictAgentResponse)
 def create_session(
     identity: FirebaseIdentity = Depends(verify_firebase_token),
     db: Session = Depends(get_db),
-) -> SessionResponse:
+) -> SessionResponse | DistrictAgentResponse:
     """Exchange a verified Firebase ID token for the Biponi account state.
 
     Links a pre-existing account with the same verified phone on first sign-in.
     Idempotent: safe to call on every app start / token change.
     """
+    #check if agent
+    agent = check_agent(db, identity)
+    if agent is not None:
+        return agent
     user = resolve_user_from_claims(db, identity)
     if user is None:
         return SessionResponse(status="needs_registration", phone=identity.phone)

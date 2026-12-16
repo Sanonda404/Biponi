@@ -1,24 +1,39 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { onIdTokenChanged, signOut } from "firebase/auth";
 import { auth } from "../../lib/firebase";
-import { authApi, type AuthUserResponse, type SessionResponse } from "../../lib/api";
+import { authApi, type ApiUser, type AuthUserResponse, type SessionResponse } from "../../lib/api";
+import type { DistrictAgentProfile } from "../../types/districtAgent";
 import { AuthContext, type AuthContextValue, type AuthState } from "../../hooks/use-auth";
 
 const SESSION_ERROR = "Something went wrong. Please try again.";
 
-/**
- * Tracks the Firebase sign-in and the matching Biponi account.
- *
- * onIdTokenChanged also fires on the hourly token refresh; the backend session is only
- * requested again when the signed-in Firebase user changes (or on retry), and calls
- * that overlap (e.g. React StrictMode re-subscribing) share one request.
- */
+type SessionOrAgentPayload = SessionResponse | DistrictAgentProfile;
+
+function isDistrictAgentPayload(payload: unknown): payload is DistrictAgentProfile {
+  return (
+    typeof payload === "object" &&
+    payload !== null &&
+    "agent_id" in payload &&
+    typeof (payload as { agent_id?: unknown }).agent_id === "string"
+  );
+}
+
+function agentToApiUser(agent: DistrictAgentProfile): ApiUser {
+  return {
+    user_id: agent.user_id ?? agent.agent_id,
+    full_name: agent.name,
+    phone: agent.phone_number,
+    role: "agent" as ApiUser["role"],
+    preferred_language: "bn",
+    is_verified: agent.is_active,
+    created_at: agent.created_at,
+  } as ApiUser;
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>({ status: "loading" });
-  // UID whose session is already resolved, and UID whose request is in flight.
   const resolvedUid = useRef<string | null>(null);
   const pendingUid = useRef<string | null>(null);
-  // Bumped on every new request and on sign-out so late responses are ignored.
   const generation = useRef(0);
 
   const loadSession = useCallback((uid: string, force = false) => {
@@ -29,12 +44,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     resolvedUid.current = null;
     setState({ status: "loading" });
 
-    Promise.resolve(authApi.session() as unknown as Promise<SessionResponse | undefined>)
+    Promise.resolve(authApi.session() as unknown as Promise<SessionOrAgentPayload | undefined>)
       .then((session) => {
         if (requestGeneration !== generation.current) return;
-        if (!session || !session.status) {
+        console.log('session:', session)
+        if (!session) {
           throw new Error(SESSION_ERROR);
         }
+
+        if (isDistrictAgentPayload(session)) {
+          resolvedUid.current = uid;
+          setState({
+            status: "authenticated",
+            user: agentToApiUser(session),
+            profile: null,
+            address: null,
+            agent: session,
+          });
+          return;
+        }
+
+        if (!session.status) {
+          throw new Error(SESSION_ERROR);
+        }
+
         resolvedUid.current = uid;
         setState(
           session.status === "registered"
@@ -42,7 +75,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 status: "authenticated",
                 user: session.user,
                 profile: session.profile,
-                address: session.address,
+                address: session.address ?? null,
+                agent: null,
               }
             : { status: "needs_registration", phone: session.phone },
         );
@@ -77,13 +111,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return unsubscribe;
   }, [loadSession]);
 
-  const applyAccount = useCallback((account: AuthUserResponse) => {
+  const applyAccount = useCallback((account: AuthUserResponse): void => {
     const uid = auth.currentUser?.uid;
     if (!uid) return;
     generation.current += 1;
     pendingUid.current = null;
     resolvedUid.current = uid;
-    setState({ status: "authenticated", user: account.user, profile: account.profile, address: account.address });
+    setState({
+      status: "authenticated",
+      user: account.user,
+      profile: account.profile,
+      address: account.address ?? null,
+      agent: null,
+    });
   }, []);
 
   const retry = useCallback(() => {
@@ -93,7 +133,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [loadSession]);
 
   const logout = useCallback(async () => {
-    // onIdTokenChanged(null) then resets the state to "unauthenticated".
     await signOut(auth);
   }, []);
 

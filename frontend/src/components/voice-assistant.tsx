@@ -1,4 +1,6 @@
+
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
 import { Mic, RotateCcw, Send, Square, Volume2, X } from "lucide-react";
 import { useLanguage } from "./language-context";
 import { Button } from "./ui/button";
@@ -10,7 +12,6 @@ import {
 } from "../lib/assistant-speech";
 import {
   getVoiceService,
-  parseVoiceChoice,
   voiceMenus,
   type VoiceService,
 } from "../lib/voice-menu";
@@ -20,7 +21,17 @@ import farmerChatIcon from "../assets/farmer-chat-icon.png.asset.json";
 type Stage = "menu" | "district" | "id" | "done";
 
 type VoiceResultEvent = {
-  results: { [index: number]: { [index: number]: { transcript: string } } };
+  results: {
+    [index: number]: {
+      [index: number]: {
+        transcript: string;
+      };
+    };
+  };
+};
+
+type VoiceRecognitionErrorEvent = {
+  error: string;
 };
 
 type VoiceRecognition = {
@@ -28,7 +39,7 @@ type VoiceRecognition = {
   interimResults: boolean;
   maxAlternatives: number;
   onresult: ((event: VoiceResultEvent) => void) | null;
-  onerror: (() => void) | null;
+  onerror: ((event: VoiceRecognitionErrorEvent) => void) | null;
   onend: (() => void) | null;
   start: () => void;
   stop: () => void;
@@ -50,7 +61,6 @@ const roleNames: Record<Role, string> = {
 };
 
 const bengaliNumbers = ["", "১", "২", "৩", "৪", "৫"];
-const initialPrompt = "যে সেবাটি চান, সেই নম্বরটি বলুন বা নিচে চাপুন।";
 
 function FarmerAvatar({ large = false }: { large?: boolean }) {
   return (
@@ -65,6 +75,13 @@ function FarmerAvatar({ large = false }: { large?: boolean }) {
 
 export function VoiceAssistant({ role }: { role: Role }) {
   const { t, language } = useLanguage();
+  const navigate = useNavigate();
+
+  const initialPrompt =
+    language === "bn"
+      ? "আপনার পছন্দের সেবাটি নিচের বাটনে চাপ দিয়ে বেছে নিন। কথা বলতে মাইক্রোফোনে চাপুন।"
+      : "Choose a service using one of the buttons below. You can also speak using the microphone.";
+
   const [open, setOpen] = useState(false);
   const [stage, setStage] = useState<Stage>("menu");
   const [selected, setSelected] = useState<VoiceService | null>(null);
@@ -84,19 +101,18 @@ export function VoiceAssistant({ role }: { role: Role }) {
 
   const options = voiceMenus[role];
   const greeting = assistantGreeting[language];
+
   const spokenMenu = options
-    .map((option) =>
-      language === "bn"
-        ? option.spoken
-        : `${option.id}. ${t(option.label)}`,
-    )
-    .join("। ");
+    .map((option) => t(option.label))
+    .join(language === "bn" ? "। " : ". ");
 
   useEffect(() => {
     const speechWindow = window as SpeechWindow;
+
     setVoiceSupported(
       Boolean(
-        speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition,
+        speechWindow.SpeechRecognition ??
+          speechWindow.webkitSpeechRecognition,
       ),
     );
 
@@ -108,7 +124,10 @@ export function VoiceAssistant({ role }: { role: Role }) {
     window.speechSynthesis?.addEventListener("voiceschanged", loadVoices);
 
     return () => {
-      window.speechSynthesis?.removeEventListener("voiceschanged", loadVoices);
+      window.speechSynthesis?.removeEventListener(
+        "voiceschanged",
+        loadVoices,
+      );
       recognitionRef.current?.abort();
       window.speechSynthesis?.cancel();
     };
@@ -117,8 +136,15 @@ export function VoiceAssistant({ role }: { role: Role }) {
   useEffect(() => {
     window.speechSynthesis?.cancel();
     recognitionRef.current?.abort();
+
     setListening(false);
     setVoiceName("");
+    setError("");
+    setMessage(
+      language === "bn"
+        ? "আপনার পছন্দের সেবাটি নিচের বাটনে চাপ দিয়ে বেছে নিন। কথা বলতে মাইক্রোফোনে চাপুন।"
+        : "Choose a service using one of the buttons below. You can also speak using the microphone.",
+    );
   }, [language]);
 
   function stopSpeechAndListening() {
@@ -131,10 +157,15 @@ export function VoiceAssistant({ role }: { role: Role }) {
     if (!("speechSynthesis" in window)) return;
 
     window.speechSynthesis.cancel();
+
     const available = window.speechSynthesis.getVoices();
+
     const selectedVoice =
-      available.find((v) => v.name === voiceName && v.lang.startsWith(language)) ??
-      chooseClearVoice(available, language);
+      available.find(
+        (voice) =>
+          voice.name === voiceName &&
+          voice.lang.toLowerCase().startsWith(language),
+      ) ?? chooseClearVoice(available, language);
 
     if (language === "bn" && available.length > 0 && !selectedVoice) {
       setError(
@@ -144,11 +175,17 @@ export function VoiceAssistant({ role }: { role: Role }) {
     }
 
     const utterance = new SpeechSynthesisUtterance(text);
+
     utterance.lang = language === "bn" ? "bn-BD" : "en-GB";
+
     Object.assign(utterance, clearSpeechSettings);
-    if (selectedVoice) utterance.voice = selectedVoice;
+
+    if (selectedVoice) {
+      utterance.voice = selectedVoice;
+    }
 
     utteranceRef.current = utterance;
+
     utterance.onend = () => {
       utteranceRef.current = null;
     };
@@ -158,7 +195,7 @@ export function VoiceAssistant({ role }: { role: Role }) {
 
   function openAssistant() {
     setOpen(true);
-    speak(`${greeting} ${spokenMenu}।`);
+    speak(`${greeting} ${spokenMenu}`);
   }
 
   function closeAssistant() {
@@ -168,6 +205,7 @@ export function VoiceAssistant({ role }: { role: Role }) {
 
   function reset(speakMenu = true) {
     stopSpeechAndListening();
+
     setStage("menu");
     setSelected(null);
     setDistrict("");
@@ -176,16 +214,21 @@ export function VoiceAssistant({ role }: { role: Role }) {
     setTranscript("");
     setError("");
     setMessage(initialPrompt);
+
     if (speakMenu) {
-      speak(`${initialPrompt} ${spokenMenu}।`);
+      speak(`${initialPrompt} ${spokenMenu}`);
     }
   }
 
   function choose(choice: number) {
     const service = getVoiceService(role, choice);
+
     if (!service) {
       const reply =
-        "দুঃখিত, নম্বরটি বুঝতে পারিনি। এক, দুই, তিন, চার বা পাঁচ বলুন।";
+        language === "bn"
+          ? "দুঃখিত, এই সেবাটি পাওয়া যায়নি। আবার চেষ্টা করুন।"
+          : "Sorry, this service is unavailable. Please try again.";
+
       setError(reply);
       setMessage(reply);
       speak(reply);
@@ -193,19 +236,38 @@ export function VoiceAssistant({ role }: { role: Role }) {
     }
 
     stopSpeechAndListening();
+
     setSelected(service);
     setAnswer("");
     setError("");
 
+    const serviceLabel = t(service.label);
+
+    if (role === "farmer" && (choice === 1 || choice === 2)) {
+      const target = choice === 1 ? "/crop-reco" : "/price-advisor";
+
+      closeAssistant();
+      navigate(target);
+      return;
+    }
+
     if (service.needsDistrict) {
-      const prompt = `${service.label} বেছে নিয়েছেন। আপনার জেলা বলুন।`;
+      const prompt =
+        language === "bn"
+          ? `${serviceLabel} বেছে নিয়েছেন। আপনার জেলা বলুন।`
+          : `You selected ${serviceLabel}. Please tell me your district.`;
+
       setStage("district");
       setMessage(prompt);
       speak(prompt);
       return;
     }
 
-    const reply = `আপনি ${service.label} বেছে নিয়েছেন। এটি এখন একটি ডেমো। এই সেবার বিস্তারিত উত্তর পরে যুক্ত হবে।`;
+    const reply =
+      language === "bn"
+        ? `আপনি ${serviceLabel} বেছে নিয়েছেন। এটি এখন একটি ডেমো। এই সেবার বিস্তারিত উত্তর পরে যুক্ত হবে।`
+        : `You selected ${serviceLabel}. This is currently a demo. More details about this service will be available soon.`;
+
     setStage("done");
     setMessage(reply);
     speak(reply);
@@ -213,30 +275,46 @@ export function VoiceAssistant({ role }: { role: Role }) {
 
   function submitAnswer(value: string) {
     const clean = value.trim();
+
     if (!clean || !selected) return;
 
     stopSpeechAndListening();
+
     setAnswer("");
     setError("");
 
     if (stage === "district") {
       setDistrict(clean);
+
       if (selected.needsId) {
-        const prompt = "ধন্যবাদ। এখন আপনার আইডি বলুন।";
+        const prompt =
+          language === "bn"
+            ? "ধন্যবাদ। এখন আপনার আইডি বলুন।"
+            : "Thank you. Now please tell me your ID.";
+
         setStage("id");
         setMessage(prompt);
         speak(prompt);
       } else {
-        const reply = `ধন্যবাদ। আপনার জেলা ${clean} নোট করা হয়েছে। ${selected.label} সেবাটি পরবর্তী ধাপে চালু হবে।`;
+        const reply =
+          language === "bn"
+            ? `ধন্যবাদ। আপনার জেলা ${clean} নোট করা হয়েছে। ${t(selected.label)} সেবাটি পরবর্তী ধাপে চালু হবে।`
+            : `Thank you. Your district, ${clean}, has been noted. The ${t(selected.label)} service will be available in a future update.`;
+
         setStage("done");
         setMessage(reply);
         speak(reply);
       }
+
       return;
     }
 
     if (stage === "id") {
-      const reply = `ধন্যবাদ। জেলা ${district}, আইডি ${clean} নোট করা হয়েছে। ড্রাইভারের অবস্থান দেখার সেবাটি পরবর্তী ধাপে চালু হবে।`;
+      const reply =
+        language === "bn"
+          ? `ধন্যবাদ। জেলা ${district}, আইডি ${clean} নোট করা হয়েছে। ড্রাইভারের অবস্থান দেখার সেবাটি পরবর্তী ধাপে চালু হবে।`
+          : `Thank you. District: ${district}. ID: ${clean}. The driver location service will be available in a future update.`;
+
       setAccountId(clean);
       setStage("done");
       setMessage(reply);
@@ -244,25 +322,26 @@ export function VoiceAssistant({ role }: { role: Role }) {
     }
   }
 
-  function handleTranscript(text: string) {
-    setTranscript(text);
+  function handleTranscript(recognizedText: string) {
+    const clean = recognizedText.trim();
 
+    if (!clean) return;
+
+    // Preserve every successful recognition result.
+    setTranscript((previous) =>
+      previous ? `${previous}\n${clean}` : clean,
+    );
+
+    // Speech in the menu is transcription only.
+    // Menu choices are made exclusively by clicking buttons.
     if (stage === "menu") {
-      const choice = parseVoiceChoice(text);
-      if (choice === null) {
-        const reply =
-          "দুঃখিত, নম্বরটি বুঝতে পারিনি। এক থেকে পাঁচ-এর মধ্যে একটি নম্বর বলুন।";
-        setError(reply);
-        setMessage(reply);
-        speak(reply);
-      } else {
-        choose(choice);
-      }
+      setError("");
       return;
     }
 
+    // Voice input continues to work for district and ID.
     if (stage === "district" || stage === "id") {
-      submitAnswer(text);
+      submitAnswer(clean);
     }
   }
 
@@ -274,33 +353,85 @@ export function VoiceAssistant({ role }: { role: Role }) {
     }
 
     const speechWindow = window as SpeechWindow;
+
     const Recognition =
-      speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
+      speechWindow.SpeechRecognition ??
+      speechWindow.webkitSpeechRecognition;
 
     if (!Recognition) {
-      setError(
-        "এই ব্রাউজারে কণ্ঠস্বর শনাক্ত করা যায় না। নিচের নম্বর বা লেখার ঘর ব্যবহার করুন।",
-      );
+      const unsupportedMessage =
+        language === "bn"
+          ? "এই ব্রাউজারে কণ্ঠস্বর শনাক্ত করা যায় না। অনুগ্রহ করে লিখে উত্তর দিন।"
+          : "Speech recognition is not available in this browser. Please type your answer instead.";
+
+      setError(unsupportedMessage);
       return;
     }
 
     window.speechSynthesis?.cancel();
 
     const recognition = new Recognition();
+
     recognitionRef.current = recognition;
+
+    // Keep the existing language configuration.
     recognition.lang = language === "bn" ? "bn-BD" : "en-GB";
+
     recognition.interimResults = false;
     recognition.maxAlternatives = 1;
 
     recognition.onresult = (event) => {
-      const text = event.results[0]?.[0]?.transcript;
-      if (text) handleTranscript(text);
+      const recognizedText = event.results[0]?.[0]?.transcript;
+
+      if (recognizedText) {
+        handleTranscript(recognizedText);
+      }
     };
 
-    recognition.onerror = () => {
+    recognition.onerror = (event) => {
       setListening(false);
+
+      // A deliberate stop/cancellation is not a user-facing error.
+      if (event.error === "aborted") return;
+
+      const errorMessages: Record<
+        string,
+        { en: string; bn: string }
+      > = {
+        "no-speech": {
+          en: "I couldn't hear anything. Please speak again.",
+          bn: "আপনার কথা শুনতে পাইনি। আবার বলুন।",
+        },
+        "not-allowed": {
+          en: "Microphone permission was denied. Please allow microphone access.",
+          bn: "মাইক্রোফোন ব্যবহারের অনুমতি দিন।",
+        },
+        "audio-capture": {
+          en: "No microphone was detected. Please check your microphone.",
+          bn: "মাইক্রোফোন খুঁজে পাওয়া যায়নি। মাইক্রোফোন পরীক্ষা করুন।",
+        },
+        network: {
+          en: "Speech recognition could not connect to its service. Check your internet connection and try again.",
+          bn: "কণ্ঠস্বর শনাক্তকরণ সেবার সঙ্গে সংযোগ করা যায়নি। ইন্টারনেট পরীক্ষা করে আবার চেষ্টা করুন।",
+        },
+        "service-not-allowed": {
+          en: "Speech recognition is unavailable right now. Please try again later.",
+          bn: "কণ্ঠস্বর শনাক্তকরণ এখন উপলব্ধ নয়। পরে চেষ্টা করুন।",
+        },
+        "language-not-supported": {
+          en: "This speech recognition language is not supported by your browser.",
+          bn: "আপনার ব্রাউজারে এই ভাষার কণ্ঠস্বর শনাক্তকরণ সমর্থিত নয়।",
+        },
+      };
+
+      const selectedError =
+        errorMessages[event.error] ?? {
+          en: `Speech recognition failed (${event.error}). Please try again.`,
+          bn: `কণ্ঠস্বর শনাক্ত করতে সমস্যা হয়েছে (${event.error})। আবার চেষ্টা করুন।`,
+        };
+
       setError(
-        "আপনার কথা শুনতে সমস্যা হয়েছে। আবার চেষ্টা করুন বা নিচের নম্বর ব্যবহার করুন।",
+        language === "bn" ? selectedError.bn : selectedError.en,
       );
     };
 
@@ -309,13 +440,18 @@ export function VoiceAssistant({ role }: { role: Role }) {
     };
 
     setError("");
-    setTranscript("");
 
     try {
       recognition.start();
       setListening(true);
     } catch {
-      setError("মাইক্রোফোন চালু করা যায়নি। অনুমতি দিয়ে আবার চেষ্টা করুন।");
+      setListening(false);
+
+      setError(
+        language === "bn"
+          ? "মাইক্রোফোন চালু করা যায়নি। অনুমতি দিয়ে আবার চেষ্টা করুন।"
+          : "Could not start the microphone. Check its permission and try again.",
+      );
     }
   }
 
@@ -336,6 +472,7 @@ export function VoiceAssistant({ role }: { role: Role }) {
         <span className="block size-10 overflow-hidden rounded-full">
           <FarmerAvatar large />
         </span>
+
         <span className="font-bengali text-sm font-semibold text-primary">
           সহচরী
         </span>
@@ -350,17 +487,20 @@ export function VoiceAssistant({ role }: { role: Role }) {
     >
       <header className="flex items-center gap-3 border-b bg-secondary/50 p-4">
         <FarmerAvatar />
+
         <div className="min-w-0 flex-1">
           <h2 className="font-display text-xl font-semibold">
             {t("সহচরী বার্তালাপ")}
           </h2>
+
           <p className="flex items-center gap-1 text-xs text-muted-foreground">
             <Volume2 className="size-3.5" />
-            {t("বাংলায় বলুন · ")}
+            {language === "bn" ? "বাংলায় বলুন · " : "Speak in English · "}
             {roleNames[role]}
-            {t(" সেবা")}
+            {language === "bn" ? " সেবা" : " service"}
           </p>
         </div>
+
         <Button
           variant="ghost"
           size="icon"
@@ -391,7 +531,11 @@ export function VoiceAssistant({ role }: { role: Role }) {
                 <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground">
                   {bengaliNumbers[option.id]}
                 </span>
-                <span className="flex-1">{t(option.label)}</span>
+
+                <span className="flex-1">
+                  {t(option.label)}
+                </span>
+
                 <Mic className="size-4 shrink-0 text-muted-foreground" />
               </button>
             ))}
@@ -401,27 +545,48 @@ export function VoiceAssistant({ role }: { role: Role }) {
         {(stage === "district" || stage === "id") && (
           <form onSubmit={handleAnswerSubmit} className="space-y-2">
             <label className="block text-xs font-medium">
-              {t(stage === "district" ? "আপনার জেলা" : "আপনার আইডি")}
+              {language === "bn"
+                ? stage === "district"
+                  ? "আপনার জেলা"
+                  : "আপনার আইডি"
+                : stage === "district"
+                  ? "Your district"
+                  : "Your ID"}
             </label>
+
             <div className="flex gap-2">
               <input
                 autoFocus
                 value={answer}
                 onChange={(event) => setAnswer(event.target.value)}
-                aria-label={t(
-                  stage === "district" ? "আপনার জেলা" : "আপনার আইডি",
-                )}
-                placeholder={t(
-                  stage === "district" ? "যেমন: বগুড়া" : "যেমন: F001",
-                )}
+                aria-label={
+                  stage === "district" ? "Your district" : "Your ID"
+                }
+                placeholder={
+                  language === "bn"
+                    ? stage === "district"
+                      ? "যেমন: বগুড়া"
+                      : "যেমন: F001"
+                    : stage === "district"
+                      ? "Example: Bogura"
+                      : "Example: F001"
+                }
                 className={field}
               />
-              <Button type="submit" size="icon" aria-label={t("উত্তর পাঠান")}>
+
+              <Button
+                type="submit"
+                size="icon"
+                aria-label={t("উত্তর পাঠান")}
+              >
                 <Send />
               </Button>
             </div>
+
             <p className="text-xs text-muted-foreground">
-              {t("বলতে মাইক্রোফোনে চাপুন, অথবা লিখে পাঠান।")}
+              {language === "bn"
+                ? "বলতে মাইক্রোফোনে চাপুন, অথবা লিখে পাঠান।"
+                : "Press the microphone to speak, or type your answer."}
             </p>
           </form>
         )}
@@ -438,22 +603,26 @@ export function VoiceAssistant({ role }: { role: Role }) {
         )}
 
         {transcript && (
-          <p className="rounded bg-secondary/50 p-2 text-xs text-secondary-foreground">
-            <b>{t("আপনি বলেছেন:")}</b> {transcript}
-          </p>
+          <div className="whitespace-pre-line rounded bg-secondary/50 p-3 text-xs leading-relaxed text-secondary-foreground">
+            <b>
+              {language === "bn" ? "আপনি বলেছেন:" : "You said:"}
+            </b>
+            {"\n"}
+            {transcript}
+          </div>
         )}
 
         {error && (
           <p role="alert" className="text-xs text-destructive">
-            {t(error)}
+            {error}
           </p>
         )}
 
         {accountId && stage === "done" && (
           <p className="text-xs text-muted-foreground">
-            {t("জেলা: ")}
+            {language === "bn" ? "জেলা: " : "District: "}
             {district}
-            {t(" · আইডি: ")}
+            {language === "bn" ? " · আইডি: " : " · ID: "}
             {accountId}
           </p>
         )}
@@ -462,18 +631,24 @@ export function VoiceAssistant({ role }: { role: Role }) {
       <footer className="space-y-2 border-t p-4">
         <label className="block text-xs text-muted-foreground">
           {t("Voice")}
+
           <select
             aria-label={t("Voice")}
             value={voiceName}
-            onChange={(e) => setVoiceName(e.target.value)}
+            onChange={(event) => setVoiceName(event.target.value)}
             className="map-select mt-1"
           >
-            <option value="">{t("Best available voice")}</option>
+            <option value="">
+              {t("Best available voice")}
+            </option>
+
             {voices
-              .filter((v) => v.lang.startsWith(language))
-              .map((v) => (
-                <option key={v.name} value={v.name}>
-                  {v.name}
+              .filter((voice) =>
+                voice.lang.toLowerCase().startsWith(language),
+              )
+              .map((voice) => (
+                <option key={voice.name} value={voice.name}>
+                  {voice.name}
                 </option>
               ))}
           </select>
@@ -486,17 +661,24 @@ export function VoiceAssistant({ role }: { role: Role }) {
           disabled={!voiceSupported || stage === "done"}
         >
           {listening ? <Square /> : <Mic />}
-          {t(
-            listening
+
+          {language === "bn"
+            ? listening
               ? "শুনছি… থামাতে চাপুন"
               : voiceSupported
                 ? "বলতে মাইক্রোফোনে চাপুন"
-                : "কণ্ঠস্বর এই ব্রাউজারে নেই",
-          )}
+                : "কণ্ঠস্বর এই ব্রাউজারে নেই"
+            : listening
+              ? "Listening… Press to stop"
+              : voiceSupported
+                ? "Press microphone to speak"
+                : "Speech recognition unavailable"}
         </Button>
 
         <p className="mt-2 text-center text-[11px] text-muted-foreground">
-          {t("ডেমো সহচরী · নম্বর বলুন বা চাপুন · কোনো তথ্য সংরক্ষণ হয় না")}
+          {language === "bn"
+            ? "ডেমো সহচরী · সেবা বাটনে চাপুন · কথা বলতে মাইক্রোফোনে চাপুন"
+            : "Biponi Assistant · Select a service · Press the microphone to speak"}
         </p>
       </footer>
     </section>

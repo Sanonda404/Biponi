@@ -1,49 +1,41 @@
-// Role-aware navigation: one definition drives the desktop sidebar, the mobile bottom bar and
-// the "More" sheet, so the three never disagree. Pure data and pure functions (tested).
-//
-// Organisation (decided from the routes and how each role works day to day):
-// - Farmers sell: their dashboard, listings, offers and orders are one tap away; group selling,
-//   buy posts, crops, samples and crop intelligence are secondary. "New listing" is the contextual action.
-// - Buyers shop: the marketplace first, then offers, orders and delivery tracking.
-// - Drivers work: the jobs board, open requests, their offers and history, all on one page
-//   (/?jobs=...), so a delivery is never more than one tap away.
-// - Farmers and drivers: the wallet (earnings, withdrawals, cash on delivery); buyers: payments.
-// - Admins: the review queue and the finance console.
 import {
   ClipboardList,
-  FlaskConical,
   Handshake,
   History,
-  Inbox,
   Landmark,
   LayoutDashboard,
   MapPinned,
   MessagesSquare,
   Package,
-  Receipt,
   Route,
-  Settings,
   ShieldCheck,
   ShoppingBasket,
   Sprout,
-  Star,
   Truck,
-  Users,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
 
 export type NavRole = "farmer" | "buyer" | "driver" | "admin";
 
+export interface SubNavItem {
+  to: string;
+  label: string;
+  /** Extra path prefixes that keep this sub-tab highlighted. */
+  matchPrefixes?: string[];
+}
+
 export interface NavItem {
   id: string;
   to: string;
   label: string;
-  /** Shorter label for the bottom bar. */
-  short?: string;
+  /** Short 1-word label for the text-only mobile bottom bar. */
+  short: string;
   icon: LucideIcon;
   /** Shows the count of offers and messages waiting (buyers and farmers). */
   badge?: "trade";
+  /** Sub-options rendered in the top bar when this section is active. */
+  subItems?: SubNavItem[];
 }
 
 export interface NavGroup {
@@ -55,15 +47,11 @@ export interface RoleNav {
   role: NavRole;
   menuLabel: string;
   groups: NavGroup[];
-  /** Ids shown in the mobile bottom bar (at most four; everything else is under "More"). */
+  /** Exactly 4 ids shown as text-only tabs in the mobile bottom bar (no "More" button). */
   bottom: string[];
   /** The role's main contextual action, shown in the top bar. */
   action?: { id: "new-listing"; label: string };
 }
-
-const intelligence: NavItem = { id: "intelligence", to: "/agricultural-intelligence", label: "Crop intelligence", short: "Insights", icon: MapPinned };
-const reputation: NavItem = { id: "reputation", to: "/reputation", label: "Reviews & reputation", short: "Reviews", icon: Star };
-const account: NavItem = { id: "account", to: "/account", label: "Account settings", short: "Account", icon: Settings };
 
 const NAV: Record<NavRole, RoleNav> = {
   farmer: {
@@ -71,88 +59,189 @@ const NAV: Record<NavRole, RoleNav> = {
     menuLabel: "Farmer menu",
     groups: [
       {
-        label: "Farm",
+        label: "My Farm",
         items: [
-          { id: "home", to: "/", label: "Dashboard", short: "Home", icon: LayoutDashboard },
-          { id: "listings", to: "/listings", label: "My listings", short: "Listings", icon: Package },
-          { id: "negotiations", to: "/negotiations", label: "Offers & messages", short: "Offers", icon: MessagesSquare, badge: "trade" },
-          { id: "orders", to: "/orders", label: "Orders", icon: Handshake },
-          { id: "deliveries", to: "/deliveries", label: "Deliveries", icon: Truck },
-          { id: "wallet", to: "/wallet", label: "Wallet", icon: Wallet },
+          {
+            id: "home",
+            to: "/",
+            label: "Home",
+            short: "Home",
+            icon: LayoutDashboard,
+            subItems: [
+              { to: "/", label: "Overview" },
+              { to: "/wallet", label: "Wallet" },
+              { to: "/reputation", label: "My Badge" },
+            ],
+          },
+          {
+            id: "sell",
+            to: "/listings",
+            label: "Sell Crops",
+            short: "Sell",
+            icon: Package,
+            subItems: [
+              { to: "/listings", label: "My Posts" },
+              { to: "/buy-demands/eligible", label: "Buyer Demands", matchPrefixes: ["/buy-demands"] },
+              { to: "/group-deals", label: "Group Selling" },
+            ],
+          },
+          {
+            id: "orders",
+            to: "/negotiations",
+            label: "Orders & Offers",
+            short: "Orders",
+            icon: Handshake,
+            badge: "trade",
+            subItems: [
+              { to: "/negotiations", label: "Offers & Chats" },
+              { to: "/orders", label: "Orders" },
+              { to: "/deliveries", label: "Deliveries" },
+              { to: "/samples", label: "Samples" },
+            ],
+          },
+          {
+            id: "crops",
+            to: "/crops",
+            label: "My Crops & Market",
+            short: "Crops",
+            icon: Sprout,
+            subItems: [
+              { to: "/crops", label: "My Crops" },
+              { to: "/marketplace", label: "Marketplace" },
+              { to: "/crop-reco", label: "Best Crops" },
+              { to: "/price-advisor", label: "Future Prices" },
+              { to: "/crop-map", label: "Crop Map", matchPrefixes: ["/agricultural-intelligence"] },
+            ],
+          },
         ],
       },
-      {
-        label: "Grow & sell",
-        items: [
-          { id: "buy-posts", to: "/buy-demands/eligible", label: "Buyer Demands", short: "Demands", icon: ClipboardList },
-          { id: "my-crops", to: "/crops", label: "My crops", short: "Crops", icon: Sprout },
-          { id: "groups", to: "/group-deals", label: "Group selling", short: "Groups", icon: Users },
-          { id: "samples", to: "/samples", label: "Samples", icon: FlaskConical },
-          intelligence,
-        ],
-      },
-      { label: "You", items: [reputation, account] },
     ],
-    bottom: ["home", "listings", "negotiations", "orders"],
-    action: { id: "new-listing", label: "New listing" },
+    bottom: ["home", "sell", "orders", "crops"],
+    action: { id: "new-listing", label: "Post a crop" },
   },
+
   buyer: {
     role: "buyer",
     menuLabel: "Buyer menu",
     groups: [
       {
-        label: "Shop",
+        label: "Buy & Track",
         items: [
-          { id: "home", to: "/", label: "Marketplace", short: "Market", icon: ShoppingBasket },
-          { id: "buy-posts", to: "/buy-requests", label: "Bulk Demands", short: "Demands", icon: ClipboardList },
-          { id: "groups", to: "/group-deals", label: "Group buying", short: "Groups", icon: Users },
-          intelligence,
+          {
+            id: "buy",
+            to: "/",
+            label: "Buy Crops",
+            short: "Buy",
+            icon: ShoppingBasket,
+            subItems: [
+              { to: "/", label: "Marketplace" },
+              { to: "/buy-requests", label: "Bulk Demands" },
+              { to: "/group-deals", label: "Group Buying" },
+            ],
+          },
+          {
+            id: "offers",
+            to: "/negotiations",
+            label: "Offers & Chats",
+            short: "Offers",
+            icon: MessagesSquare,
+            badge: "trade",
+            subItems: [
+              { to: "/negotiations", label: "Offers & Chats" },
+              { to: "/samples", label: "Samples" },
+            ],
+          },
+          {
+            id: "orders",
+            to: "/orders",
+            label: "Orders & Delivery",
+            short: "Orders",
+            icon: Truck,
+            subItems: [
+              { to: "/orders", label: "My Orders" },
+              { to: "/deliveries", label: "Deliveries" },
+              { to: "/payments", label: "Payments" },
+            ],
+          },
+          {
+            id: "insights",
+            to: "/agricultural-intelligence",
+            label: "Prices & Badge",
+            short: "Prices",
+            icon: MapPinned,
+            subItems: [
+              { to: "/agricultural-intelligence", label: "Crop Prices & Map", matchPrefixes: ["/price-advisor", "/crop-map"] },
+              { to: "/reputation", label: "My Badge" },
+            ],
+          },
         ],
       },
-      {
-        label: "My trades",
-        items: [
-          { id: "negotiations", to: "/negotiations", label: "Offers & messages", short: "Offers", icon: MessagesSquare, badge: "trade" },
-          { id: "orders", to: "/orders", label: "Orders", icon: Handshake },
-          { id: "payments", to: "/payments", label: "Payments", icon: Receipt },
-          { id: "deliveries", to: "/deliveries", label: "Delivery tracking", short: "Deliveries", icon: Truck },
-          { id: "samples", to: "/samples", label: "Samples", icon: FlaskConical },
-        ],
-      },
-      { label: "You", items: [reputation, account] },
     ],
-    bottom: ["home", "negotiations", "orders", "deliveries"],
+    bottom: ["buy", "offers", "orders", "insights"],
   },
+
   driver: {
     role: "driver",
     menuLabel: "Driver menu",
     groups: [
       {
-        label: "Work",
+        label: "Deliveries",
         items: [
-          { id: "home", to: "/", label: "My deliveries", short: "Jobs", icon: Route },
-          { id: "requests", to: "/?jobs=requests", label: "Available requests", short: "Requests", icon: Inbox },
-          { id: "offers", to: "/?jobs=offers", label: "My offers", short: "Offers", icon: ClipboardList },
-          { id: "history", to: "/?jobs=completed", label: "Delivery history", short: "History", icon: History },
-          { id: "wallet", to: "/wallet", label: "Earnings & wallet", short: "Wallet", icon: Wallet },
+          {
+            id: "active",
+            to: "/",
+            label: "Active Trips",
+            short: "Active",
+            icon: Route,
+          },
+          {
+            id: "jobs",
+            to: "/?jobs=requests",
+            label: "Find Jobs",
+            short: "Jobs",
+            icon: ClipboardList,
+            subItems: [
+              { to: "/?jobs=requests", label: "Available Jobs" },
+              { to: "/?jobs=offers", label: "My Offers" },
+            ],
+          },
+          {
+            id: "history",
+            to: "/?jobs=completed",
+            label: "Trip History",
+            short: "History",
+            icon: History,
+          },
+          {
+            id: "earnings",
+            to: "/wallet",
+            label: "Earnings & Badge",
+            short: "Earnings",
+            icon: Wallet,
+            subItems: [
+              { to: "/wallet", label: "Wallet" },
+              { to: "/reputation", label: "My Badge" },
+            ],
+          },
         ],
       },
-      { label: "Explore", items: [intelligence] },
-      { label: "You", items: [reputation, account] },
     ],
-    bottom: ["home", "requests", "offers", "history"],
+    bottom: ["active", "jobs", "history", "earnings"],
   },
+
   admin: {
     role: "admin",
     menuLabel: "Admin menu",
     groups: [
       {
         label: "Moderation",
-        items: [{ id: "reviews", to: "/admin/reviews", label: "Review moderation", short: "Reviews", icon: ShieldCheck }],
+        items: [
+          { id: "reviews", to: "/admin/reviews", label: "Review moderation", short: "Reviews", icon: ShieldCheck },
+        ],
       },
       {
         label: "Money",
-        items: [{ id: "finance", to: "/admin/finance", label: "Finance", icon: Landmark }],
+        items: [{ id: "finance", to: "/admin/finance", label: "Finance", short:"Finance", icon: Landmark }],
       },
     ],
     bottom: [],
@@ -169,14 +258,9 @@ export function allItems(nav: RoleNav): NavItem[] {
 
 export function bottomItems(nav: RoleNav): NavItem[] {
   const items = allItems(nav);
-  return nav.bottom.map((id) => items.find((item) => item.id === id)).filter((item): item is NavItem => !!item);
-}
-
-/** Everything that is not in the bottom bar, still grouped. */
-export function moreGroups(nav: RoleNav): NavGroup[] {
-  return nav.groups
-    .map((group) => ({ ...group, items: group.items.filter((item) => !nav.bottom.includes(item.id)) }))
-    .filter((group) => group.items.length > 0);
+  return nav.bottom
+    .map((id) => items.find((item) => item.id === id))
+    .filter((item): item is NavItem => !!item);
 }
 
 function splitTarget(to: string): { path: string; query: URLSearchParams } {
@@ -184,24 +268,59 @@ function splitTarget(to: string): { path: string; query: URLSearchParams } {
   return { path, query: new URLSearchParams(query) };
 }
 
-/**
- * The single nav item for this address: the deepest path match whose query parameters all
- * match (so /?jobs=requests wins over /), or null when the page is not in the menu.
- */
-export function activeItemId(nav: RoleNav, pathname: string, search: string): string | null {
+export function matchesRoute(
+  targetTo: string,
+  pathname: string,
+  search: string,
+  extraPrefixes: string[] = [],
+): number {
   const current = new URLSearchParams(search);
-  let best: { id: string; score: number } | null = null;
+  const { path, query } = splitTarget(targetTo);
+  const candidates = [path, ...extraPrefixes];
+
+  const matched = candidates.find((candidate) =>
+    candidate === "/"
+      ? pathname === "/"
+      : pathname === candidate || pathname.startsWith(`${candidate}/`),
+  );
+  if (!matched) return -1;
+
+  let queryMatches = true;
+  query.forEach((value, key) => {
+    if (current.get(key) !== value) queryMatches = false;
+  });
+  if (!queryMatches) return -1;
+
+  return matched.length * 10 + [...query.keys()].length;
+}
+
+/**
+ * Finds the active top-level section (checking both the item's main `to` and all of its
+ * `subItems` so clicking any sub-tab keeps the parent section highlighted).
+ */
+export function activeItem(nav: RoleNav, pathname: string, search: string): NavItem | null {
+  let best: { item: NavItem; score: number } | null = null;
+
   for (const item of allItems(nav)) {
-    const { path, query } = splitTarget(item.to);
-    const pathMatches = path === "/" ? pathname === "/" : pathname === path || pathname.startsWith(`${path}/`);
-    if (!pathMatches) continue;
-    let queryMatches = true;
-    query.forEach((value, key) => {
-      if (current.get(key) !== value) queryMatches = false;
-    });
-    if (!queryMatches) continue;
-    const score = path.length * 10 + [...query.keys()].length;
-    if (!best || score > best.score) best = { id: item.id, score };
+    const targets: { to: string; prefixes?: string[] }[] = [
+      { to: item.to },
+      ...(item.subItems ?? []).map((sub) => ({
+        to: sub.to,
+        prefixes: sub.matchPrefixes,
+      })),
+    ];
+
+    for (const target of targets) {
+      const score = matchesRoute(target.to, pathname, search, target.prefixes);
+      if (score >= 0 && (!best || score > best.score)) {
+        best = { item, score };
+      }
+    }
   }
-  return best?.id ?? null;
+
+  return best?.item ?? null;
+}
+
+export function activeItemId(nav: RoleNav, pathname: string, search: string): string | null {
+  return activeItem(nav, pathname, search)?.id ?? null;
 }

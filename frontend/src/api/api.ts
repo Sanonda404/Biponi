@@ -100,6 +100,7 @@ api.interceptors.request.use(async (config: RetriableRequestConfig) => {
   config.baseURL = API_BASE_URL;
 
   const user = auth.currentUser;
+  console.log(user)
   if (!user) {
     throw new ApiError(DEFAULT_MESSAGES.unauthenticated, 401, "unauthenticated");
   }

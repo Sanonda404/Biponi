@@ -22,7 +22,8 @@ from src.core.firebase import FirebaseConfigurationError, get_firebase_app
 from src.models.models import User as UserModel
 from src.schemas.enums import UserRole
 from src.schemas.user import BD_PHONE_PATTERN, FirebaseIdentity
-from src.services.user_services import resolve_user_from_claims
+from src.models.district_agents import DistrictAgent
+from src.services.user_services import resolve_user_from_claims, get_agent
 
 logger = logging.getLogger(__name__)
 
@@ -126,6 +127,18 @@ def get_current_user(
         )
     return user
 
+def get_current_agent(
+    identity: FirebaseIdentity = Depends(verify_firebase_token),
+    db: Session = Depends(get_db),
+) -> DistrictAgent:
+    """The registered Biponi user behind the verified token (403 if not registered yet)."""
+    agent = get_agent(db, identity)
+    if agent is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Registration required.",
+        )
+    return agent
 
 def require_roles(*roles: UserRole | str) -> Callable[..., UserModel]:
     """Dependency factory: allow only users whose role is one of `roles`.
@@ -145,3 +158,6 @@ def require_roles(*roles: UserRole | str) -> Callable[..., UserModel]:
         return user
 
     return role_dependency
+
+def require_admin():
+    pass

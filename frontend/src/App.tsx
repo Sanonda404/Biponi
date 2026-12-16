@@ -3,7 +3,15 @@ import { Routes, Route, Link, Navigate } from "react-router-dom";
 import { LanguageProvider } from "./components/language-context";
 import { ThemedToaster, ThemeProvider } from "./components/theme-provider";
 import { PageLoading } from "./components/intelligence/PageLoading";
-import { AdminAccess, EarnerAccess, GuestOnly, MarketplaceAccess, RegistrationOnly, TradeAccess, TransportAccess } from "./components/guard/auth-guards";
+import {
+  AdminAccess,
+  EarnerAccess,
+  GuestOnly,
+  MarketplaceAccess,
+  RegistrationOnly,
+  TradeAccess,
+  TransportAccess,
+} from "./components/guard/auth-guards";
 import { MarketplacePage } from "./pages/MarketPlacePage";
 import { LoginPage } from "./pages/LoginPage";
 import { RegisterPage } from "./pages/RegisterPage";
@@ -34,20 +42,47 @@ import { BuyRequestDetailPage } from "./pages/BuyRequestDetailPage";
 import { FarmerCropsPage } from "./pages/FarmerCropsPage";
 import { EligibleBuyRequestsPage } from "./pages/EligibleBuyRequestsPage";
 import { MyBuyRequestsPage } from "./pages/MyBuyRequestsPage";
+import CropRecommendationPage from "./pages/CropRecommendationPage";
+import PriceAdvisor from "./pages/PriceAdvisorPage";
+import { AgentOnly } from "./components/guard/AgentsOnly";
+import { AgentDashboardPage } from "./pages/agent/AgentDashboardPage";
+import { AgentFarmersPage } from "./pages/agent/AgentFarmersPage";
+import { AgentMessagesPage } from "./pages/agent/AgentMessagesPage";
+import { AgentReviewListingsPage } from "./pages/agent/AgentReviewListingPage";
 
 // Milestone 7: the moderation dashboard is only for moderators; load it on demand.
-const AdminReviewsPage = lazy(() => import("./pages/AdminReviewsPage").then((m) => ({ default: m.AdminReviewsPage })));
+const AdminReviewsPage = lazy(() =>
+  import("./pages/AdminReviewsPage").then((m) => ({
+    default: m.AdminReviewsPage,
+  })),
+);
 
 // Payments (migration 009): loaded on demand, like the other role-specific pages.
-const CheckoutPage = lazy(() => import("./pages/CheckoutPage").then((m) => ({ default: m.CheckoutPage })));
-const BkashReturnPage = lazy(() => import("./pages/BkashReturnPage").then((m) => ({ default: m.BkashReturnPage })));
-const PaymentsPage = lazy(() => import("./pages/PaymentsPage").then((m) => ({ default: m.PaymentsPage })));
-const WalletPage = lazy(() => import("./pages/WalletPage").then((m) => ({ default: m.WalletPage })));
-const AdminFinancePage = lazy(() => import("./pages/AdminFinancePage").then((m) => ({ default: m.AdminFinancePage })));
+const CheckoutPage = lazy(() =>
+  import("./pages/CheckoutPage").then((m) => ({ default: m.CheckoutPage })),
+);
+const BkashReturnPage = lazy(() =>
+  import("./pages/BkashReturnPage").then((m) => ({
+    default: m.BkashReturnPage,
+  })),
+);
+const PaymentsPage = lazy(() =>
+  import("./pages/PaymentsPage").then((m) => ({ default: m.PaymentsPage })),
+);
+const WalletPage = lazy(() =>
+  import("./pages/WalletPage").then((m) => ({ default: m.WalletPage })),
+);
+const AdminFinancePage = lazy(() =>
+  import("./pages/AdminFinancePage").then((m) => ({
+    default: m.AdminFinancePage,
+  })),
+);
 
 // Milestone 6: the maps and charts load only when the page is opened.
 const AgriculturalIntelligencePage = lazy(() =>
-  import("./pages/AgriculturalIntelligencePage").then((m) => ({ default: m.AgriculturalIntelligencePage })),
+  import("./pages/AgriculturalIntelligencePage").then((m) => ({
+    default: m.AgriculturalIntelligencePage,
+  })),
 );
 
 function NotFoundPage() {
@@ -71,114 +106,216 @@ function NotFoundPage() {
 export default function App() {
   return (
     <ThemeProvider>
-    <LanguageProvider>
-    <ViewModeProvider>
-      <ThemedToaster />
-      <Routes>
-        {/* Signed-out visitors only */}
-        <Route element={<GuestOnly />}>
-          <Route path="/login" element={<LoginPage />} />
-        </Route>
-        {/* Verified phone, no Biponi account yet */}
-        <Route element={<RegistrationOnly />}>
-          <Route path="/register" element={<RegisterPage />} />
-        </Route>
-        {/* Registered farmers, buyers and drivers; provides the marketplace state. Every page sits
+      <LanguageProvider>
+        <ViewModeProvider>
+          <ThemedToaster />
+          <Routes>
+            {/* Signed-out visitors only */}
+            <Route element={<GuestOnly />}>
+              <Route path="/login" element={<LoginPage />} />
+            </Route>
+
+            {/* District Agent portal (uses its own AgentNavbar) */}
+            <Route  element={<AgentOnly />}>
+              <Route path="/agent" element={<AgentDashboardPage />} />
+              <Route path="/agent/farmers" element={<AgentFarmersPage />} />
+              <Route path="/agent/listings" element={<AgentReviewListingsPage />} />
+              <Route path="/agent/messages" element={<AgentMessagesPage />} />
+              {/* No catch-all here: it would outrank the not-found page below for everyone.
+                  Signed-in agents who open a marketplace page are sent to /agent by MarketplaceAccess. */}
+            </Route>
+
+            {/* Verified phone, no Biponi account yet */}
+            <Route element={<RegistrationOnly />}>
+              <Route path="/register" element={<RegisterPage />} />
+            </Route>
+            {/* Registered farmers, buyers and drivers; provides the marketplace state. Every page sits
             inside one persistent app shell (role-aware navigation, page transitions). */}
-        <Route element={<MarketplaceAccess />}>
-          <Route element={<AppLayout />}>
-            <Route path="/" element={<MarketplacePage />} />
-            {/* Milestone 6: real data replaces the demo crop map; old links land on the new page */}
-            <Route
-              path="/agricultural-intelligence"
-              element={
-                <Suspense fallback={<PageLoading />}>
-                  <AgriculturalIntelligencePage />
-                </Suspense>
-              }
-            />
-            <Route path="/crop-map" element={<Navigate to="/agricultural-intelligence" replace />} />
-            <Route path="/account" element={<AccountSettingsPage />} />
-            {/* Milestone 7: own reputation and single reviews (farmers, buyers and drivers; the backend checks each review) */}
-            <Route path="/reputation" element={<ReputationPage />} />
-            <Route path="/reviews/:reviewId" element={<ReviewPage />} />
-            {/* Shared by buyers and farmers: each sees only their own records (enforced by the backend) */}
-            <Route element={<TradeAccess />}>
-              {/* Buyers: the listing with offer, sample and order actions. Farmers: their own
+            <Route element={<MarketplaceAccess />}>
+              {/* Farmer AI services */}
+              <Route element={<AppLayout />}>
+                <Route path="/" element={<MarketplacePage />} />
+                {/* Milestone 6: real data replaces the demo crop map; old links land on the new page */}
+                <Route
+                  path="/agricultural-intelligence"
+                  element={
+                    <Suspense fallback={<PageLoading />}>
+                      <AgriculturalIntelligencePage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/crop-map"
+                  element={<Navigate to="/agricultural-intelligence" replace />}
+                />
+                <Route path="/account" element={<AccountSettingsPage />} />
+                {/* Milestone 7: own reputation and single reviews (farmers, buyers and drivers; the backend checks each review) */}
+                <Route path="/reputation" element={<ReputationPage />} />
+                <Route path="/reviews/:reviewId" element={<ReviewPage />} />
+                {/* Shared by buyers and farmers: each sees only their own records (enforced by the backend) */}
+                <Route element={<TradeAccess />}>
+                  {/* Buyers: the listing with offer, sample and order actions. Farmers: their own
                   listing's earnings, orders and negotiations (others' listings answer not found). */}
-              <Route path="/listings/:listingId" element={<ListingDetailPage />} />
-              <Route path="/negotiations" element={<NegotiationsPage />} />
-              <Route path="/orders" element={<OrdersPage />} />
-              <Route path="/negotiations/:threadId" element={<NegotiationPage />} />
-              <Route path="/orders/:orderId" element={<OrderPage />} />
-              {/* Payments: the backend allows buyers only (checkout, bKash return, payment list). */}
-              <Route path="/orders/:orderId/checkout" element={<Suspense fallback={<PageLoading />}><CheckoutPage /></Suspense>} />
-              <Route path="/payments/bkash/return" element={<Suspense fallback={<PageLoading />}><BkashReturnPage /></Suspense>} />
-              <Route path="/payments" element={<Suspense fallback={<PageLoading />}><PaymentsPage /></Suspense>} />
-              <Route path="/deliveries" element={<DeliveriesPage />} />
-              <Route path="/group-deals" element={<GroupDealsPage />} />
-              {/* One selling or buying group (notifications link here); the backend checks access */}
-              <Route path="/group-deals/:mode/:groupId" element={<GroupDealDetailPage />} />
-              <Route path="/buy-requests/:requestId" element={<BuyRequestDetailPage></BuyRequestDetailPage>}></Route>
+                  <Route
+                    path="/listings/:listingId"
+                    element={<ListingDetailPage />}
+                  />
+                  <Route path="/negotiations" element={<NegotiationsPage />} />
+                  <Route path="/orders" element={<OrdersPage />} />
+                  <Route
+                    path="/negotiations/:threadId"
+                    element={<NegotiationPage />}
+                  />
+                  <Route path="/orders/:orderId" element={<OrderPage />} />
+                  {/* Payments: the backend allows buyers only (checkout, bKash return, payment list). */}
+                  <Route
+                    path="/orders/:orderId/checkout"
+                    element={
+                      <Suspense fallback={<PageLoading />}>
+                        <CheckoutPage />
+                      </Suspense>
+                    }
+                  />
+                  <Route
+                    path="/payments/bkash/return"
+                    element={
+                      <Suspense fallback={<PageLoading />}>
+                        <BkashReturnPage />
+                      </Suspense>
+                    }
+                  />
+                  <Route
+                    path="/payments"
+                    element={
+                      <Suspense fallback={<PageLoading />}>
+                        <PaymentsPage />
+                      </Suspense>
+                    }
+                  />
+                  <Route path="/deliveries" element={<DeliveriesPage />} />
+                  <Route path="/group-deals" element={<GroupDealsPage />} />
+                  {/* One selling or buying group (notifications link here); the backend checks access */}
+                  <Route
+                    path="/group-deals/:mode/:groupId"
+                    element={<GroupDealDetailPage />}
+                  />
+                  <Route
+                    path="/buy-requests/:requestId"
+                    element={<BuyRequestDetailPage></BuyRequestDetailPage>}
+                  ></Route>
+                </Route>
+                {/* Deliveries (Milestone 5): buyers, farmers and drivers; the backend checks each job */}
+                <Route element={<TransportAccess />}>
+                  <Route
+                    path="/transport/:jobId"
+                    element={<TransportJobPage />}
+                  />
+                  <Route path="/samples" element={<SamplesPage />} />
+                </Route>
+                {/* Wallet: farmers and drivers (earnings, withdrawals, cash on delivery) */}
+                <Route element={<EarnerAccess />}>
+                  <Route
+                    path="/wallet"
+                    element={
+                      <Suspense fallback={<PageLoading />}>
+                        <WalletPage />
+                      </Suspense>
+                    }
+                  />
+                </Route>
+                {/* Farmers only (others go home) */}
+                <Route
+                  path="/farmer-dashboard"
+                  element={
+                    <FarmersOnly>
+                      <FarmerDashboardPage />
+                    </FarmersOnly>
+                  }
+                />
+                <Route
+                  path="/listings"
+                  element={
+                    <FarmersOnly>
+                      <ListingsPage />
+                    </FarmersOnly>
+                  }
+                />
+                <Route
+                  path="/crops"
+                  element={
+                    <FarmersOnly>
+                      <FarmerCropsPage />
+                    </FarmersOnly>
+                  }
+                ></Route>
+                <Route
+                  path="/buy-demands/eligible"
+                  element={
+                    <FarmersOnly>
+                      <EligibleBuyRequestsPage />
+                    </FarmersOnly>
+                  }
+                ></Route>
+                {/* Older links (in-page buttons, DashboardNavbar defaults) still use these paths:
+                    send them to the pages that exist instead of a missing page. */}
+                <Route path="/buy-requests/eligible" element={<Navigate to="/buy-demands/eligible" replace />} />
+                <Route path="/buy-requests/eligibles" element={<Navigate to="/buy-demands/eligible" replace />} />
+                <Route path="/farmer-crops" element={<Navigate to="/crops" replace />} />
+                <Route
+                  path="/crop-reco"
+                  element={
+                    <FarmersOnly>
+                      <CropRecommendationPage />
+                    </FarmersOnly>
+                  }
+                />
+
+                <Route
+                  path="/price-advisor"
+                  element={
+                    <FarmersOnly>
+                      <PriceAdvisor />
+                    </FarmersOnly>
+                  }
+                />
+              </Route>
+              {/*Buyer's only*/}
+              <Route element={<BuyerOnly />}>
+                <Route
+                  path="/buy-requests/new"
+                  element={<CreateBuyRequestPage></CreateBuyRequestPage>}
+                ></Route>
+                <Route
+                  path="/buy-requests"
+                  element={<MyBuyRequestsPage></MyBuyRequestsPage>}
+                ></Route>
+              </Route>
             </Route>
-            {/* Deliveries (Milestone 5): buyers, farmers and drivers; the backend checks each job */}
-            <Route element={<TransportAccess />}>
-              <Route path="/transport/:jobId" element={<TransportJobPage />} />
-              <Route path="/samples" element={<SamplesPage />} />
+            {/* Milestone 7: review moderation (admin accounts only; the backend checks every request) */}
+            <Route element={<AdminAccess />}>
+              <Route element={<AppLayout />}>
+                <Route
+                  path="/admin/finance"
+                  element={
+                    <Suspense fallback={<PageLoading />}>
+                      <AdminFinancePage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/admin/reviews"
+                  element={
+                    <Suspense fallback={<PageLoading />}>
+                      <AdminReviewsPage />
+                    </Suspense>
+                  }
+                />
+              </Route>
             </Route>
-            {/* Wallet: farmers and drivers (earnings, withdrawals, cash on delivery) */}
-            <Route element={<EarnerAccess />}>
-              <Route path="/wallet" element={<Suspense fallback={<PageLoading />}><WalletPage /></Suspense>} />
-            </Route>
-            {/* Farmers only (others go home) */}
-            <Route
-              path="/farmer-dashboard" element={
-                <FarmersOnly>
-                  <FarmerDashboardPage />
-                </FarmersOnly>
-              }
-            />
-            <Route
-              path="/listings"
-              element={
-                <FarmersOnly>
-                  <ListingsPage />
-                </FarmersOnly>
-              }
-            />
-            <Route path="/crops" element={<FarmersOnly><FarmerCropsPage/></FarmersOnly>}></Route>
-            <Route path="/buy-demands/eligible" element={<FarmersOnly><EligibleBuyRequestsPage/></FarmersOnly>}></Route>
-            {/* Older links (in-page buttons, DashboardNavbar defaults) still use these paths:
-                send them to the pages that exist instead of a missing page. */}
-            <Route path="/buy-requests/eligible" element={<Navigate to="/buy-demands/eligible" replace />} />
-            <Route path="/buy-requests/eligibles" element={<Navigate to="/buy-demands/eligible" replace />} />
-            <Route path="/farmer-crops" element={<Navigate to="/crops" replace />} />
-          </Route>
-          {/*Buyer's only*/}
-          <Route element={<BuyerOnly/>}>
-            <Route path="/buy-requests/new" element={<CreateBuyRequestPage></CreateBuyRequestPage>}></Route>
-            {/* The buyer's own buy posts */}
-            <Route path="/buy-requests" element={<MyBuyRequestsPage></MyBuyRequestsPage>}></Route>
-          </Route>
-        </Route>
-        {/* Milestone 7: review moderation (admin accounts only; the backend checks every request) */}
-        <Route element={<AdminAccess />}>
-          <Route element={<AppLayout />}>
-            <Route path="/admin/finance" element={<Suspense fallback={<PageLoading />}><AdminFinancePage /></Suspense>} />
-            <Route
-              path="/admin/reviews"
-              element={
-                <Suspense fallback={<PageLoading />}>
-                  <AdminReviewsPage />
-                </Suspense>
-              }
-            />
-          </Route>
-        </Route>
-        <Route path="*" element={<NotFoundPage />} />
-      </Routes>
-    </ViewModeProvider>
-    </LanguageProvider>
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </ViewModeProvider>
+      </LanguageProvider>
     </ThemeProvider>
   );
 }

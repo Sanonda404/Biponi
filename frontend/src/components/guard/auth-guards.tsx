@@ -144,6 +144,10 @@ function MarketplaceShell() {
     setLanguage(preferred);
   }, [userId, preferred, remembered, setLanguage]);
 
+  if (state.status === "authenticated" && state.agent?.is_active) {
+    return <Navigate to="/agent" replace />;
+  }
+
   if (!user) return null;
   if (!account) {
     return (

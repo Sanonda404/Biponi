@@ -1,3 +1,4 @@
+import type { DistrictAgentProfile } from "../types/districtAgent";
 import { auth } from "./firebase";
 
 // ---------------------------------------------------------------------------
@@ -297,7 +298,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}, 
 export const authApi = {
   /** Verify the Firebase session with the backend; links an existing account by phone. */
   session: (signal?: AbortSignal) =>{
-    return apiRequest<SessionResponse>("/api/auth/session", { method: "POST", signal })},
+    return apiRequest<SessionResponse|DistrictAgentProfile>("/api/auth/session", { method: "POST", signal })},
   register: (body: RegisterRequest) =>
     apiRequest<AuthUserResponse>("/api/auth/register", { method: "POST", body }),
   me: () => apiRequest<AuthUserResponse>("/api/auth/me"),
