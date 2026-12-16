@@ -1,4 +1,5 @@
 import {
+  ClipboardCheck,
   ClipboardList,
   Handshake,
   History,
@@ -238,6 +239,8 @@ const NAV: Record<NavRole, RoleNav> = {
         label: "Moderation",
         items: [
           { id: "reviews", to: "/admin/reviews", label: "Review moderation", short: "Reviews", icon: ShieldCheck },
+          // Migration 011: new listings from districts without an agent wait for an admin.
+          { id: "listings", to: "/admin/listings", label: "Listing review", short: "Listings", icon: ClipboardCheck },
         ],
       },
       {

@@ -5,6 +5,8 @@ import { Button } from "../../components/ui/button";
 import { useLanguage } from "../../components/language-context";
 import { districtAgentApi } from "../../api/districtAgentApi";
 import type { PendingListingItem } from "../../types/districtAgent";
+import { formatQuantity, perUnitLabel, unitOf } from "../../lib/units";
+import type { SellingUnit } from "../../lib/marketplace-types";
 
 export function AgentReviewListingsPage() {
   const { t, language } = useLanguage();
@@ -100,10 +102,11 @@ export function AgentReviewListingsPage() {
                         {upazila ? ` · ${upazila}` : ""}
                       </p>
                     </div>
+                    {/* The listing's own unit: a piece listing is never shown in kg. */}
                     <div className="text-right text-sm font-semibold">
-                      <p>{item.quantity_kg} kg</p>
+                      <p>{t(formatQuantity(item.quantity_kg, unitOf({ selling_unit: item.selling_unit as SellingUnit })))}</p>
                       <p className="text-xs text-muted-foreground">
-                        ৳{item.asking_price_per_kg} / kg
+                        ৳{item.asking_price_per_kg} {t(perUnitLabel(unitOf({ selling_unit: item.selling_unit as SellingUnit })))}
                       </p>
                     </div>
                   </div>

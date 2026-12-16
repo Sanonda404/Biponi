@@ -72,6 +72,12 @@ const PaymentsPage = lazy(() =>
 const WalletPage = lazy(() =>
   import("./pages/WalletPage").then((m) => ({ default: m.WalletPage })),
 );
+// Migration 011: administrators review new listings from districts without an agent.
+const AdminListingReviewPage = lazy(() =>
+  import("./pages/AdminListingReviewPage").then((m) => ({
+    default: m.AdminListingReviewPage,
+  })),
+);
 const AdminFinancePage = lazy(() =>
   import("./pages/AdminFinancePage").then((m) => ({
     default: m.AdminFinancePage,
@@ -307,6 +313,14 @@ export default function App() {
                   element={
                     <Suspense fallback={<PageLoading />}>
                       <AdminReviewsPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/admin/listings"
+                  element={
+                    <Suspense fallback={<PageLoading />}>
+                      <AdminListingReviewPage />
                     </Suspense>
                   }
                 />
