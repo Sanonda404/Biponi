@@ -5,7 +5,7 @@ Set BIPONI_PG_TEST_URL to a throwaway LOCAL database whose name ends in _test or
     BIPONI_PG_TEST_URL=postgresql://postgres@127.0.0.1:54329/biponi_it
 
 build_database() DROPS the public schema of that database and rebuilds it from the real
-migrations (000 to 010, in order), so the URL is checked before anything runs. Supabase is
+migrations (000 to 011, in order), so the URL is checked before anything runs. Supabase is
 never touched.
 
 Without PostGIS on the test server, geometry/geography columns become bytea holding
@@ -46,6 +46,8 @@ PAYMENTS_MIGRATION = MIGRATIONS / "009_payments_and_settlement.sql"
 PAYMENTS_ROLLBACK = MIGRATIONS / "009_payments_and_settlement_rollback.sql"
 BUY_REQUESTS_MIGRATION = MIGRATIONS / "010_buy_requests_and_bids.sql"
 BUY_REQUESTS_ROLLBACK = MIGRATIONS / "010_buy_requests_and_bids_rollback.sql"
+AGENTS_MIGRATION = MIGRATIONS / "011_district_agents_and_listing_review.sql"
+AGENTS_ROLLBACK = MIGRATIONS / "011_district_agents_and_listing_review_rollback.sql"
 # The tables migration 009 adds.
 PAYMENT_TABLES = frozenset({
     "finance_settings", "order_payments", "payment_events", "cod_collections", "refunds",
@@ -53,6 +55,8 @@ PAYMENT_TABLES = frozenset({
 })
 # The tables migration 010 adds (it also adds orders.bid_id).
 BUY_REQUEST_TABLES = frozenset({"farmer_crops", "buy_requests", "bids"})
+# The tables migration 011 adds (it also adds listings.reject_reason and listings.reviewed_at).
+AGENT_TABLES = frozenset({"district_agents", "farmer_messages"})
 
 requires_postgres = pytest.mark.skipif(not PG_URL, reason="BIPONI_PG_TEST_URL not set")
 
@@ -129,14 +133,16 @@ def build_database(
     apply_pickup_arrival_migration: bool | None = None,
     apply_payments_migration: bool | None = None,
     apply_buy_requests_migration: bool | None = None,
+    apply_agents_migration: bool | None = None,
 ) -> None:
     """Fresh schema: 000 initial schema, seed rows, then 001 (firebase_uid), 002 (trade),
     003 (listing description, selling unit, photo metadata), 004 (transport and delivery),
     005 (agricultural intelligence and live tracking), 006 (ratings, reviews and community
     trust), 007 (Group Deals and users.upazila_id), 008 (the "Arrived at pickup" delivery
-    milestone), 009 (payments, COD, ledger and payouts) and 010 (buy requests, bids, farmer crops
-    and orders.bid_id). Each of 003 to 007 follows the one before it unless told otherwise; 008
-    follows 007 only when 004 was applied; 009 follows 008; 010 follows 009."""
+    milestone), 009 (payments, COD, ledger and payouts) 010 (buy requests, bids, farmer crops
+    and orders.bid_id) and 011 (district agents, farmer messages, listing review). Each of 003
+    to 007 follows the one before it unless told otherwise; 008 follows 007 only when 004 was
+    applied; 009 follows 008; 010 follows 009; 011 follows 010."""
     assert_throwaway(engine.url.render_as_string(hide_password=False))
     raw = engine.raw_connection()
     try:
@@ -177,8 +183,11 @@ def build_database(
         payments = pickup_arrival if apply_payments_migration is None else apply_payments_migration
         if payments:
             conn.execute(PAYMENTS_MIGRATION.read_text(encoding="utf-8"))
-        if payments if apply_buy_requests_migration is None else apply_buy_requests_migration:
+        buy_requests = payments if apply_buy_requests_migration is None else apply_buy_requests_migration
+        if buy_requests:
             conn.execute(BUY_REQUESTS_MIGRATION.read_text(encoding="utf-8"))
+        if buy_requests if apply_agents_migration is None else apply_agents_migration:
+            conn.execute(AGENTS_MIGRATION.read_text(encoding="utf-8"))
     finally:
         _release(raw)
 
@@ -208,3 +217,39 @@ def _release(raw) -> None:
         conn.execute("ROLLBACK")
     conn.autocommit = False
     raw.close()
+
+
+# ---------------------------------------------------------------------------
+# migration 011: listing review
+# ---------------------------------------------------------------------------
+LISTING_REVIEWER_ID = "4a000000-0000-4000-8000-0000000000ad"
+LISTING_REVIEWER_PHONE = "+8801311000098"
+
+
+def add_listing_reviewer(engine: Engine) -> None:
+    """An administrator (Firebase uid "uid-admin", the "admin-token" of conftest) who can review
+    listings. Idempotent; run after build_database (firebase_uid arrives with migration 001)."""
+    from sqlalchemy import text
+
+    with engine.begin() as conn:
+        exists = conn.execute(text("SELECT 1 FROM users WHERE firebase_uid = 'uid-admin'")).first()
+        if exists is None:
+            conn.execute(
+                text("INSERT INTO users (user_id, phone, full_name, role, firebase_uid)"
+                     " VALUES (CAST(:id AS uuid), :phone, 'Listing Reviewer', 'admin', 'uid-admin')"),
+                {"id": LISTING_REVIEWER_ID, "phone": LISTING_REVIEWER_PHONE},
+            )
+
+
+def approve_listing(client, listing_id: str) -> dict:
+    """Since migration 011 a new listing from a farmer without a track record waits for review
+    (pending_review) and buyers cannot see it. Approve it the way an administrator does, through
+    the API (needs add_listing_reviewer first)."""
+    response = client.post(
+        f"/api/district-agents/admin/listings/{listing_id}/review",
+        json={"status": "active"},
+        headers={"Authorization": "Bearer admin-token"},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "active"
+    return response.json()

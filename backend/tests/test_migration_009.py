@@ -15,6 +15,8 @@ from sqlalchemy import inspect, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from tests.pg_support import (
+    AGENT_TABLES,
+    AGENTS_MIGRATION,
     BUY_REQUEST_TABLES,
     BUY_REQUESTS_MIGRATION,
     MIGRATIONS,
@@ -162,10 +164,12 @@ def test_startup_check_names_the_009_tables_until_it_runs(before_009):
     from src.core.schema_check import missing_schema
 
     tables, columns = missing_schema(before_009, Base.metadata)
-    # 010 follows 009, so its tables and orders.bid_id are missing as well.
-    assert set(tables) == PAYMENT_TABLES | BUY_REQUEST_TABLES and columns == {"orders": ["bid_id"]}
+    # 010 and 011 follow 009, so their tables and columns are missing as well.
+    later = {"listings": ["reject_reason", "reviewed_at"], "orders": ["bid_id"]}
+    assert set(tables) == PAYMENT_TABLES | BUY_REQUEST_TABLES | AGENT_TABLES and columns == later
     run_sql_file(before_009, PAYMENTS_MIGRATION)
     tables, columns = missing_schema(before_009, Base.metadata)
-    assert set(tables) == BUY_REQUEST_TABLES and columns == {"orders": ["bid_id"]}
+    assert set(tables) == BUY_REQUEST_TABLES | AGENT_TABLES and columns == later
     run_sql_file(before_009, BUY_REQUESTS_MIGRATION)
+    run_sql_file(before_009, AGENTS_MIGRATION)
     assert missing_schema(before_009, Base.metadata) == ([], {})

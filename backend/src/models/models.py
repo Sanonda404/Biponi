@@ -139,7 +139,9 @@ class User(Base):
     full_name: Mapped[str] = mapped_column(String(120))
     role: Mapped[UserRole] = mapped_column(pg_enum(UserRole))
     preferred_language: Mapped[Optional[Language]] = mapped_column(pg_enum(Language), server_default=text("'bn'"))
-    upazila_id: Mapped[int] = mapped_column(Integer, ForeignKey("upazilas.upazila_id", ondelete="SET NULL"))
+    # Registration requires it, but accounts older than migration 007 may have none: the
+    # column stays NULL-able (migration 007), so the model maps it NULL-able too.
+    upazila_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("upazilas.upazila_id", ondelete="SET NULL"), nullable=True)
     has_smartphone: Mapped[Optional[bool]] = mapped_column(Boolean, server_default=text("false"))
     union_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("unions.union_id", ondelete="SET NULL"))
     is_verified: Mapped[Optional[bool]] = mapped_column(Boolean, server_default=text("false"))
@@ -290,6 +292,11 @@ class Listing(Base):
         # migration 003 (it also adds ck_listings_piece_whole_numbers, PostgreSQL only)
         CheckConstraint("description IS NULL OR char_length(description) BETWEEN 1 AND 2000", name="ck_listings_description_length"),
         CheckConstraint("selling_unit IN ('kg', 'piece')", name="ck_listings_selling_unit"),
+        # migration 011: the district agent's listing review
+        CheckConstraint("reject_reason IS NULL OR char_length(reject_reason) BETWEEN 1 AND 1000",
+                        name="ck_listings_reject_reason"),
+        Index("ix_listings_pending_review", text("created_at DESC"),
+              postgresql_where=text("status = 'pending_review'"), sqlite_where=text("status = 'pending_review'")),
     )
 
     listing_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
