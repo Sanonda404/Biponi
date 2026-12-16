@@ -138,6 +138,12 @@ def get_current_agent(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Registration required.",
         )
+    if not agent.is_active:
+        # A deactivated agent keeps their Firebase sign-in but loses every agent action.
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Active district agent access required.",
+        )
     return agent
 
 def require_roles(*roles: UserRole | str) -> Callable[..., UserModel]:
@@ -159,5 +165,7 @@ def require_roles(*roles: UserRole | str) -> Callable[..., UserModel]:
 
     return role_dependency
 
-def require_admin():
-    pass
+
+# Administrators only (signed in, registered, role admin). This was an empty placeholder, which
+# left POST /api/district-agents/ (create an agent for any Firebase uid) open to anyone.
+require_admin = require_roles(UserRole.ADMIN)

@@ -19,7 +19,7 @@ from sqlalchemy import text
 from src.main import app
 from src.services.photo_storage import get_photo_storage
 from tests.conftest import BUYER_PHONE, FARMER_2_PHONE, FARMER_PHONE, bearer
-from tests.pg_support import build_database, requires_postgres
+from tests.pg_support import add_listing_reviewer, approve_listing, build_database, requires_postgres
 from tests.photo_support import SECRET, FakeStorage, jpeg, png, webp
 
 pytestmark = requires_postgres
@@ -71,6 +71,7 @@ def api(pg_engine, pg_client_factory):
     with pg_engine.begin() as conn:  # firebase_uid arrives with migration 001, after the seed
         conn.execute(text(f"UPDATE users SET firebase_uid = CASE user_id WHEN '{FARMER}' THEN 'uid-farmer'"
                           f" WHEN '{FARMER_2}' THEN 'uid-farmer-2' WHEN '{BUYER}' THEN 'uid-buyer' END"))
+    add_listing_reviewer(pg_engine)
     client, _ = pg_client_factory(pg_engine)
     return client, pg_engine
 
@@ -79,9 +80,15 @@ def call(client, method, path, token, **kwargs):
     return client.request(method, path, headers=bearer(token), **kwargs)
 
 
-def create(client, token=F, **body):
+def create(client, token=F, approve=True, **body):
+    """Create a listing as the farmer. These farmers have no track record, so since migration 011
+    it waits for review; by default it is then approved by an administrator (through the API) so
+    buyers can trade on it. The returned response is the create response (status pending_review)."""
     payload = {"crop_id": GUAVA, "quantity_kg": "300", "asking_price_per_kg": "30.00", "union_id": 1001, **body}
-    return call(client, "POST", "/api/farmer/listings", token, json=payload)
+    response = call(client, "POST", "/api/farmer/listings", token, json=payload)
+    if approve and response.status_code == 201:
+        approve_listing(client, response.json()["listing_id"])
+    return response
 
 
 def upload(client, listing_id, data, token=F, name="photo.jpg", ctype="image/jpeg"):
@@ -488,7 +495,9 @@ def test_dashboard_create_body_is_accepted(api):
     assert (listing["quantity_kg"], listing["available_qty_kg"], listing["asking_price_per_kg"]) == \
         ("300.00", "300.00", "30.50")
     assert listing["collection_point_id"] is None and listing["harvest_date"] == "2026-12-01"
-    assert listing["status"] == "active" and listing["created_at"] and listing["expires_at"]
+    # Migration 011: a farmer without a track record waits for review; buyers cannot see it yet.
+    assert listing["status"] == "pending_review" and listing["created_at"] and listing["expires_at"]
+    assert listing["reject_reason"] is None and listing["reviewed_at"] is None
     # and the Milestone 4 fields come with it
     assert (listing["selling_unit"], listing["description"], listing["photos"]) == ("kg", None, [])
     # created_via is no longer mapped (commit 15b348d), so only the owner and unit are checked.
@@ -496,7 +505,9 @@ def test_dashboard_create_body_is_accepted(api):
                          f" WHERE listing_id = '{listing['listing_id']}'")
     assert row == f"{FARMER}:kg"
 
-    # buyers find it straight away
+    assert call(client, "GET", "/api/listings", B, params={"q": "guava"}).json()["items"] == []
+    approve_listing(client, listing["listing_id"])
+    # buyers find it as soon as it is approved
     card, = call(client, "GET", "/api/listings", B, params={"q": "guava"}).json()["items"]
     assert card["listing_id"] == listing["listing_id"] and card["selling_unit"] == "kg"
     assert call(client, "GET", f"/api/listings/{listing['listing_id']}", B).status_code == 200
@@ -651,10 +662,18 @@ def test_end_to_end_farmer_and_buyer_workflow(api, storage):
                               f" WHERE listing_id = '{listing_id}'")
 
     # A. the farmer creates a listing (sold by the piece, with a description and a photo)
-    created = create(client, crop_id=CAULIFLOWER, selling_unit="piece", quantity_kg="100",
+    created = create(client, approve=False, crop_id=CAULIFLOWER, selling_unit="piece", quantity_kg="100",
                      asking_price_per_kg="35", description="বড় সাদা ফুলকপি। Large white heads.")
     assert created.status_code == 201, created.text
     listing_id = created.json()["listing_id"]
+    # A2. (migration 011) it waits for review: hidden from buyers, no offers, until it is approved
+    assert created.json()["status"] == "pending_review"
+    assert call(client, "GET", "/api/listings", B, params={"q": "cauliflower"}).json()["items"] == []
+    assert call(client, "GET", f"/api/listings/{listing_id}", B).status_code == 404
+    early = call(client, "POST", f"/api/listings/{listing_id}/negotiations", B,
+                 json={"price_per_kg": "30", "quantity_kg": "40"})
+    assert early.status_code in (404, 409), early.text
+    approve_listing(client, listing_id)
     assert upload(client, listing_id, jpeg(7)).status_code == 201
     # B. it persists: a fresh read and the farmer's list both have it
     again = call(client, "GET", f"/api/farmer/listings/{listing_id}", F).json()

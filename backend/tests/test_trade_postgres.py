@@ -23,7 +23,7 @@ from tests.conftest import (
     FARMER_PHONE,
     bearer,
 )
-from tests.pg_support import build_database, requires_postgres
+from tests.pg_support import add_listing_reviewer, approve_listing, build_database, requires_postgres
 
 pytestmark = requires_postgres
 
@@ -86,6 +86,7 @@ def trade(pg_engine, pg_client_factory):
             f" WHEN '{BUYER}' THEN 'uid-buyer' WHEN '{BUYER_2}' THEN 'uid-buyer-2'"
             f" WHEN '{BUYER_3}' THEN 'uid-buyer-3' WHEN '{DRIVER}' THEN 'uid-driver' END"
         ))
+    add_listing_reviewer(pg_engine)
     client, Session = pg_client_factory(pg_engine)
     return client, Session
 
@@ -642,12 +643,16 @@ def test_farmer_creates_edits_and_lists_listings(trade):
     assert response.status_code == 201, response.text
     created = response.json()
     assert (created["quantity_kg"], created["available_qty_kg"], created["committed_qty_kg"]) == ("300.00", "300.00", "0.00")
-    assert created["status"] == "active" and created["is_available"]
+    # Migration 011: a farmer without a track record waits for review, unseen by buyers.
+    assert created["status"] == "pending_review" and not created["is_available"]
     assert created["location"]["union"]["id"] == 1001  # the farmer's own union
     assert created["permissions"] == {"can_edit": True, "can_cancel": True}
     owner = sql(Session, "SELECT farmer_id::text FROM listings WHERE listing_id = :l", l=created["listing_id"])[0]
     assert tuple(owner) == (FARMER,)
-    # buyers can find it in the marketplace
+    assert call(client, "GET", f"/api/listings/{created['listing_id']}", B).status_code == 404
+    # once approved, buyers can find it in the marketplace
+    approve_listing(client, created["listing_id"])
+    assert call(client, "GET", f"/api/farmer/listings/{created['listing_id']}", F).json()["is_available"]
     assert call(client, "GET", f"/api/listings/{created['listing_id']}", B).status_code == 200
 
     mine = call(client, "GET", "/api/farmer/listings", F).json()
@@ -661,7 +666,8 @@ def test_farmer_creates_edits_and_lists_listings(trade):
     edited = call(client, "PATCH", f"/api/farmer/listings/{POTATO}", F,
                   json={"available_qty_kg": "100", "asking_price_per_kg": "27"}).json()
     assert (edited["quantity_kg"], edited["available_qty_kg"], edited["committed_qty_kg"]) == ("350.00", "100.00", "250.00")
-    assert (edited["asking_price_per_kg"], edited["grade"]) == ("27.00", None)
+    # origin/main dropped grade from the farmer listing response (it was always null: not mapped).
+    assert edited["asking_price_per_kg"] == "27.00" and "grade" not in edited
     assert call(client, "PATCH", f"/api/farmer/listings/{POTATO}", F, json={"grade": "B"}).status_code == 422
     assert edited["counts"]["confirmed_orders"] == 1
     assert_stock_invariant(Session)
@@ -776,6 +782,8 @@ def test_full_lifecycle(trade):
     listing = call(client, "POST", "/api/farmer/listings", F2,
                    json={"crop_id": 1, "quantity_kg": "800", "asking_price_per_kg": "30"}).json()
     lid = listing["listing_id"]
+    # 1b. (migration 011) an administrator approves it
+    approve_listing(client, lid)
     # 2. buyer discovers it in the marketplace
     found = call(client, "GET", "/api/listings?q=Potato", B).json()["items"]
     assert lid in [item["listing_id"] for item in found]
