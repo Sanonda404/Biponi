@@ -69,8 +69,11 @@ def test_driver_validation_errors_are_422_not_500(pg_engine, pg_client_factory):
 
 
 def test_database_without_migration_004_gives_a_clear_503_and_stores_nothing(pg_engine, pg_client_factory):
-    # Only 004 is missing: 007 (users.upazila_id) needs nothing from 004-006.
-    build_database(pg_engine, SEED, apply_transport_migration=False, apply_group_deals_migration=True)
+    # Only 004 is missing: 007 (users.upazila_id) needs nothing from 004-006. Every request reads
+    # the account status that 012 adds to users (and 012 refers to 011's district agents), so
+    # those two are applied as well: they need nothing from 004 either.
+    build_database(pg_engine, SEED, apply_transport_migration=False, apply_group_deals_migration=True,
+                   apply_agents_migration=True, apply_admin_terms_migration=True)
     client, _ = pg_client_factory(pg_engine)
     response = _register(client)
     assert response.status_code == 503

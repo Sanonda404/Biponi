@@ -48,6 +48,8 @@ BUY_REQUESTS_MIGRATION = MIGRATIONS / "010_buy_requests_and_bids.sql"
 BUY_REQUESTS_ROLLBACK = MIGRATIONS / "010_buy_requests_and_bids_rollback.sql"
 AGENTS_MIGRATION = MIGRATIONS / "011_district_agents_and_listing_review.sql"
 AGENTS_ROLLBACK = MIGRATIONS / "011_district_agents_and_listing_review_rollback.sql"
+ADMIN_TERMS_MIGRATION = MIGRATIONS / "012_admin_payment_terms_and_disputes.sql"
+ADMIN_TERMS_ROLLBACK = MIGRATIONS / "012_admin_payment_terms_and_disputes_rollback.sql"
 # The tables migration 009 adds.
 PAYMENT_TABLES = frozenset({
     "finance_settings", "order_payments", "payment_events", "cod_collections", "refunds",
@@ -134,15 +136,17 @@ def build_database(
     apply_payments_migration: bool | None = None,
     apply_buy_requests_migration: bool | None = None,
     apply_agents_migration: bool | None = None,
+    apply_admin_terms_migration: bool | None = None,
 ) -> None:
     """Fresh schema: 000 initial schema, seed rows, then 001 (firebase_uid), 002 (trade),
     003 (listing description, selling unit, photo metadata), 004 (transport and delivery),
     005 (agricultural intelligence and live tracking), 006 (ratings, reviews and community
     trust), 007 (Group Deals and users.upazila_id), 008 (the "Arrived at pickup" delivery
     milestone), 009 (payments, COD, ledger and payouts) 010 (buy requests, bids, farmer crops
-    and orders.bid_id) and 011 (district agents, farmer messages, listing review). Each of 003
+    and orders.bid_id), 011 (district agents, farmer messages, listing review) and 012 (account
+    suspension, payment terms, dispute handling). Each of 003
     to 007 follows the one before it unless told otherwise; 008 follows 007 only when 004 was
-    applied; 009 follows 008; 010 follows 009; 011 follows 010."""
+    applied; 009 follows 008; 010 follows 009; 011 follows 010; 012 follows 011."""
     assert_throwaway(engine.url.render_as_string(hide_password=False))
     raw = engine.raw_connection()
     try:
@@ -186,8 +190,11 @@ def build_database(
         buy_requests = payments if apply_buy_requests_migration is None else apply_buy_requests_migration
         if buy_requests:
             conn.execute(BUY_REQUESTS_MIGRATION.read_text(encoding="utf-8"))
-        if buy_requests if apply_agents_migration is None else apply_agents_migration:
+        agents = buy_requests if apply_agents_migration is None else apply_agents_migration
+        if agents:
             conn.execute(AGENTS_MIGRATION.read_text(encoding="utf-8"))
+        if agents if apply_admin_terms_migration is None else apply_admin_terms_migration:
+            conn.execute(ADMIN_TERMS_MIGRATION.read_text(encoding="utf-8"))
     finally:
         _release(raw)
 

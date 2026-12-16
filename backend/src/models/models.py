@@ -129,6 +129,8 @@ class User(Base):
 
     __table_args__ = (
         CheckConstraint("avg_rating BETWEEN 0 AND 5", name="ck_users_avg_rating"),
+        # migration 012: administrators can suspend an account (records are kept)
+        CheckConstraint("account_status IN ('active', 'suspended')", name="ck_users_account_status"),
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
@@ -147,6 +149,10 @@ class User(Base):
     is_verified: Mapped[Optional[bool]] = mapped_column(Boolean, server_default=text("false"))
     avg_rating: Mapped[Optional[Decimal]] = mapped_column(Numeric(3, 2))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # migration 012. Staff-managed: never part of a self-service payload.
+    account_status: Mapped[str] = mapped_column(String(16), server_default=text("'active'"), default="active", nullable=False)
+    suspended_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    suspension_reason: Mapped[Optional[str]] = mapped_column(Text)
 
     # relationships
     upazila: Mapped[Optional["Upazila"]] = relationship(foreign_keys="User.upazila_id", lazy="raise")
@@ -214,6 +220,8 @@ class DriverProfile(Base):
     last_lng: Mapped[Optional[Decimal]] = mapped_column(Numeric(9, 6))
     last_located_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    # migration 012: the reason given with the last verification decision
+    verification_note: Mapped[Optional[str]] = mapped_column(Text)
 
     # relationships
     user: Mapped["User"] = relationship(foreign_keys="DriverProfile.user_id", lazy="raise", back_populates="driver_profile")
@@ -313,6 +321,9 @@ class Listing(Base):
     status: Mapped[Optional[ListingStatus]] = mapped_column(pg_enum(ListingStatus), server_default=text("'pending_review'"))
     reject_reason: Mapped[Optional[str]] = mapped_column(Text)
     reviewed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    # migration 012: who decided the review (an administrator, or a district agent)
+    reviewed_by: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="SET NULL"))
+    reviewed_by_agent: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("district_agents.agent_id", ondelete="SET NULL"))
     created_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), server_default=func.now())
     # migration 003. The *_kg amount columns hold amounts in this unit; it never changes.
     description: Mapped[Optional[str]] = mapped_column(Text)
@@ -454,6 +465,10 @@ class Offer(Base):
     status: Mapped[Optional[OfferStatus]] = mapped_column(pg_enum(OfferStatus), server_default=text("'pending'"))
     created_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), server_default=func.now())
     expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    # migration 012: the agreed payment arrangement (see PaymentTerms). NULL = none agreed.
+    payment_terms: Mapped[Optional[str]] = mapped_column(String(24))
+    advance_amount: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2))
+    balance_due_date: Mapped[Optional[date]] = mapped_column(Date)
 
     # relationships
     thread: Mapped["NegotiationThread"] = relationship(foreign_keys="Offer.thread_id", lazy="raise", back_populates="offers")
@@ -683,6 +698,10 @@ class Order(Base):
     cancelled_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     cancelled_by: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"))
     cancellation_reason: Mapped[Optional[str]] = mapped_column(Text)
+    # migration 012: the agreed payment arrangement (see PaymentTerms). NULL = none agreed.
+    payment_terms: Mapped[Optional[str]] = mapped_column(String(24))
+    advance_amount: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2))
+    balance_due_date: Mapped[Optional[date]] = mapped_column(Date)
 
     # relationships
     listing: Mapped["Listing"] = relationship(foreign_keys="Order.listing_id", lazy="raise")
@@ -900,6 +919,10 @@ class Dispute(Base):
     resolution: Mapped[Optional[str]] = mapped_column(Text)
     created_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), server_default=func.now())
     resolved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    # migration 012
+    admin_note: Mapped[Optional[str]] = mapped_column(Text)
+    resolved_by: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="SET NULL"))
+    updated_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     # relationships
     order: Mapped["Order"] = relationship(foreign_keys="Dispute.order_id", lazy="raise")
