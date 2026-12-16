@@ -12,7 +12,7 @@ import type {
   FarmerListing,
   ListingStatus,
 } from "../types/farmer";
-import { ListingsFilterBar } from "../components/farmer/listings/ListingsFilterBar";
+import { ListingsFilterBar } from "../components/farmer/listings/ListingFiltersBar";
 import { ListingItemCard } from "../components/farmer/listings/ListingItemCard";
 import { cancelledVersion, replaceListing } from "../lib/farmer-listings";
 import { useListingCreated, useShell } from "../lib/shell-context";
