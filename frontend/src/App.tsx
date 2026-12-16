@@ -80,16 +80,32 @@ export default function App() {
         {/* Signed-out visitors only */}
         <Route element={<GuestOnly />}>
           <Route path="/login" element={<LoginPage />} />
-          <Route path="/crop-reco" element={<CropRecommendationPage></CropRecommendationPage>}/>
-          <Route path="/price-advisor" element={<PriceAdvisor></PriceAdvisor>}/>
         </Route>
+        
         {/* Verified phone, no Biponi account yet */}
         <Route element={<RegistrationOnly />}>
           <Route path="/register" element={<RegisterPage />} />
         </Route>
         {/* Registered farmers, buyers and drivers; provides the marketplace state. Every page sits
             inside one persistent app shell (role-aware navigation, page transitions). */}
-        <Route element={<MarketplaceAccess />}>
+        <Route element={<MarketplaceAccess />}>{/* Farmer AI services */}
+<Route
+  path="/crop-reco"
+  element={
+    <FarmersOnly>
+      <CropRecommendationPage />
+    </FarmersOnly>
+  }
+/>
+
+<Route
+  path="/price-advisor"
+  element={
+    <FarmersOnly>
+      <PriceAdvisor />
+    </FarmersOnly>
+  }
+/>
           <Route element={<AppLayout />}>
             <Route path="/" element={<MarketplacePage />} />
             {/* Milestone 6: real data replaces the demo crop map; old links land on the new page */}
