@@ -12,7 +12,6 @@ import {
 } from "../lib/assistant-speech";
 import {
   getVoiceService,
-  parseVoiceChoice,
   voiceMenus,
   type VoiceService,
 } from "../lib/voice-menu";
@@ -88,13 +87,11 @@ export function VoiceAssistant({ role }: { role: Role }) {
 
   const options = voiceMenus[role];
   const greeting = assistantGreeting[language];
+  
   const spokenMenu = options
-    .map((option) =>
-      language === "bn"
-        ? option.spoken
-        : `${option.id}. ${t(option.label)}`,
-    )
-    .join("। ");
+  .map((option) => t(option.label))
+  .join("। ");
+  
 
   useEffect(() => {
     const speechWindow = window as SpeechWindow;
@@ -263,29 +260,22 @@ export function VoiceAssistant({ role }: { role: Role }) {
   }
 
   function handleTranscript(text: string) {
-    setTranscript(text);
+  // Keep spoken sentences visible in the conversation.
+  setTranscript((previous) =>
+    previous ? `${previous}\n${text}` : text,
+  );
 
-    if (stage === "menu") {
-      const choice = parseVoiceChoice(text);
+  // In the menu, speech is transcription only.
+  // Service selection happens exclusively through button clicks.
+  if (stage === "menu") {
+    setError("");
+    return;
+  }
 
-      if (choice === null) {
-        const reply =
-          role === "farmer"
-            ? "দুঃখিত, নম্বরটি বুঝতে পারিনি। এক অথবা দুই বলুন।"
-            : "দুঃখিত, নম্বরটি বুঝতে পারিনি। এক থেকে পাঁচ-এর মধ্যে একটি নম্বর বলুন.";
-
-        setError(reply);
-        setMessage(reply);
-        speak(reply);
-      } else {
-        choose(choice);
-      }
-      return;
-    }
-
-    if (stage === "district" || stage === "id") {
-      submitAnswer(text);
-    }
+  // Keep the existing voice-input flow for district and ID.
+  if (stage === "district" || stage === "id") {
+    submitAnswer(text);
+  }
   }
 
   function startListening() {
@@ -322,7 +312,7 @@ export function VoiceAssistant({ role }: { role: Role }) {
     recognition.onerror = () => {
       setListening(false);
       setError(
-        "আপনার কথা শুনতে সমস্যা হয়েছে। আবার চেষ্টা করুন বা নিচের নম্বর ব্যবহার করুন।",
+        "আপনার কথা শুনতে সমস্যা হয়েছে। আবার চেষ্টা করুন ।",
       );
     };
 
@@ -331,7 +321,7 @@ export function VoiceAssistant({ role }: { role: Role }) {
     };
 
     setError("");
-    setTranscript("");
+    
 
     try {
       recognition.start();
