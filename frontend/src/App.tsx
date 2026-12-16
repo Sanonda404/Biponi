@@ -148,10 +148,16 @@ export default function App() {
             />
             <Route path="/crops" element={<FarmersOnly><FarmerCropsPage/></FarmersOnly>}></Route>
             <Route path="/buy-demands/eligible" element={<FarmersOnly><EligibleBuyRequestsPage/></FarmersOnly>}></Route>
+            {/* Older links (in-page buttons, DashboardNavbar defaults) still use these paths:
+                send them to the pages that exist instead of a missing page. */}
+            <Route path="/buy-requests/eligible" element={<Navigate to="/buy-demands/eligible" replace />} />
+            <Route path="/buy-requests/eligibles" element={<Navigate to="/buy-demands/eligible" replace />} />
+            <Route path="/farmer-crops" element={<Navigate to="/crops" replace />} />
           </Route>
           {/*Buyer's only*/}
           <Route element={<BuyerOnly/>}>
             <Route path="/buy-requests/new" element={<CreateBuyRequestPage></CreateBuyRequestPage>}></Route>
+            {/* The buyer's own buy posts */}
             <Route path="/buy-requests" element={<MyBuyRequestsPage></MyBuyRequestsPage>}></Route>
           </Route>
         </Route>

@@ -171,7 +171,7 @@ test("farmer listing card: no cancel action on a cancelled listing", () => {
 // ---------------------------------------------------------------------------
 test("the dashboard never tries to create crops", () => {
   const api = readFileSync(new URL("../src/api/farmer_api.ts", import.meta.url), "utf8");
-  const modal = readFileSync(new URL("../src/components/farmer/dashboard/CreateListingModal.tsx", import.meta.url), "utf8");
+  const modal = readFileSync(new URL("../src/components/farmer/listings/CreateListingModal.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(api, /createCrop|method: "POST",\s*body: input/);
   assert.doesNotMatch(modal, /createCrop|isNewCropMode|A new crop entry will be created/);
   assert.match(modal, /maintained centrally by Biponi/);

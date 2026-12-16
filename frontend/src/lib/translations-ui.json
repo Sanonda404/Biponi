@@ -199,5 +199,8 @@
   ["Search crops (English or Bangla)...", "ফসল খুঁজুন (ইংরেজি বা বাংলায়)..."],
   ["My crops", "আমার ফসল"],
   ["Buyer Demands", "ক্রেতার চাহিদা"],
-  ["Bulk Demands", "পাইকারি চাহিদা"]
+  ["Bulk Demands", "পাইকারি চাহিদা"],
+  ["Buy posts", "ক্রয় পোস্ট"],
+  ["Crops", "ফসল"],
+  ["Demands", "চাহিদা"]
 ]

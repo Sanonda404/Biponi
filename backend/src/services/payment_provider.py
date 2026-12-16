@@ -18,9 +18,14 @@ bKash facts used here (developer.bka.sh, Tokenized Checkout):
   grant token  POST {base}/auth/grant-token       headers username/password, body app_key/app_secret
   create       POST {base}/payment/create         -> paymentId, bkashURL (valid 24 hours)
   execute      POST {base}/payment/execute        -> trxId, transactionStatus "Completed"
-  query        POST {base}/query/payment          -> transactionStatus
-  refund       POST {base}/refund/payment/transaction
-  refund state POST {base}/refund/payment/status
+  query        POST {base}/query/payment          -> transactionStatus, merchantInvoice (the
+                                                     query names the invoice merchantInvoice,
+                                                     create and execute merchantInvoiceNumber)
+  refund       POST {base}/refund/payment/transaction  -> refundTrxId, refundTransactionStatus
+  refund state POST {base}/refund/payment/status  -> refundTransactions[] (one entry per refund)
+Requests carry the id_token in the Authorization header exactly as bKash's own samples do (no
+"Bearer " prefix; the reference table says Bearer, so check this first if sandbox answers 401).
+"mode" is not a create field in v2 Tokenized Checkout and is never sent.
 A token is valid for an hour and bKash blocks apps that ask for more than two per hour, so
 the token is cached in memory and only requested again shortly before it expires.
 Payouts (B2B disbursement) are a separate bKash product and are NOT implemented: withdrawals
@@ -42,8 +47,9 @@ from src.core.config import get_config
 
 logger = logging.getLogger(__name__)
 
-# bKash error codes meaning "this payment was already executed": ask for its state instead.
-ALREADY_EXECUTED = {"2062", "2117"}
+# bKash error codes meaning "this payment was already executed / completed": ask for its state
+# instead of treating the answer as a failure.
+ALREADY_EXECUTED = {"2062", "2068", "2117", "2119"}
 
 
 class ProviderError(Exception):
@@ -115,10 +121,11 @@ class PaymentProvider(Protocol):
 # ---------------------------------------------------------------------------
 _SAFE_FIELDS = {
     "paymentID", "paymentId", "trxID", "trxId", "transactionStatus", "verificationStatus",
-    "amount", "currency", "intent", "merchantInvoiceNumber", "paymentCreateTime",
+    "amount", "currency", "intent", "merchantInvoiceNumber", "merchantInvoice", "paymentCreateTime",
     "paymentExecuteTime", "statusCode", "statusMessage", "externalCode", "errorCode",
     "errorMessage", "errorMessageEn", "refundTrxId", "refundTrxID", "refundTransactionStatus",
-    "refundAmount", "completedTime", "originalTrxId", "originalTrxID",
+    "refundAmount", "completedTime", "originalTrxId", "originalTrxID", "internalCode",
+    "errorMessageBn", "refundCount",
 }
 
 
@@ -185,7 +192,7 @@ def parse_payment(raw: dict) -> ProviderPayment:
         trx_id=_first(raw, "trxID", "trxId"),
         amount=_decimal(raw.get("amount")),
         currency=raw.get("currency"),
-        invoice=raw.get("merchantInvoiceNumber"),
+        invoice=_first(raw, "merchantInvoiceNumber", "merchantInvoice"),
         payer_account=mask_account(_first(raw, "payerAccount", "customerMsisdn")),
         error_code=code,
         raw=sanitize(raw),
@@ -193,6 +200,13 @@ def parse_payment(raw: dict) -> ProviderPayment:
 
 
 def parse_refund(raw: dict) -> ProviderRefund:
+    """A refund answer, or a refund-status answer. The status call lists every refund of the
+    payment in refundTransactions[]; the newest one (the last) is the one reported, and its
+    fields are lifted to the top so sanitize() keeps them."""
+    entries = raw.get("refundTransactions")
+    if isinstance(entries, list) and entries and isinstance(entries[-1], dict) and _error_code(raw) is None:
+        raw = {**{k: v for k, v in raw.items() if k != "refundTransactions"}, **entries[-1],
+               "refundCount": len(entries)}
     state = str(_first(raw, "refundTransactionStatus", "transactionStatus") or "").strip().lower()
     code = _error_code(raw)
     if state == "completed" and code is None:

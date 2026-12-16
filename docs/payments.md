@@ -197,6 +197,26 @@ backend worker, or move the token cache to shared storage, before running severa
 6. Only after all of this, and with production credentials and `BKASH_ALLOW_PRODUCTION=true`,
    consider production.
 
+Points from bKash's developer documentation (developer.bka.sh, Tokenized Checkout v2) that the
+client follows and the sandbox must confirm:
+
+* **Authorization header:** the client sends the bare `id_token`, as bKash's own request
+  samples do. The reference table calls it a Bearer token. If the sandbox answers 401 on
+  `/payment/create`, try the `Bearer ` prefix first.
+* **Invoice field name:** create and execute return `merchantInvoiceNumber`, but query returns
+  `merchantInvoice`. The client reads both, so the invoice check also runs after a query.
+* **Already-completed codes:** 2062, 2068, 2117 and 2119 all mean "already executed or
+  completed". The client then queries the payment instead of marking it failed.
+* **Refund status:** the response lists every refund of the payment in `refundTransactions[]`.
+  The client reports the newest one. bKash allows at most 10 refunds per payment within
+  60 days, and refuses a duplicate refund within 10 minutes.
+* **Tokens:** grant and refresh are each limited to two calls an hour. The client caches one
+  token for about 55 minutes, so it needs about one grant an hour and does not use refresh.
+* **`mode`** is not a v2 create field and is never sent.
+* **Callback signature:** the callback URL carries `paymentID`, `status` and `signature`.
+  The signature is not verified, because the documentation does not say how. The callback
+  is never trusted on its own: every return is checked with Execute/Query on the server.
+
 ## 7. Migration 009
 
 * `backend/migrations/009_preflight_checks.sql`: read-only checks to run first.
@@ -255,7 +275,9 @@ BIPONI_PG_TEST_URL=postgresql://postgres@127.0.0.1:54329/scratch_test \
 
 * **Real bKash:** no sandbox or production call has been made, because no merchant
   credentials were available. The client follows bKash's published Tokenized Checkout v2
-  API and is tested against a mock. Field names and error codes must be confirmed in the sandbox.
+  API and is tested against a mock. The request and response shapes were checked against
+  bKash's developer documentation on 2026-12-15 (see the sandbox checklist). Field names
+  and error codes must still be confirmed in the sandbox.
 * **bKash refunds:** implemented against the published API and not exercised for real. They
   need refund permission on the merchant account.
 * **Webhooks/IPN:** not implemented. The browser return plus server-side query and

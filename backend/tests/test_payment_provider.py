@@ -158,3 +158,43 @@ def test_bkash_stays_off_until_fully_configured(monkeypatch):
         _config(monkeypatch, **{**FULL, "PAYMENT_RETURN_BASE_URL": "http://insecure.example"})
     with pytest.raises(ValueError):
         _config(monkeypatch, BKASH_MODE="live")
+
+
+def test_documented_v2_response_shapes():
+    """Shapes from developer.bka.sh (Tokenized Checkout v2): the query names the invoice
+    merchantInvoice; refund status lists every refund in refundTransactions[]; errors carry
+    internalCode / externalCode / errorMessageEn."""
+    bkash, rec = provider({
+        "/query/payment": {"paymentId": "TR0011", "trxId": "BFD90JRLST", "transactionStatus": "Completed",
+                           "verificationStatus": "Complete", "amount": "12635.00", "currency": "BDT",
+                           "merchantInvoice": "inv-1", "payerAccount": "01770618575"},
+        "/refund/payment/status": {"paymentId": "TR0011", "trxId": "BFD90JRLST", "refundTransactions": [
+            {"refundTrxId": "RF1", "refundTransactionStatus": "Completed", "refundAmount": "50.00"},
+            {"refundTrxId": "RF2", "refundTransactionStatus": "Completed", "refundAmount": "25.00"},
+        ]},
+        "/payment/execute": lambda r: httpx.Response(400, json={
+            "internalCode": "BKASH-2056", "externalCode": "2056", "errorMessageEn": "Invalid Payment State",
+            "errorMessageBn": "অবৈধ পেমেন্ট অবস্থা"}),
+    })
+    queried = bkash.query_payment("TR0011")
+    assert (queried.status, queried.invoice, queried.trx_id) == ("completed", "inv-1", "BFD90JRLST")
+    assert queried.raw["merchantInvoice"] == "inv-1"
+    state = bkash.refund_status(provider_payment_id="TR0011", trx_id="BFD90JRLST")
+    assert (state.status, state.refund_trx_id) == ("completed", "RF2")  # the newest refund
+    assert state.raw["refundCount"] == 2 and state.raw["refundAmount"] == "25.00"
+    with pytest.raises(ProviderError) as refused:
+        bkash.execute_payment("TR0011")
+    assert (refused.value.kind, refused.value.code) == ("rejected", "2056")
+    assert refused.value.raw["errorMessageEn"] == "Invalid Payment State"
+    # "mode" is not a v2 create field and no request ever sends it.
+    assert all("mode" not in (json.loads(r.content) if r.content else {}) for r in rec.requests)
+
+
+def test_every_already_completed_code_leads_to_a_query():
+    from src.services.payment_provider import ALREADY_EXECUTED
+
+    assert {"2062", "2068", "2117", "2119"} <= ALREADY_EXECUTED
+    for code in sorted(ALREADY_EXECUTED):
+        bkash, _ = provider({"/payment/execute": {"statusCode": code, "externalCode": code}})
+        result = bkash.execute_payment("TR9")
+        assert result.status != "completed" and result.error_code == code

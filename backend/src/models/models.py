@@ -654,6 +654,8 @@ class Order(Base):
         Index("ix_orders_buyer_confirmed", "buyer_id", text("confirmed_at DESC")),
         Index("ix_orders_farmer_confirmed", "farmer_id", text("confirmed_at DESC")),
         Index("ix_orders_listing", "listing_id"),
+        # migration 010: an order comes from a listing or from a buy-request bid
+        CheckConstraint("listing_id IS NOT NULL OR bid_id IS NOT NULL", name="ck_orders_listing_or_bid"),
     )
 
     order_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))

@@ -5,7 +5,7 @@ Set BIPONI_PG_TEST_URL to a throwaway LOCAL database whose name ends in _test or
     BIPONI_PG_TEST_URL=postgresql://postgres@127.0.0.1:54329/biponi_it
 
 build_database() DROPS the public schema of that database and rebuilds it from the real
-migrations (000 to 009, in order), so the URL is checked before anything runs. Supabase is
+migrations (000 to 010, in order), so the URL is checked before anything runs. Supabase is
 never touched.
 
 Without PostGIS on the test server, geometry/geography columns become bytea holding
@@ -44,11 +44,15 @@ PICKUP_ARRIVAL_MIGRATION = MIGRATIONS / "008_delivery_pickup_arrival.sql"
 PICKUP_ARRIVAL_ROLLBACK = MIGRATIONS / "008_delivery_pickup_arrival_rollback.sql"
 PAYMENTS_MIGRATION = MIGRATIONS / "009_payments_and_settlement.sql"
 PAYMENTS_ROLLBACK = MIGRATIONS / "009_payments_and_settlement_rollback.sql"
+BUY_REQUESTS_MIGRATION = MIGRATIONS / "010_buy_requests_and_bids.sql"
+BUY_REQUESTS_ROLLBACK = MIGRATIONS / "010_buy_requests_and_bids_rollback.sql"
 # The tables migration 009 adds.
 PAYMENT_TABLES = frozenset({
     "finance_settings", "order_payments", "payment_events", "cod_collections", "refunds",
     "payout_accounts", "payout_requests", "ledger_journals", "ledger_entries", "finance_audit_log",
 })
+# The tables migration 010 adds (it also adds orders.bid_id).
+BUY_REQUEST_TABLES = frozenset({"farmer_crops", "buy_requests", "bids"})
 
 requires_postgres = pytest.mark.skipif(not PG_URL, reason="BIPONI_PG_TEST_URL not set")
 
@@ -124,13 +128,15 @@ def build_database(
     apply_group_deals_migration: bool | None = None,
     apply_pickup_arrival_migration: bool | None = None,
     apply_payments_migration: bool | None = None,
+    apply_buy_requests_migration: bool | None = None,
 ) -> None:
     """Fresh schema: 000 initial schema, seed rows, then 001 (firebase_uid), 002 (trade),
     003 (listing description, selling unit, photo metadata), 004 (transport and delivery),
     005 (agricultural intelligence and live tracking), 006 (ratings, reviews and community
     trust), 007 (Group Deals and users.upazila_id), 008 (the "Arrived at pickup" delivery
-    milestone) and 009 (payments, COD, ledger and payouts). Each of 003 to 007 follows the one
-    before it unless told otherwise; 008 follows 007 only when 004 was applied; 009 follows 008."""
+    milestone), 009 (payments, COD, ledger and payouts) and 010 (buy requests, bids, farmer crops
+    and orders.bid_id). Each of 003 to 007 follows the one before it unless told otherwise; 008
+    follows 007 only when 004 was applied; 009 follows 008; 010 follows 009."""
     assert_throwaway(engine.url.render_as_string(hide_password=False))
     raw = engine.raw_connection()
     try:
@@ -168,8 +174,11 @@ def build_database(
         pickup_arrival = pickup_arrival if apply_pickup_arrival_migration is None else apply_pickup_arrival_migration
         if pickup_arrival:
             conn.execute(PICKUP_ARRIVAL_MIGRATION.read_text(encoding="utf-8"))
-        if pickup_arrival if apply_payments_migration is None else apply_payments_migration:
+        payments = pickup_arrival if apply_payments_migration is None else apply_payments_migration
+        if payments:
             conn.execute(PAYMENTS_MIGRATION.read_text(encoding="utf-8"))
+        if payments if apply_buy_requests_migration is None else apply_buy_requests_migration:
+            conn.execute(BUY_REQUESTS_MIGRATION.read_text(encoding="utf-8"))
     finally:
         _release(raw)
 
