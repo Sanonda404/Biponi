@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Package, Plus, RefreshCw } from "lucide-react";
+import { Link } from "react-router-dom";
+import { ArrowLeft, Package, Plus, RefreshCw } from "lucide-react";
 import { useLanguage } from "../components/language-context";
 import { Button } from "../components/ui/button";
 import { useAuth } from "../hooks/use-auth";
@@ -14,8 +15,6 @@ import type {
 import { ListingsFilterBar } from "../components/farmer/listings/ListingsFilterBar";
 import { ListingItemCard } from "../components/farmer/listings/ListingItemCard";
 import { cancelledVersion, replaceListing } from "../lib/farmer-listings";
-import { PageHeader } from "../components/kit/PageHeader";
-import { EmptyState, SkeletonCards } from "../components/kit/States";
 import { useListingCreated, useShell } from "../lib/shell-context";
 
 export function ListingsPage() {
@@ -31,15 +30,14 @@ export function ListingsPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  // Listings with a cancellation in flight: a second click never sends a second request.
   const cancelling = useRef(new Set<string>());
   const [error, setError] = useState("");
 
-  // Filters
+  // Simple filters (no union ID filter)
   const [statusFilter, setStatusFilter] = useState<"all" | ListingStatus>("all");
   const [cropFilter, setCropFilter] = useState("");
-  const [unionFilter, setUnionFilter] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
 
   const defaultUnionId =
     authState.status === "authenticated" ? authState.user.union_id : null;
@@ -61,7 +59,7 @@ export function ListingsPage() {
       setTotalListings(pageData.total);
       setCrops(cropItems);
     } catch (err) {
-      setError(getApiErrorMessage(err, t("Failed to load listings.")));
+      setError(getApiErrorMessage(err, t("Could not load your crop posts.")));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -83,8 +81,6 @@ export function ListingsPage() {
 
   const filteredListings = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const parsedUnion =
-      unionFilter.trim() !== "" ? Number(unionFilter.trim()) : null;
     const parsedCropId = cropFilter !== "" ? Number(cropFilter) : null;
 
     return listings.filter((item) => {
@@ -97,14 +93,23 @@ export function ListingsPage() {
         return false;
       }
 
-      if (parsedUnion !== null && item.union_id !== parsedUnion) {
-        return false;
+      if (categoryFilter !== "") {
+        const cropMeta = cropMap.get(item.crop_id);
+        const itemCategory = (
+          item.crop?.category ??
+          cropMeta?.category ??
+          ""
+        )
+          .trim()
+          .toLowerCase();
+        if (itemCategory !== categoryFilter.trim().toLowerCase()) {
+          return false;
+        }
       }
 
       if (q) {
         const cropMeta = cropMap.get(item.crop_id);
         const searchable = [
-          item.listing_id,
           item.description ?? "",
           item.crop?.name_en ?? "",
           item.crop?.name_bn ?? "",
@@ -112,7 +117,8 @@ export function ListingsPage() {
           cropMeta?.name_bn ?? "",
           item.location?.union_name_en ?? "",
           item.location?.union_name_bn ?? "",
-          item.collection_point_id ?? "",
+          item.location?.upazila_name_en ?? "",
+          item.location?.upazila_name_bn ?? "",
         ]
           .join(" ")
           .toLowerCase();
@@ -122,7 +128,7 @@ export function ListingsPage() {
 
       return true;
     });
-  }, [listings, statusFilter, cropFilter, unionFilter, searchQuery, cropMap]);
+  }, [listings, statusFilter, cropFilter, searchQuery, cropMap]);
 
   async function handleCancelListing(listingId: string) {
     if (cancelling.current.has(listingId)) return;
@@ -142,7 +148,7 @@ export function ListingsPage() {
       setError(
         getApiErrorMessage(
           err,
-          t("Failed to cancel the listing. Please try again."),
+          t("Could not cancel this post. Please try again."),
         ),
       );
     } finally {
@@ -151,7 +157,6 @@ export function ListingsPage() {
     }
   }
 
-  // A listing created from the shell's "New listing" form joins the list straight away.
   useListingCreated((created: ActiveListingItem) => {
     const cropMeta = cropMap.get(created.crop_id);
     const newRecord: FarmerListing = {
@@ -176,7 +181,7 @@ export function ListingsPage() {
       harvest_date: created.harvest_date ?? null,
       available_from: created.available_from ?? null,
       expires_at: created.expires_at ?? null,
-      status: created.status ?? "active",
+      status: created.status ?? "Pending Review",
       is_available: created.is_available ?? true,
       created_at: created.created_at ?? new Date().toISOString(),
       photo_url: created.photos?.[0]?.url ?? created.photo_url ?? null,
@@ -187,6 +192,8 @@ export function ListingsPage() {
         outstanding_samples: 0,
         confirmed_orders: 0,
       },
+      reject_reason: null,
+      reviewed_at: null,
       permissions: created.permissions ?? {
         can_edit: true,
         can_cancel: true,
@@ -200,46 +207,71 @@ export function ListingsPage() {
   function handleResetFilters() {
     setStatusFilter("all");
     setCropFilter("");
-    setUnionFilter("");
     setSearchQuery("");
   }
 
   const total = Math.max(totalListings, listings.length);
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6 sm:py-8 lg:space-y-6 lg:px-8">
-      <PageHeader
-        back={{ to: "/", label: "Back to dashboard" }}
-        eyebrow={t("Listings Management")}
-        title={t("All Listings")}
-        description={
-          loading
-            ? undefined
-            : `${t("Showing")} ${filteredListings.length.toLocaleString(locale)} ${t("of")} ${total.toLocaleString(locale)} ${t("listings")}`
-        }
-        actions={
-          <>
+    <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+      {/* Simple, clear top header */}
+      <header className="space-y-4">
+        <Link
+          to="/"
+          className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-primary hover:underline"
+        >
+          <ArrowLeft className="size-4" aria-hidden />
+          {t("Back to home")}
+        </Link>
+
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
+              {t("My Crop Posts")}
+            </h1>
+            <p className="mt-1 text-base text-muted-foreground">
+              {loading
+                ? t("Loading your crop posts...")
+                : `${t("Showing")} ${filteredListings.length.toLocaleString(locale)} ${t("of")} ${total.toLocaleString(locale)} ${t("posts")}`}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-2.5">
+            <Button
+              type="button"
+              size="lg"
+              onClick={openNewListing}
+              className="min-h-12 gap-2 rounded-xl px-5 text-base font-semibold"
+            >
+              <Plus className="size-5" aria-hidden />
+              {t("Post a new crop")}
+            </Button>
+
             <Button
               type="button"
               variant="outline"
-              size="sm"
+              size="lg"
               disabled={refreshing}
               onClick={() => void loadData(true)}
+              className="min-h-12 gap-2 rounded-xl px-4 text-base font-semibold"
             >
-              <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} aria-hidden />
-              {refreshing ? t("Refreshing...") : t("Refresh")}
+              <RefreshCw
+                className={`size-4 ${refreshing ? "animate-spin" : ""}`}
+                aria-hidden
+              />
+              {refreshing ? t("Updating...") : t("Refresh")}
             </Button>
-          </>
-        }
-      />
+          </div>
+        </div>
+      </header>
 
       <ListingsFilterBar
         statusFilter={statusFilter}
         onStatusChange={setStatusFilter}
+        categoryFilter={categoryFilter}
+        onCategoryChange={setCategoryFilter}
         cropFilter={cropFilter}
         onCropChange={setCropFilter}
-        unionFilter={unionFilter}
-        onUnionChange={setUnionFilter}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         crops={crops}
@@ -247,51 +279,76 @@ export function ListingsPage() {
       />
 
       {error && (
-        <p role="alert" className="text-sm font-medium text-destructive">
+        <div
+          role="alert"
+          className="rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-base font-medium text-destructive"
+        >
           {error}
-        </p>
+        </div>
       )}
 
       {loading ? (
-        <SkeletonCards count={6} className="lg:grid-cols-3" />
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {[1, 2, 3].map((n) => (
+            <div
+              key={n}
+              className="h-80 animate-pulse rounded-2xl border bg-muted/40"
+            />
+          ))}
+        </div>
       ) : filteredListings.length === 0 ? (
         listings.length === 0 ? (
-          <EmptyState
-            icon={<Package />}
-            title={t("No listings yet")}
-            body={t("List a harvest and buyers across Bangladesh can send you offers.")}
-            action={
-              <Button type="button" onClick={openNewListing}>
-                <Plus className="size-4" aria-hidden />
-                {t("New listing")}
-              </Button>
-            }
-          />
+          <div className="flex flex-col items-center justify-center space-y-4 rounded-2xl border-2 border-dashed bg-card p-8 text-center">
+            <div className="flex size-14 items-center justify-center rounded-full bg-primary/10 text-primary">
+              <Package className="size-7" aria-hidden />
+            </div>
+            <div className="max-w-md space-y-1">
+              <h2 className="text-xl font-bold">
+                {t("You have not posted any crops yet")}
+              </h2>
+              <p className="text-base text-muted-foreground">
+                {t("Tap the button below to add your harvest and start receiving offers from buyers.")}
+              </p>
+            </div>
+            <Button
+              type="button"
+              size="lg"
+              onClick={openNewListing}
+              className="min-h-12 gap-2 rounded-xl px-6 text-base font-semibold"
+            >
+              <Plus className="size-5" aria-hidden />
+              {t("Post a new crop")}
+            </Button>
+          </div>
         ) : (
-          <EmptyState
-            title={t("No listings match your current filters.")}
-            action={
-              <Button type="button" variant="outline" onClick={handleResetFilters}>
-                {t("Reset filters")}
-              </Button>
-            }
-          />
+          <div className="flex flex-col items-center justify-center space-y-4 rounded-2xl border bg-card p-8 text-center">
+            <h2 className="text-lg font-bold">
+              {t("No crop posts match your filter")}
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              {t("Tap below to see all of your crop posts again.")}
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              onClick={handleResetFilters}
+              className="min-h-12 rounded-xl px-6 text-base font-semibold"
+            >
+              {t("Show all posts")}
+            </Button>
+          </div>
         )
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
-          {filteredListings.map((listing, index) => (
-            <div
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {filteredListings.map((listing) => (
+            <ListingItemCard
               key={listing.listing_id}
-              className="animate-rise-in [animation-fill-mode:both]"
-              style={{ animationDelay: `${Math.min(index, 8) * 30}ms` }}
-            >
-              <ListingItemCard
-                listing={listing}
-                cropMeta={cropMap.get(listing.crop_id)}
-                deletingId={deletingId}
-                onDelete={handleCancelListing}
-              />
-            </div>
+              listing={listing}
+              cropMeta={cropMap.get(listing.crop_id)}
+              deletingId={deletingId}
+              onDelete={handleCancelListing}
+            />
           ))}
         </div>
       )}

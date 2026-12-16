@@ -20,10 +20,10 @@ from __future__ import annotations
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import func, or_, select, update, insert
 from sqlalchemy.orm import Session
 
-from src.models.models import CollectionPoint, Crop, Listing, NegotiationThread, Offer, Order, SampleRequest
+from src.models.models import CollectionPoint, Crop, Listing, NegotiationThread, Offer, Order, SampleRequest, User
 from src.models.models import User as UserModel
 from src.schemas.enums import (
     ListingStatus,
@@ -71,7 +71,8 @@ from src.services.location_services import check_location_chain
 
 TRADE = NegotiationThreadThreadType.TRADE
 CANCELLABLE_SAMPLES = (SampleRequestStatus.REQUESTED, SampleRequestStatus.APPROVED)
-
+MIN_AUTO_APPROVE_RATING = Decimal("4.00")
+MIN_AUTO_APPROVE_ORDERS = 10
 
 def _value(enum_or_str) -> str | None:
     return getattr(enum_or_str, "value", enum_or_str)
@@ -150,6 +151,8 @@ def farmer_listing_views(db: Session, me: UUID, listing_ids: list[UUID]) -> list
             location=_location(row),
             photo_url=_cover_photo(photos.get(listing_id, [])),
             photos=photos.get(listing_id, []),
+            reject_reason=row.reject_reason,
+            reviewed_at=row.reviewed_at,
             counts=FarmerListingCounts(
                 open_threads=open_threads.get(listing_id, 0),
                 pending_offers=pending_offers.get(listing_id, 0),
@@ -223,32 +226,74 @@ def _check_place(db: Session, body: ListingCreateIn | ListingUpdateIn) -> None:
 
 
 def create_listing(db: Session, me: UserModel, body: ListingCreateIn) -> FarmerListing:
+    unit = body.selling_unit
+    check_unit_quantity(body.quantity_kg, unit)
+
     with write_transaction(db):
-        if db.execute(select(Crop.crop_id).where(Crop.crop_id == body.crop_id)).first() is None:
-            raise invalid(E_CROP)
-        unit = _value(body.selling_unit)
-        check_unit_quantity(body.quantity_kg, unit)
         _check_place(db, body)
-        if body.expires_at is not None and body.expires_at <= db_clock(db):
+
+        # Single round-trip to validate crop, check DB clock, and evaluate farmer trust
+        crop_exists_sq = (
+            select(Crop.crop_id)
+            .where(Crop.crop_id == body.crop_id)
+            .exists()
+        )
+        completed_orders_sq = (
+            select(func.count(Order.order_id))
+            .where(
+                Order.farmer_id == me.user_id,
+                Order.status == OrderStatus.COMPLETED,
+            )
+            .scalar_subquery()
+        )
+
+        check_row = db.execute(
+            select(
+                crop_exists_sq.label("crop_exists"),
+                func.clock_timestamp().label("now"),
+                User.avg_rating,
+                completed_orders_sq.label("completed_orders"),
+            ).where(User.user_id == me.user_id)
+        ).one()
+
+        if not check_row.crop_exists:
+            raise invalid(E_CROP)
+
+        if body.expires_at is not None and body.expires_at <= check_row.now:
             raise invalid(E_LISTING_DATES)
+
+        is_trusted = (
+            check_row.avg_rating is not None
+            and check_row.avg_rating >= MIN_AUTO_APPROVE_RATING
+            and check_row.completed_orders >= MIN_AUTO_APPROVE_ORDERS
+        )
+        listing_status = (
+            ListingStatus.ACTIVE.value
+            if is_trusted
+            else ListingStatus.PENDING_REVIEW.value
+        )
+
         listing_id = db.execute(
-            Listing.__table__.insert().values(
-                farmer_id=me.user_id,
-                crop_id=body.crop_id,
-                selling_unit=unit,
-                description=body.description,
-                union_id=body.union_id if body.union_id is not None else me.union_id,
-                collection_point_id=body.collection_point_id,
-                quantity_kg=body.quantity_kg,
-                available_qty_kg=body.quantity_kg,
-                asking_price_per_kg=body.asking_price_per_kg,
-                harvest_date=body.harvest_date,
-                available_from=body.available_from,
-                expires_at=body.expires_at,
-                status=ListingStatus.ACTIVE.value,
-                created_at=func.clock_timestamp(),
-            ).returning(Listing.listing_id)
-        ).scalar_one()
+        insert(Listing)
+        .values(
+            farmer_id=me.user_id,
+            crop_id=body.crop_id,
+            selling_unit=unit,
+            description=body.description,
+            union_id=body.union_id if body.union_id is not None else me.union_id,
+            collection_point_id=body.collection_point_id,
+            quantity_kg=body.quantity_kg,
+            available_qty_kg=body.quantity_kg,
+            asking_price_per_kg=body.asking_price_per_kg,
+            harvest_date=body.harvest_date,
+            available_from=body.available_from,
+            expires_at=body.expires_at,
+            status=listing_status,
+            created_at=check_row.now,
+        )
+        .returning(Listing.listing_id)
+    ).scalar_one()
+
     return get_my_listing(db, me.user_id, listing_id)
 
 

@@ -884,7 +884,7 @@ export function CreateListingModal({
                   <input
                     required
                     type="number"
-                    min="0.01"
+                    min={form.selling_unit === "piece" ? "1" : "0.01"}
                     step={form.selling_unit === "piece" ? "1" : "any"}
                     value={form.quantity_kg}
                     onChange={(e) =>

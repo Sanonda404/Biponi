@@ -61,7 +61,7 @@ export interface FarmerDashboardQueryParams {
 // ---------------------------------------------------------------------------
 // Crops & Listing Creation Types
 // ---------------------------------------------------------------------------
-export type CropCategory = string;
+export type CropCategory = "vegetable" | "fruit" | "grain" | "pulse" | "spice" | "other";
 export type CropDefaultUnit = "kg" | "maund" | "piece" | "bunch" | string;
 
 export interface Crop {
@@ -148,7 +148,9 @@ export interface ListingResponse {
 }
 
 export type ListingStatus =
+  | "pending_review"
   | "active"
+  | "rejected"
   | "reserved"
   | "sold"
   | "expired"
@@ -191,9 +193,11 @@ export interface ListingsFilterParams {
   union_id?: number;
   search?: string;
 }
-export const LISTING_STATUSES: Array<"all" | ListingStatus> = [
+export const LISTING_STATUSES: ("all" | ListingStatus)[] = [
   "all",
   "active",
+  "pending_review",
+  "rejected",
   "reserved",
   "sold",
   "expired",
@@ -201,7 +205,6 @@ export const LISTING_STATUSES: Array<"all" | ListingStatus> = [
 ];
 
 export type SellingUnit = "kg" | "piece";
-export type ListingStatusName = "active" | "reserved" | "sold" | "expired" | "cancelled";
 
 export interface Crop {
   crop_id: number;
@@ -285,11 +288,13 @@ export interface FarmerListingResponse {
   harvest_date?: string | null;
   available_from?: string | null;
   expires_at?: string | null;
-  status: ListingStatusName;
+  status: ListingStatus;
   is_available: boolean;
   created_at?: string | null;
   photo_url?: string | null;
   photos: ListingPhotoItem[];
+  reject_reason?: string|null;
+  reviewed_at: string|null;
 }
 
 export interface ActiveListingItem extends FarmerListingResponse {
@@ -388,6 +393,8 @@ export interface FarmerListing {
   photos: ListingPhoto[];
   counts: FarmerListingCounts;
   permissions: FarmerListingPermissions;
+  reject_reason?: string|null;
+  reviewed_at: string|null;
 }
 
 export interface PageResponse<T> {

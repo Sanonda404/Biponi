@@ -16,8 +16,6 @@ interface ListingsFilterBarProps {
   onStatusChange: (status: "all" | ListingStatus) => void;
   cropFilter: string;
   onCropChange: (cropId: string) => void;
-  unionFilter: string;
-  onUnionChange: (unionId: string) => void;
   searchQuery: string;
   onSearchChange: (query: string) => void;
   crops: Crop[];
@@ -33,8 +31,6 @@ export function ListingsFilterBar({
   onStatusChange,
   cropFilter,
   onCropChange,
-  unionFilter,
-  onUnionChange,
   searchQuery,
   onSearchChange,
   crops,
@@ -46,9 +42,8 @@ export function ListingsFilterBar({
   const hasActiveFilters =
     statusFilter !== "all" ||
     cropFilter !== "" ||
-    unionFilter.trim() !== "" ||
     searchQuery.trim() !== "";
-  const extraFilters = (cropFilter !== "" ? 1 : 0) + (unionFilter.trim() !== "" ? 1 : 0);
+  const extraFilters = (cropFilter !== "" ? 1 : 0);
 
   const cropSelect = (
     <label className="block text-xs font-medium">
@@ -64,21 +59,6 @@ export function ListingsFilterBar({
     </label>
   );
 
-  const unionInput = (
-    <label className="block text-xs font-medium">
-      {t("Union ID")}
-      <input
-        type="number"
-        inputMode="numeric"
-        min={1}
-        step={1}
-        value={unionFilter}
-        onChange={(e) => onUnionChange(e.target.value)}
-        placeholder={t("e.g. 101")}
-        className={`${field} mt-1`}
-      />
-    </label>
-  );
 
   return (
     <section aria-label={t("Filter listings")} className="space-y-3 lg:rounded-xl lg:border lg:bg-card lg:p-4">
@@ -130,7 +110,6 @@ export function ListingsFilterBar({
         </label>
 
         <div className="hidden lg:block">{cropSelect}</div>
-        <div className="hidden lg:block">{unionInput}</div>
 
         <Button
           type="button"
@@ -175,7 +154,6 @@ export function ListingsFilterBar({
       >
         <div className="space-y-4">
           {cropSelect}
-          {unionInput}
         </div>
       </BottomSheet>
     </section>

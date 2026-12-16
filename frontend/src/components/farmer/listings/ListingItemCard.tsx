@@ -1,27 +1,30 @@
 import { useState } from "react";
-import { Ban, Calendar, ImageIcon, Loader2, MapPin, Scale } from "lucide-react";
+import { Link } from "react-router-dom";
+import {
+  AlertCircle,
+  ArrowRight,
+  Ban,
+  Calendar,
+  ImageIcon,
+  Loader2,
+  MapPin,
+} from "lucide-react";
 import { useLanguage } from "../../../components/language-context";
 import { Button } from "../../../components/ui/button";
-import { isCancelled, perUnitText, quantityText } from "../../../lib/farmer-listings";
+import {
+  getFriendlyListingStatus,
+  isCancelled,
+  perUnitText,
+  quantityText,
+} from "../../../lib/farmer-listings";
 import type { Crop, FarmerListing, ListingStatus } from "../../../types/farmer";
-
+import { formatLongDate } from "../../../lib/farmer-listings";
 interface ListingItemCardProps {
   listing: FarmerListing;
   cropMeta?: Crop;
   deletingId: string | null;
-  /** Cancels the listing (the server keeps it, with its history, as "cancelled"). */
   onDelete: (listingId: string) => Promise<void>;
 }
-
-const STATUS_STYLES: Record<ListingStatus, string> = {
-  active:
-    "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30",
-  reserved:
-    "bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30",
-  sold: "bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30",
-  expired: "bg-muted text-muted-foreground border-border",
-  cancelled: "bg-destructive/15 text-destructive border-destructive/30",
-};
 
 function formatLocationLabel(
   listing: FarmerListing,
@@ -32,9 +35,15 @@ function formatLocationLabel(
 
   const isBn = language === "bn";
   const parts = [
-    isBn ? loc.union_name_bn || loc.union_name_en : loc.union_name_en || loc.union_name_bn,
-    isBn ? loc.upazila_name_bn || loc.upazila_name_en : loc.upazila_name_en || loc.upazila_name_bn,
-    isBn ? loc.district_name_bn || loc.district_name_en : loc.district_name_en || loc.district_name_bn,
+    isBn
+      ? loc.union_name_bn || loc.union_name_en
+      : loc.union_name_en || loc.union_name_bn,
+    isBn
+      ? loc.upazila_name_bn || loc.upazila_name_en
+      : loc.upazila_name_en || loc.upazila_name_bn,
+    isBn
+      ? loc.district_name_bn || loc.district_name_en
+      : loc.district_name_en || loc.district_name_bn,
   ].filter((part): part is string => Boolean(part && part.trim()));
 
   return parts.length > 0 ? parts.join(", ") : null;
@@ -52,16 +61,10 @@ export function ListingItemCard({
 
   const isDeleting = deletingId === listing.listing_id;
   const status: ListingStatus = listing.status ?? "active";
-  const badgeStyle = STATUS_STYLES[status] ?? STATUS_STYLES.active;
+  const friendlyStatus = getFriendlyListingStatus(status);
 
-  const cropBn =
-    listing.crop?.name_bn ??
-    cropMeta?.name_bn ??
-    t("Crop");
-  const cropEn =
-    listing.crop?.name_en ??
-    cropMeta?.name_en ??
-    t("Crop");
+  const cropBn = listing.crop?.name_bn ?? cropMeta?.name_bn ?? t("Crop");
+  const cropEn = listing.crop?.name_en ?? cropMeta?.name_en ?? t("Crop");
   const primaryCrop = language === "bn" ? cropBn : cropEn;
   const secondaryCrop = language === "bn" ? cropEn : cropBn;
 
@@ -69,10 +72,13 @@ export function ListingItemCard({
   const photoCount = listing.photos?.length ?? (coverUrl ? 1 : 0);
   const locationLabel = formatLocationLabel(listing, language);
 
-  // The listing's own selling unit (not the crop's usual unit): kg, piece, or maund.
   const cancelled = isCancelled(listing);
   const canCancel = listing.permissions?.can_cancel ?? !cancelled;
   const price = Number(listing.asking_price_per_kg);
+  const detailsPath = `/listings/${listing.listing_id}`;
+
+  const formattedHarvestDate = formatLongDate(listing.harvest_date, language);
+  const formattedExpiresDate = formatLongDate(listing.expires_at, language);
 
   async function handleConfirmDelete() {
     if (isDeleting) return;
@@ -81,154 +87,179 @@ export function ListingItemCard({
   }
 
   return (
-    <article className="flex flex-col justify-between overflow-hidden rounded-xl border bg-card shadow-xs transition hover:border-primary/40">
-      <div className="space-y-3 p-5">
-        {coverUrl ? (
-          <div className="relative -mx-5 -mt-5 mb-3 h-40 overflow-hidden border-b bg-muted/30">
-            <img
-              src={coverUrl}
-              alt={primaryCrop}
-              className="h-full w-full object-cover"
-            />
-            {photoCount > 1 && (
-              <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-background/90 px-2.5 py-0.5 text-[11px] font-medium text-foreground shadow-xs">
-                <ImageIcon className="size-3" />
-                {photoCount}
-              </span>
-            )}
-          </div>
-        ) : (
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-              <ImageIcon className="size-3.5" />
-              {t("No photo added yet")}
-            </span>
-          </div>
-        )}
+    <article className="flex flex-col justify-between overflow-hidden rounded-2xl border-2 border-border bg-card shadow-xs transition hover:border-primary/50">
+      <div className="space-y-4 p-5">
+        {/* Photo */}
+        <Link to={detailsPath} className="block focus-visible:outline-none">
+          {coverUrl ? (
+            <div className="relative -mx-5 -mt-5 mb-2 h-44 overflow-hidden border-b bg-muted/30">
+              <img
+                src={coverUrl}
+                alt={primaryCrop}
+                className="h-full w-full object-cover"
+              />
+              {photoCount > 1 && (
+                <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-background/95 px-3 py-1 text-xs font-semibold text-foreground shadow-xs">
+                  <ImageIcon className="size-3.5" aria-hidden />
+                  {photoCount} {t("photos")}
+                </span>
+              )}
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 rounded-xl border border-dashed bg-muted/30 px-3.5 py-2.5 text-xs font-medium text-muted-foreground">
+              <ImageIcon className="size-4 shrink-0" aria-hidden />
+              <span>{t("No photo added yet")}</span>
+            </div>
+          )}
+        </Link>
 
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <h2 className="text-lg font-semibold leading-snug">
-              {primaryCrop}{" "}
-              <span className="text-xs font-normal text-muted-foreground">
-                ({secondaryCrop})
-              </span>
-            </h2>
-          </div>
-
-          <span
-            className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-medium capitalize ${badgeStyle}`}
+        {/* Crop title */}
+        <div>
+          <Link
+            to={detailsPath}
+            className="text-xl font-bold leading-snug text-foreground hover:text-primary hover:underline"
           >
-            {t(status)}
-          </span>
+            {primaryCrop}
+          </Link>
+          {secondaryCrop && secondaryCrop !== primaryCrop && (
+            <p className="text-sm text-muted-foreground">{secondaryCrop}</p>
+          )}
         </div>
 
-        {listing.description && (
-          <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-            {listing.description}
+        {/* Plain-English status explanation box */}
+        <div
+          className={`space-y-1 rounded-xl border p-3.5 ${friendlyStatus.panelClass}`}
+        >
+          <p className="text-sm font-bold">{t(friendlyStatus.label)}</p>
+          <p className="text-xs leading-relaxed opacity-90">
+            {t(friendlyStatus.explanation)}
           </p>
-        )}
 
-        <div className="rounded-lg bg-muted/40 p-3">
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-xs text-muted-foreground">
-              {t("Asking Price")}
-            </span>
-            <strong className="text-lg font-bold text-primary">
+          {status === "rejected" && listing.reject_reason && (
+            <div className="mt-2 flex items-start gap-2 rounded-lg border border-destructive/30 bg-background/90 p-2.5 text-xs text-destructive">
+              <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
+              <div>
+                <p className="font-bold">{t("Agent's reason:")}</p>
+                <p className="mt-0.5">{listing.reject_reason}</p>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Price & quantity in plain words */}
+        <div className="grid grid-cols-2 gap-3 rounded-xl border bg-muted/30 p-3.5">
+          <div>
+            <p className="text-xs font-medium text-muted-foreground">
+              {t("Your price")}
+            </p>
+            <p className="mt-0.5 text-lg font-bold text-primary">
               ৳
               {Number.isFinite(price)
                 ? price.toLocaleString(locale)
-                : listing.asking_price_per_kg}{" "}
-              <span className="text-xs font-normal text-muted-foreground">
-                {t(perUnitText(listing))}
-              </span>
-            </strong>
+                : listing.asking_price_per_kg}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {t(perUnitText(listing))}
+            </p>
           </div>
 
-          <div className="mt-2 flex items-center justify-between gap-2 border-t pt-2 text-xs">
-            <span className="inline-flex items-center gap-1 text-muted-foreground">
-              <Scale className="size-3.5" />
-              {t("Available / Total")}
-            </span>
-            <span className="font-medium">
-              {t(quantityText(listing.available_qty_kg, listing))} /{" "}
-              {t(quantityText(listing.quantity_kg, listing))}
-            </span>
+          <div className="border-l pl-3">
+            <p className="text-xs font-medium text-muted-foreground">
+              {t("Left to sell")}
+            </p>
+            <p className="mt-0.5 text-lg font-bold text-foreground">
+              {t(quantityText(listing.available_qty_kg, listing))}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {t("Out of")} {t(quantityText(listing.quantity_kg, listing))}
+            </p>
           </div>
         </div>
 
-        <div className="space-y-1 text-xs text-muted-foreground">
+        {/* Location & Dates */}
+        <div className="space-y-1.5 text-sm text-muted-foreground">
           {locationLabel && (
-            <p className="flex items-center gap-1.5">
-              <MapPin className="size-3.5 shrink-0" />
+            <p className="flex items-center gap-2">
+              <MapPin className="size-4 shrink-0 text-primary" aria-hidden />
               <span>{locationLabel}</span>
             </p>
           )}
-          {listing.harvest_date && (
-            <p className="flex items-center gap-1.5">
-              <Calendar className="size-3.5 shrink-0" />
+          {formattedHarvestDate && (
+            <p className="flex items-center gap-2">
+              <Calendar className="size-4 shrink-0" aria-hidden />
               <span>
-                {t("Harvest")}: {listing.harvest_date}
+                {t("Harvest date")}: {formattedHarvestDate}
               </span>
             </p>
           )}
-          {listing.expires_at && (
-            <p className="flex items-center gap-1.5">
-              <Calendar className="size-3.5 shrink-0" />
+          {formattedExpiresDate && (
+            <p className="flex items-center gap-2">
+              <Calendar className="size-4 shrink-0" aria-hidden />
               <span>
-                {t("Expires")}:{" "}
-                {new Date(listing.expires_at).toLocaleDateString(locale)}
+                {t("Available until")}: {formattedExpiresDate}
               </span>
             </p>
           )}
         </div>
       </div>
 
-      <div className="border-t bg-muted/15 px-5 py-3">
-        {cancelled ? (
-          <p className="flex items-center justify-center gap-1.5 rounded-md bg-muted/60 px-3 py-2 text-center text-xs text-muted-foreground">
-            <Ban className="size-3.5 shrink-0" />
-            {t("Cancelled: hidden from buyers. Its orders and history are kept.")}
-          </p>
-        ) : !canCancel ? null : !confirming ? (
+      {/* Large, clear actions */}
+      <div className="space-y-2.5 border-t bg-muted/20 p-4">
+        <Link to={detailsPath} className="block">
           <Button
             type="button"
-            variant="outline"
-            size="sm"
-            disabled={isDeleting}
-            onClick={() => setConfirming(true)}
-            className="w-full text-destructive hover:bg-destructive/10 hover:text-destructive"
+            size="lg"
+            className="min-h-12 w-full justify-between rounded-xl text-base font-semibold"
           >
-            <Ban className="size-4" />
-            {t("Cancel listing")}
+            <span>{t("Open post details")}</span>
+            <ArrowRight className="size-5" aria-hidden />
           </Button>
-        ) : (
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-destructive">
-              {t("Cancel this listing?")}
-            </span>
-            <div className="flex gap-1.5">
+        </Link>
+
+        {canCancel && !cancelled && (
+          <>
+            {!confirming ? (
               <Button
                 type="button"
-                variant="ghost"
-                size="sm"
+                variant="outline"
                 disabled={isDeleting}
-                onClick={() => setConfirming(false)}
+                onClick={() => setConfirming(true)}
+                className="min-h-11 w-full rounded-xl text-sm font-semibold text-destructive hover:bg-destructive/10 hover:text-destructive"
               >
-                {t("Keep it")}
+                <Ban className="size-4" aria-hidden />
+                {t("Cancel this post")}
               </Button>
-              <Button
-                type="button"
-                variant="destructive"
-                size="sm"
-                disabled={isDeleting}
-                onClick={() => void handleConfirmDelete()}
-              >
-                {isDeleting && <Loader2 className="size-3.5 animate-spin" />}
-                {t("Confirm")}
-              </Button>
-            </div>
-          </div>
+            ) : (
+              <div className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3">
+                <p className="text-center text-sm font-semibold text-destructive">
+                  {t("Are you sure you want to cancel this post?")}
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={isDeleting}
+                    onClick={() => setConfirming(false)}
+                    className="min-h-11 rounded-xl font-semibold"
+                  >
+                    {t("No, keep it")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    disabled={isDeleting}
+                    onClick={() => void handleConfirmDelete()}
+                    className="min-h-11 rounded-xl font-semibold"
+                  >
+                    {isDeleting && (
+                      <Loader2 className="size-4 animate-spin" aria-hidden />
+                    )}
+                    {t("Yes, cancel")}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </>
         )}
       </div>
     </article>

@@ -165,6 +165,8 @@ _CARD_COLUMNS = (
     Listing.expires_at,
     Listing.created_at,
     Listing.status,
+    Listing.reject_reason,
+    Listing.reviewed_at,
     Crop.crop_id,
     Crop.name_en.label("crop_name_en"),
     Crop.name_bn.label("crop_name_bn"),

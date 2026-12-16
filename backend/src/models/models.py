@@ -34,8 +34,6 @@ from src.schemas.enums import (
     GroupDealStatus,
     InputItemCategory,
     Language,
-    ListingCreatedVia,
-    ListingGrade,
     ListingMediaMediaType,
     ListingStatus,
     MarketPriceSource,

@@ -320,5 +320,199 @@
   ["Choose a union in the selected upazila.", "নির্বাচিত উপজেলার একটি ইউনিয়ন বেছে নিন।"],
   ["Your location", "আপনার এলাকা"],
   ["Save location", "এলাকা সংরক্ষণ করুন"],
-  ["Location saved.", "এলাকা সংরক্ষিত হয়েছে।"]
+  ["Location saved.", "এলাকা সংরক্ষিত হয়েছে।"],
+  ["Waiting for agent approval", "প্রতিনিধির অনুমোদনের অপেক্ষায়"],
+  [
+    "Sent to your local agent for checking. Buyers will see it once approved.",
+    "যাচাইয়ের জন্য আপনার স্থানীয় প্রতিনিধির কাছে পাঠানো হয়েছে। অনুমোদন হলে ক্রেতারা এটি দেখতে পাবেন।"
+  ],
+  ["Live for buyers", "ক্রেতাদের জন্য চালু আছে"],
+  [
+    "Buyers can see this crop post and send you offers.",
+    "ক্রেতারা আপনার এই ফসলের পোস্ট দেখতে পাবেন এবং দরদাম পাঠাতে পারবেন।"
+  ],
+  ["Not approved by agent", "প্রতিনিধি অনুমোদন দেননি"],
+  [
+    "The agent did not approve this post. Read the reason below and update or create a new post.",
+    "প্রতিনিধি এই পোস্টটি অনুমোদন করেননি। নিচের কারণটি পড়ুন এবং পোস্টটি ঠিক করুন অথবা নতুন পোস্ট দিন।"
+  ],
+  ["Reserved for a buyer", "একজন ক্রেতার জন্য সংরক্ষিত"],
+  [
+    "Held for a specific buyer while the order is being finalized.",
+    "অর্ডার চূড়ান্ত হওয়ার আগ পর্যন্ত একজন নির্দিষ্ট ক্রেতার জন্য রাখা হয়েছে।"
+  ],
+  ["Sold out", "সব বিক্রি হয়ে গেছে"],
+  [
+    "All stock in this post has been sold.",
+    "এই পোস্টের সব ফসল বিক্রি হয়ে গেছে।"
+  ],
+  ["Date ended", "মেয়াদ শেষ হয়েছে"],
+  [
+    "This post reached its end date and is no longer shown to buyers.",
+    "এই পোস্টের নির্ধারিত তারিখ শেষ হয়ে গেছে এবং ক্রেতাদের আর দেখানো হচ্ছে না।"
+  ],
+  ["Cancelled by you", "আপনি বাতিল করেছেন"],
+  [
+    "Hidden from buyers. Past orders and records are still saved.",
+    "ক্রেতাদের কাছ থেকে লুকানো হয়েছে। আগের অর্ডার ও হিসাব সংরক্ষিত আছে।"
+  ],
+  ["Filter your crop posts", "আপনার ফসলের পোস্ট খুঁজুন"],
+  ["1. Filter by post status", "১. পোস্টের অবস্থা অনুযায়ী বাছুন"],
+  ["Post status", "পোস্টের অবস্থা"],
+  ["All posts", "সব পোস্ট"],
+  ["2. Choose a crop", "২. ফসল বাছুন"],
+  ["All crops", "সব ফসল"],
+  ["3. Search by word", "৩. লিখে খুঁজুন"],
+  [
+    "Type crop name, village, or note...",
+    "ফসলের নাম, গ্রাম বা বিবরণ লিখুন..."
+  ],
+  ["Show all posts", "সব পোস্ট দেখান"],
+  ["photos", "টি ছবি"],
+  ["No photo added yet", "এখনো কোনো ছবি যোগ করা হয়নি"],
+  ["Agent's reason:", "প্রতিনিধির কারণ:"],
+  ["Your price", "আপনার দাম"],
+  ["Left to sell", "বিক্রির জন্য বাকি"],
+  ["Out of", "মোট"],
+  ["Harvest date", "ফসল কাটার তারিখ"],
+  ["Available until", "পাওয়া যাবে"],
+  ["Open post details", "পোস্টের বিস্তারিত দেখুন"],
+  ["Cancel this post", "এই পোস্ট বাতিল করুন"],
+  [
+    "Are you sure you want to cancel this post?",
+    "আপনি কি নিশ্চিতভাবে এই পোস্টটি বাতিল করতে চান?"
+  ],
+  ["No, keep it", "না, থাকুক"],
+  ["Yes, cancel", "হ্যাঁ, বাতিল করুন"],
+  ["Back to home", "হোমে ফিরে যান"],
+  ["My Crop Posts", "আমার ফসলের পোস্টসমূহ"],
+  ["Loading your crop posts...", "আপনার ফসলের পোস্ট লোড হচ্ছে..."],
+  ["Showing", "দেখানো হচ্ছে"],
+  ["of", "এর মধ্যে"],
+  ["posts", "টি পোস্ট"],
+  ["Post a new crop", "নতুন ফসল পোস্ট করুন"],
+  ["Updating...", "আপডেট হচ্ছে..."],
+  ["Refresh", "রিফ্রেশ"],
+  [
+    "Could not load your crop posts.",
+    "আপনার ফসলের পোস্ট লোড করা যায়নি।"
+  ],
+  [
+    "Could not cancel this post. Please try again.",
+    "এই পোস্টটি বাতিল করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।"
+  ],
+  [
+    "You have not posted any crops yet",
+    "আপনি এখনো কোনো ফসল পোস্ট করেননি"
+  ],
+  [
+    "Tap the button below to add your harvest and start receiving offers from buyers.",
+    "আপনার ফসল যোগ করতে নিচের বোতামে চাপুন এবং ক্রেতাদের কাছ থেকে দরদাম পাওয়া শুরু করুন।"
+  ],
+  [
+    "No crop posts match your filter",
+    "আপনার খোঁজার সাথে কোনো ফসলের পোস্ট মেলেনি"
+  ],
+  [
+    "Tap below to see all of your crop posts again.",
+    "আপনার সব ফসলের পোস্ট আবার দেখতে নিচের বোতামে চাপুন।"
+  ],
+  ["2. Choose a category", "২. ফসলের ধরন বাছুন"],
+  ["All categories", "সব ধরন"],
+  ["3. Choose a crop", "৩. ফসল বাছুন"],
+  ["4. Search by word", "৪. লিখে খুঁজুন"],
+  ["Status", "অবস্থা"],
+  ["Category", "ধরন"],
+  ["Crop", "ফসল"],
+  ["Search", "খোঁজ"],
+  [
+    "Showing only crop posts in this category.",
+    "শুধুমাত্র এই ধরনের ফসলের পোস্ট দেখানো হচ্ছে।"
+  ],
+  [
+    "Showing only posts for this crop.",
+    "শুধুমাত্র এই ফসলের পোস্টগুলো দেখানো হচ্ছে।"
+  ],
+  [
+    "Showing posts that match what you typed.",
+    "আপনি যা লিখেছেন তার সাথে মিলে যাওয়া পোস্টগুলো দেখানো হচ্ছে।"
+  ],
+  ["What this filter does:", "এই বাছাইয়ে যা দেখানো হচ্ছে:"],
+  ["My crop post details", "আমার ফসলের পোস্টের বিস্তারিত"],
+  ["Back to my crop posts", "আমার ফসলের পোস্টে ফিরে যান"],
+  ["Crop photos", "ফসলের ছবি"],
+  ["Your crop photos", "আপনার ফসলের ছবি"],
+  [
+    "Clear photos help buyers trust your crop and offer better prices.",
+    "পরিষ্কার ছবি দিলে ক্রেতারা আপনার ফসলে আস্থা পান এবং ভালো দাম দেন।"
+  ],
+  ["Add a photo", "ছবি যোগ করুন"],
+  ["Uploading photo...", "ছবি আপলোড হচ্ছে..."],
+  ["Photo added to your post.", "আপনার পোস্টে ছবি যোগ হয়েছে।"],
+  [
+    "Could not upload this photo. Please try a smaller JPG or PNG.",
+    "এই ছবিটি আপলোড করা যায়নি। অনুগ্রহ করে ছোট আকারের JPG বা PNG ছবি দিন।"
+  ],
+  ["Photo removed.", "ছবি মুছে ফেলা হয়েছে।"],
+  ["Could not remove this photo.", "এই ছবিটি মুছে ফেলা যায়নি।"],
+  ["Main photo", "প্রধান ছবি"],
+  ["Make main photo", "প্রধান ছবি করুন"],
+  ["Main photo updated.", "প্রধান ছবি পরিবর্তন করা হয়েছে।"],
+  ["Could not change the main photo.", "প্রধান ছবি পরিবর্তন করা যায়নি।"],
+  ["Remove photo", "ছবি সরান"],
+  [
+    "No photos added yet. Tap 'Add a photo' above to upload a picture of your crop.",
+    "এখনো কোনো ছবি যোগ করা হয়নি। আপনার ফসলের ছবি দিতে উপরের 'ছবি যোগ করুন' বোতামে চাপুন।"
+  ],
+  ["Post status", "পোস্টের অবস্থা"],
+  ["Change price or note", "দাম বা বিবরণ পরিবর্তন করুন"],
+  ["Your asking price", "আপনার চাওয়া দাম"],
+  [
+    "No note added yet. Tap 'Change price or note' to describe your crop.",
+    "এখনো কোনো বিবরণ লেখা হয়নি। আপনার ফসল সম্পর্কে লিখতে 'দাম বা বিবরণ পরিবর্তন করুন' বোতামে চাপুন।"
+  ],
+  ["Update price and crop note", "দাম ও ফসলের বিবরণ পরিবর্তন করুন"],
+  ["New price", "নতুন দাম"],
+  [
+    "Please type a valid price greater than 0.",
+    "অনুগ্রহ করে ০-এর বেশি সঠিক দাম লিখুন।"
+  ],
+  [
+    "Note about your crop (quality, freshness, or pickup details)",
+    "আপনার ফসল সম্পর্কে বিবরণ (মান, সতেজতা বা নেওয়ার তথ্য)"
+  ],
+  ["Write a short note for buyers...", "ক্রেতাদের জন্য সংক্ষেপে লিখুন..."],
+  ["Cancel", "বাতিল"],
+  ["Saving...", "সংরক্ষণ হচ্ছে..."],
+  ["Save changes", "পরিবর্তন সংরক্ষণ করুন"],
+  ["Your changes have been saved.", "আপনার পরিবর্তন সংরক্ষিত হয়েছে।"],
+  [
+    "Could not save your changes. Please try again.",
+    "আপনার পরিবর্তন সংরক্ষণ করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।"
+  ],
+  ["Posted on", "পোস্ট করার তারিখ"],
+  ["Crop location", "ফসলের স্থান"],
+  ["Sales and offers summary", "বিক্রি ও দরদামের সারসংক্ষেপ"],
+  ["Sales and offers on this post", "এই পোস্টের বিক্রি ও দরদাম"],
+  [
+    "See how much money you earned, your orders, and buyer offers.",
+    "আপনি কত টাকা আয় করেছেন, কয়টি অর্ডার পেয়েছেন এবং ক্রেতাদের দরদাম দেখুন।"
+  ],
+  ["Total money earned", "মোট আয়"],
+  ["Orders received", "প্রাপ্ত অর্ডার"],
+  ["See all orders", "সব অর্ডার দেখুন"],
+  ["Buyer offers", "ক্রেতাদের দরদাম"],
+  ["active chats", "টি চালু আলোচনা"],
+  ["Offers from buyers", "ক্রেতাদের পাঠানো দরদাম"],
+  [
+    "Tap any buyer below to reply to their price offer.",
+    "দরদামের উত্তর দিতে নিচের যেকোনো ক্রেতার ওপর চাপুন।"
+  ],
+  [
+    "No buyer has sent an offer on this post yet.",
+    "এই পোস্টে এখনো কোনো ক্রেতা দরদাম পাঠাননি।"
+  ],
+  ["See all offers", "সব দরদাম দেখুন"],
+  ["Rejected", "বাতিলকৃত"],
+  ["Pending_review","অনুমোদনের জন্য অপেক্ষমাণ"]
 ]

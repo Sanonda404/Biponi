@@ -60,7 +60,7 @@ EffectiveOfferStatus = Literal["pending", "countered", "accepted", "rejected", "
 ThreadStatus = Literal["open", "agreed", "closed", "expired"]
 OrderStatusName = Literal["confirmed", "awaiting_driver", "in_transit", "delivered", "completed", "disputed", "cancelled"]
 SampleStatusName = Literal["requested", "approved", "shipped", "delivered", "rejected", "cancelled"]
-ListingStatusName = Literal["active", "reserved", "sold", "expired", "cancelled"]
+ListingStatusName = Literal["active", "reserved", "sold", "expired", "cancelled", "pending_review", "rejected"]
 SellingUnitName = Literal["kg", "piece", "maund"]
 EventKind = Literal[
     "offer_created", "offer_countered", "offer_withdrawn", "offer_rejected", "offer_accepted",
@@ -486,7 +486,6 @@ class FarmerListing(_Out):
     available_qty_kg: Dec
     committed_qty_kg: Dec  # in orders that are not cancelled
     asking_price_per_kg: Dec
-    grade: ListingGrade | None = None
     harvest_date: date | None = None
     available_from: datetime | None = None
     expires_at: datetime | None = None
@@ -497,6 +496,8 @@ class FarmerListing(_Out):
     photo_url: str | None = None  # cover: the first photo
     photos: list[ListingPhoto] = []  # display order
     counts: FarmerListingCounts
+    reject_reason : str | None
+    reviewed_at : datetime | None
     permissions: FarmerListingPermissions
 
 
