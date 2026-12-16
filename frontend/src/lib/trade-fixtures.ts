@@ -299,7 +299,6 @@ export const fixtureFarmerListing: FarmerListing = {
   available_qty_kg: "1500.00",
   committed_qty_kg: "500.00",
   asking_price_per_kg: "25.00",
-  grade: "A",
   harvest_date: "2026-12-01",
   available_from: null,
   expires_at: null,
@@ -314,6 +313,8 @@ export const fixtureFarmerListing: FarmerListing = {
   photo_url: fixturePhotos.items[0].url,
   photos: fixturePhotos.items.map(({ media_id, url }) => ({ media_id, url, media_type: "photo" as const })),
   counts: { open_threads: 2, pending_offers: 1, outstanding_samples: 1, confirmed_orders: 1 },
+  reject_reason: null,
+  reviewed_at: "2026-12-01T09:00:00+06:00",
   permissions: { can_edit: true, can_cancel: true },
 };
 

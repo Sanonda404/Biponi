@@ -107,7 +107,8 @@ const NAV: Record<NavRole, RoleNav> = {
             icon: Sprout,
             subItems: [
               { to: "/crops", label: "My Crops" },
-              { to: "/marketplace", label: "Marketplace" },
+              // A "Marketplace" sub-tab linked to /marketplace, which has no route (farmers got "Page not
+              // found"); "/" is the farmer's dashboard. Add it back once there is a farmer market page.
               { to: "/crop-reco", label: "Best Crops" },
               { to: "/price-advisor", label: "Future Prices" },
               { to: "/crop-map", label: "Crop Map", matchPrefixes: ["/agricultural-intelligence"] },

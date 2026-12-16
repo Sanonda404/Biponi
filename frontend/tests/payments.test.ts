@@ -351,21 +351,26 @@ test("every payment label, message and notification title has a Bangla translati
 // navigation, routes and notifications
 // ---------------------------------------------------------------------------
 test("wallet, payments and finance are in each role's menu without changing the bottom bars", () => {
-  const ids = (role: string) => nav.allItems(nav.navFor(role)!).map((i) => i.id);
-  assert.ok(ids("farmer").includes("wallet"));
-  assert.ok(ids("driver").includes("wallet"));
-  assert.ok(ids("buyer").includes("payments"));
-  assert.ok(ids("admin").includes("finance"));
-  assert.ok(!ids("buyer").includes("wallet"));
-  assert.deepEqual(nav.navFor("farmer")!.bottom, ["home", "listings", "negotiations", "orders"]);
-  assert.equal(nav.activeItemId(nav.navFor("farmer")!, "/wallet", ""), "wallet");
+  // origin/main's menus put these pages in sections with sub-tabs, so look at every link a role
+  // can tap (sections and their sub-tabs), and at which section lights up on each page.
+  const links = (role: string) =>
+    nav.allItems(nav.navFor(role)!).flatMap((i) => [i.to, ...(i.subItems ?? []).map((s) => s.to)]);
+  assert.ok(links("farmer").includes("/wallet"));
+  assert.ok(links("driver").includes("/wallet"));
+  assert.ok(links("buyer").includes("/payments"));
+  assert.ok(links("admin").includes("/admin/finance"));
+  assert.ok(!links("buyer").includes("/wallet"));
+  assert.deepEqual(nav.navFor("farmer")!.bottom, ["home", "sell", "orders", "crops"]);
+  assert.equal(nav.activeItemId(nav.navFor("farmer")!, "/wallet", ""), "home");
+  assert.equal(nav.activeItemId(nav.navFor("driver")!, "/wallet", ""), "earnings");
+  assert.equal(nav.activeItemId(nav.navFor("buyer")!, "/payments", ""), "orders");
   assert.equal(nav.activeItemId(nav.navFor("admin")!, "/admin/finance", "?tab=payouts"), "finance");
 });
 
 test("payment pages are routed behind the right guards and loaded on demand", () => {
   const app = read("../src/App.tsx");
   assert.match(app, /<Route element=\{<TradeAccess \/>\}>[\s\S]*path="\/orders\/:orderId\/checkout"[\s\S]*path="\/payments\/bkash\/return"[\s\S]*path="\/payments"/);
-  assert.match(app, /<Route element=\{<EarnerAccess \/>\}>\s*<Route path="\/wallet"/);
+  assert.match(app, /<Route element=\{<EarnerAccess \/>\}>\s*<Route\s+path="\/wallet"/);
   assert.match(app, /<Route element=\{<AdminAccess \/>\}>[\s\S]*path="\/admin\/finance"/);
   for (const page of ["CheckoutPage", "BkashReturnPage", "PaymentsPage", "WalletPage", "AdminFinancePage"])
     assert.match(app, new RegExp(`const ${page} = lazy\\(`));

@@ -68,8 +68,9 @@ test("each trade route is declared once and the listing route is shared by buyer
   const tradeGroup = app.slice(app.indexOf("<Route element={<TradeAccess />}>"));
   const groupEnd = tradeGroup.indexOf("</Route>\n") === -1 ? tradeGroup.indexOf("</Route>\r\n") : tradeGroup.indexOf("</Route>\n");
   const group = tradeGroup.slice(0, groupEnd);
-  assert.match(group, /path="\/listings\/:listingId" element=\{<ListingDetailPage \/>\}/);
-  assert.match(group, /path="\/negotiations\/:threadId" element=\{<NegotiationPage \/>\}/);
+  // origin/main formats long routes over several lines: allow any whitespace between attributes.
+  assert.match(group, /path="\/listings\/:listingId"\s+element=\{<ListingDetailPage \/>\}/);
+  assert.match(group, /path="\/negotiations\/:threadId"\s+element=\{<NegotiationPage \/>\}/);
   assert.doesNotMatch(app, /NegotiationDetail(s)?Page/);
 });
 
@@ -112,11 +113,12 @@ test("the farmer summary is read from the owner-only endpoint", () => {
 test("buyers get the marketplace listing page; farmers get their listing summary", () => {
   const buyer = renderListingPage("buyer");
   assert.match(buyer, /Back to marketplace/);
-  assert.doesNotMatch(buyer, /Listing summary|Back to my listings/);
+  assert.doesNotMatch(buyer, /My crop post details|Back to my crop posts/);
 
+  // origin/main renamed the farmer's page "My crop post details" (it was "Listing summary").
   const farmer = renderListingPage("farmer");
-  assert.match(farmer, /Listing summary/);
-  assert.match(farmer, /href="\/listings"[^>]*>[\s\S]*?Back to my listings/);
+  assert.match(farmer, /My crop post details/);
+  assert.match(farmer, /href="\/listings"[^>]*>[\s\S]*?Back to my crop posts/);
   assert.doesNotMatch(farmer, /Back to marketplace/);
 });
 

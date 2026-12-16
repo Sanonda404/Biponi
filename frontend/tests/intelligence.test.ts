@@ -503,6 +503,6 @@ test("the assigned driver must start sharing explicitly; active sharing shows an
 test("the agricultural intelligence route is registered and the old crop map redirects", () => {
   const app = readFileSync("src/App.tsx", "utf8");
   assert.match(app, /path="\/agricultural-intelligence"/);
-  assert.match(app, /path="\/crop-map" element=\{<Navigate to="\/agricultural-intelligence" replace \/>\}/);
+  assert.match(app, /path="\/crop-map"\s+element=\{<Navigate to="\/agricultural-intelligence" replace \/>\}/);
   assert.match(readFileSync("src/components/marketplace/MarketPlaceHeader.tsx", "utf8"), /to: "\/agricultural-intelligence"/);
 });
