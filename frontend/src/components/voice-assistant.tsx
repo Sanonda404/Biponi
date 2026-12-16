@@ -1,4 +1,6 @@
+
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
 import { Mic, RotateCcw, Send, Square, Volume2, X } from "lucide-react";
 import { useLanguage } from "./language-context";
 import { Button } from "./ui/button";
@@ -65,6 +67,8 @@ function FarmerAvatar({ large = false }: { large?: boolean }) {
 
 export function VoiceAssistant({ role }: { role: Role }) {
   const { t, language } = useLanguage();
+  const navigate = useNavigate();
+
   const [open, setOpen] = useState(false);
   const [stage, setStage] = useState<Stage>("menu");
   const [selected, setSelected] = useState<VoiceService | null>(null);
@@ -183,9 +187,13 @@ export function VoiceAssistant({ role }: { role: Role }) {
 
   function choose(choice: number) {
     const service = getVoiceService(role, choice);
+
     if (!service) {
       const reply =
-        "দুঃখিত, নম্বরটি বুঝতে পারিনি। এক, দুই, তিন, চার বা পাঁচ বলুন।";
+        role === "farmer"
+          ? "দুঃখিত, নম্বরটি বুঝতে পারিনি। এক অথবা দুই বলুন।"
+          : "দুঃখিত, নম্বরটি বুঝতে পারিনি। এক, দুই, তিন, চার বা পাঁচ বলুন।";
+
       setError(reply);
       setMessage(reply);
       speak(reply);
@@ -196,6 +204,16 @@ export function VoiceAssistant({ role }: { role: Role }) {
     setSelected(service);
     setAnswer("");
     setError("");
+
+    // Farmer option 1: Crop recommendations
+    // Farmer option 2: Price forecast
+    if (role === "farmer" && (choice === 1 || choice === 2)) {
+      const target = choice === 1 ? "/crop-reco" : "/price-advisor";
+
+      closeAssistant();
+      navigate(target);
+      return;
+    }
 
     if (service.needsDistrict) {
       const prompt = `${service.label} বেছে নিয়েছেন। আপনার জেলা বলুন।`;
@@ -249,9 +267,13 @@ export function VoiceAssistant({ role }: { role: Role }) {
 
     if (stage === "menu") {
       const choice = parseVoiceChoice(text);
+
       if (choice === null) {
         const reply =
-          "দুঃখিত, নম্বরটি বুঝতে পারিনি। এক থেকে পাঁচ-এর মধ্যে একটি নম্বর বলুন।";
+          role === "farmer"
+            ? "দুঃখিত, নম্বরটি বুঝতে পারিনি। এক অথবা দুই বলুন।"
+            : "দুঃখিত, নম্বরটি বুঝতে পারিনি। এক থেকে পাঁচ-এর মধ্যে একটি নম্বর বলুন.";
+
         setError(reply);
         setMessage(reply);
         speak(reply);
