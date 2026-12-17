@@ -12,6 +12,7 @@ import type {
   FarmerListing,
   ListingStatus,
 } from "../types/farmer";
+import { LISTING_STATUSES } from "../types/farmer";
 import { ListingsFilterBar } from "../components/farmer/listings/ListingFiltersBar";
 import { ListingItemCard } from "../components/farmer/listings/ListingItemCard";
 import { cancelledVersion, replaceListing } from "../lib/farmer-listings";
@@ -129,6 +130,19 @@ export function ListingsPage() {
       return true;
     });
   }, [listings, statusFilter, cropFilter, searchQuery, cropMap, categoryFilter]);
+
+  // Posts per status (of the posts loaded on this page), shown on the status filter chips.
+  const statusCounts = useMemo(() => {
+    const counts: Partial<Record<"all" | ListingStatus, number>> = { all: listings.length };
+    for (const status of LISTING_STATUSES) {
+      if (status !== "all") counts[status] = 0;
+    }
+    for (const item of listings) {
+      const status = item.status ?? "active";
+      counts[status] = (counts[status] ?? 0) + 1;
+    }
+    return counts;
+  }, [listings]);
 
   async function handleCancelListing(listingId: string) {
     if (cancelling.current.has(listingId)) return;
@@ -276,6 +290,7 @@ export function ListingsPage() {
         onSearchChange={setSearchQuery}
         crops={crops}
         onResetFilters={handleResetFilters}
+        statusCounts={loading ? undefined : statusCounts}
       />
 
       {error && (

@@ -154,6 +154,28 @@ export function fitWithin(width: number, height: number, max = MAX_DIMENSION): {
   return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
 }
 
+/**
+ * Files chosen (or dropped) at once, checked in order: each gets its problem (null when it may
+ * be uploaded). Files that may be uploaded use up the free slots; once they run out the rest
+ * are left out and `full` is true. Refused files take no slot, so their message can be shown.
+ */
+export function planSelection<T extends { type: string; size: number }>(
+  files: readonly T[],
+  slots: number,
+): { items: { file: T; problem: string | null }[]; full: boolean } {
+  const items: { file: T; problem: string | null }[] = [];
+  let room = slots;
+  for (const file of files) {
+    const problem = precheckFile(file);
+    if (!problem) {
+      if (room <= 0) return { items, full: true };
+      room -= 1;
+    }
+    items.push({ file, problem });
+  }
+  return { items, full: false };
+}
+
 /** How many more photos may be chosen now. */
 export function freeSlots(maxPhotos: number, saved: number, inProgress: number): number {
   return Math.max(0, maxPhotos - saved - inProgress);

@@ -35,6 +35,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const resolvedUid = useRef<string | null>(null);
   const pendingUid = useRef<string | null>(null);
   const generation = useRef(0);
+  // Set while "Logout" runs, so the signed-out state says it was on purpose (see AreaGuard).
+  const signingOut = useRef(false);
 
   const loadSession = useCallback((uid: string, force = false) => {
     if (!force && (resolvedUid.current === uid || pendingUid.current === uid)) return;
@@ -47,7 +49,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     Promise.resolve(authApi.session() as unknown as Promise<SessionOrAgentPayload | undefined>)
       .then((session) => {
         if (requestGeneration !== generation.current) return;
-        console.log('session:', session)
         if (!session) {
           throw new Error(SESSION_ERROR);
         }
@@ -104,7 +105,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         generation.current += 1;
         resolvedUid.current = null;
         pendingUid.current = null;
-        setState({ status: "unauthenticated" });
+        setState({ status: "unauthenticated", signedOut: signingOut.current });
+        signingOut.current = false;
       },
       () => setState({ status: "error", message: SESSION_ERROR }),
     );
@@ -133,7 +135,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [loadSession]);
 
   const logout = useCallback(async () => {
-    await signOut(auth);
+    signingOut.current = true;
+    try {
+      await signOut(auth);
+    } catch (error) {
+      signingOut.current = false;
+      throw error;
+    }
   }, []);
 
   const value = useMemo<AuthContextValue>(

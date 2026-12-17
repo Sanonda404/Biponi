@@ -7,8 +7,9 @@ videos.
 
 Who can do what (checked here, whatever the app shows):
   * see    the post's own visibility: a listing's owner always, others once it is published
-           (active / reserved / sold), administrators always; a buy request: any signed-in
-           user, like the request itself.
+           (active / reserved / sold), administrators always, and the active district agent of
+           the farmer's district (who reviews it before it is published); a buy request: any
+           signed-in user, like the request itself.
   * add, remove, reorder   only the post's owner, while the post is still live.
 
 An upload is checked (type from the file's bytes, size, length), stored in object storage
@@ -104,8 +105,31 @@ def _post(db: Session, me: UserModel, kind: str, post_id: UUID, *, lock: bool = 
     is_owner = row.owner == me.user_id
     is_admin = _value(me.role) == UserRole.ADMIN.value
     visible = is_owner or is_admin or kind == "buy_request" or state in LISTING_VISIBLE
+    if not visible and kind == "listing" and _value(me.role) == UserRole.AGENT.value:
+        visible = _agent_covers(db, me, row.owner)
     return Post(owner_id=row.owner, status=state, visible=visible, is_owner=is_owner,
                 editable=state in open_statuses)
+
+
+def _agent_covers(db: Session, me: UserModel, farmer_id: UUID) -> bool:
+    """True when `me` is the ACTIVE district agent of this farmer's home district (the same rule
+    as their listing review: district_agent_services._decide_listing)."""
+    from src.models.district_agents import DistrictAgent
+    from src.models.models import Upazila
+
+    farmer_district = (
+        select(Upazila.district_id)
+        .join(UserModel, UserModel.upazila_id == Upazila.upazila_id)
+        .where(UserModel.user_id == farmer_id)
+        .scalar_subquery()
+    )
+    return db.execute(
+        select(DistrictAgent.agent_id).where(
+            DistrictAgent.user_id == me.user_id,
+            DistrictAgent.is_active.is_(True),
+            DistrictAgent.district_id == farmer_district,
+        ).limit(1)
+    ).first() is not None
 
 
 def _owned_post(db: Session, me: UserModel, kind: str, post_id: UUID, *, lock: bool = False) -> Post:

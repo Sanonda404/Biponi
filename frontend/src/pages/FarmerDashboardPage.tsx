@@ -18,6 +18,7 @@ import { getApiErrorMessage } from "../api/api";
 import type { ActiveListingItem, FarmerDashboardResponse } from "../types/types";
 import { DashboardStatsGrid } from "../components/farmer/dashboard/DashboardStatsGrid";
 import { RecentListingsCard } from "../components/farmer/dashboard/RecentListingsCard";
+import { ExternalServicesCard } from "../components/external/ExternalServicesCard";
 import { RecentOrdersCard } from "../components/farmer/dashboard/RecentOrdersCard";
 import { MarketPricesCard } from "../components/farmer/dashboard/MarketPricesCard";
 import { PageHeader } from "../components/kit/PageHeader";
@@ -292,6 +293,9 @@ export function FarmerDashboardPage() {
       </div>
 
       <MarketPricesCard prices={data.market_prices} />
+
+      {/* Partner services (BRAC): loans, savings, seeds and fertilizers */}
+      <ExternalServicesCard audience="farmer" />
     </div>
   );
 }

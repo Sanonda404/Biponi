@@ -8,7 +8,10 @@ import {
   ImageIcon,
   Loader2,
   MapPin,
+  Video,
 } from "lucide-react";
+import { ListingPhoto } from "../../buyer/ListingPhoto";
+import { mediaCounts, reviewCover } from "../../../lib/listing-review-format";
 import { useLanguage } from "../../../components/language-context";
 import { Button } from "../../../components/ui/button";
 import {
@@ -68,8 +71,11 @@ export function ListingItemCard({
   const primaryCrop = language === "bn" ? cropBn : cropEn;
   const secondaryCrop = language === "bn" ? cropEn : cropBn;
 
-  const coverUrl = listing.photos?.[0]?.url ?? listing.photo_url ?? null;
-  const photoCount = listing.photos?.length ?? (coverUrl ? 1 : 0);
+  // The same media buyers see: the server's cover photo (never a video), then the counts.
+  const coverUrl = reviewCover(listing);
+  const counts = mediaCounts(listing);
+  const photoCount = counts.photos || (coverUrl ? 1 : 0);
+  const videoCount = counts.videos;
   const locationLabel = formatLocationLabel(listing, language);
 
   const cancelled = isCancelled(listing);
@@ -91,17 +97,29 @@ export function ListingItemCard({
       <div className="space-y-4 p-5">
         {/* Photo */}
         <Link to={detailsPath} className="block focus-visible:outline-none">
-          {coverUrl ? (
+          {coverUrl || videoCount > 0 ? (
             <div className="relative -mx-5 -mt-5 mb-2 h-44 overflow-hidden border-b bg-muted/30">
-              <img
-                src={coverUrl}
+              {/* Falls back to the crop's icon when the photo is missing or fails to load. */}
+              <ListingPhoto
+                url={coverUrl}
                 alt={primaryCrop}
-                className="h-full w-full object-cover"
+                category={listing.crop?.category ?? cropMeta?.category}
+                className="h-full w-full"
               />
-              {photoCount > 1 && (
-                <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-background/95 px-3 py-1 text-xs font-semibold text-foreground shadow-xs">
-                  <ImageIcon className="size-3.5" aria-hidden />
-                  {photoCount} {t("photos")}
+              {(photoCount > 1 || videoCount > 0) && (
+                <span className="absolute bottom-2.5 right-2.5 flex items-center gap-1.5">
+                  {photoCount > 1 && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-background/95 px-3 py-1 text-xs font-semibold text-foreground shadow-xs">
+                      <ImageIcon className="size-3.5" aria-hidden />
+                      {t(String(photoCount))} {t("photos")}
+                    </span>
+                  )}
+                  {videoCount > 0 && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-background/95 px-3 py-1 text-xs font-semibold text-foreground shadow-xs">
+                      <Video className="size-3.5" aria-hidden />
+                      {t(String(videoCount))} {t(videoCount === 1 ? "video" : "videos")}
+                    </span>
+                  )}
                 </span>
               )}
             </div>

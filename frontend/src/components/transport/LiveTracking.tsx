@@ -5,6 +5,7 @@ import { Clock, Crosshair, Expand, Layers, Loader2, MapPin, Maximize2, Minimize2
 import { useLanguage } from "../language-context";
 import { Button } from "../ui/button";
 import { Skeleton } from "../ui/skeleton";
+import { useMapResize } from "../../hooks/use-map-resize";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -79,6 +80,7 @@ export function LiveTrackingMap({ tracking, className }: { tracking: Tracking; c
   const [backup, setBackup] = useState(false);
   const [tilesFailed, setTilesFailed] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  useMapResize(el, map);
   const followRef = useRef(true);
   const label = useRef(t);
   useEffect(() => {

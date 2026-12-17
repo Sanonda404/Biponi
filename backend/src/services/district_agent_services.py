@@ -3,7 +3,7 @@ from decimal import Decimal
 from uuid import UUID
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from src.models.models import Crop, District, Listing, Union, Upazila, User
@@ -20,7 +20,9 @@ from src.schemas.district_agent import (
     FarmerSummaryResponse,
     MessageStatus,
     PendingListingResponse,
-    ListingReviewResponse
+    ListingReviewResponse,
+    AgentActivityItem,
+    AgentOverview,
 )
 
 
@@ -162,6 +164,7 @@ def _build_farmer_summary(
             district.name_en if district else None,
             district.name_bn if district else None,
         ),
+        created_at=getattr(user, "created_at", None),
     )
 
 
@@ -182,10 +185,45 @@ def list_district_farmers(
         stmt = stmt.where(User.is_verified.is_(verified_only))
 
     rows = db.execute(stmt).all()
-    return [
-        _build_farmer_summary(user, upazila, district, union)
-        for user, upazila, district, union in rows
-    ]
+    activity = _farmer_activity(db, [user.user_id for user, *_ in rows])
+    farmers = []
+    for user, upazila, district, union in rows:
+        summary = _build_farmer_summary(user, upazila, district, union)
+        farmers.append(summary.model_copy(update=activity.get(user.user_id, {})))
+    return farmers
+
+
+def _farmer_activity(db: Session, farmer_ids: list[UUID]) -> dict[UUID, dict]:
+    """Per farmer: their posts by state, their newest post and their unresolved help requests
+    (two grouped queries for the whole list)."""
+    if not farmer_ids:
+        return {}
+    status = Listing.status
+    posts = db.execute(
+        select(
+            Listing.farmer_id,
+            func.count().label("total"),
+            func.count().filter(status == ListingStatus.ACTIVE).label("live"),
+            func.count().filter(status == ListingStatus.PENDING_REVIEW).label("pending"),
+            func.count().filter(status == ListingStatus.REJECTED).label("rejected"),
+            func.max(Listing.created_at).label("last"),
+        )
+        .where(Listing.farmer_id.in_(farmer_ids))
+        .group_by(Listing.farmer_id)
+    ).all()
+    help_rows = db.execute(
+        select(FarmerMessage.farmer_id, func.count())
+        .where(FarmerMessage.farmer_id.in_(farmer_ids), FarmerMessage.status != "resolved")
+        .group_by(FarmerMessage.farmer_id)
+    ).all()
+    out: dict[UUID, dict] = {}
+    for row in posts:
+        out[row.farmer_id] = {"listings_total": row.total, "listings_live": row.live,
+                              "listings_pending": row.pending, "listings_rejected": row.rejected,
+                              "last_listing_at": row.last}
+    for farmer_id, count in help_rows:
+        out.setdefault(farmer_id, {})["help_open"] = count
+    return out
 
 
 def verify_farmer(
@@ -224,7 +262,20 @@ def _status_text(value) -> str:
 
 
 def _pending_listings(db: Session, district_id: int | None) -> list[PendingListingResponse]:
-    """Listings waiting for review, newest first: one district's (an agent) or all (an admin).
+    """Listings waiting for review, newest first: one district's (an agent) or all (an admin)."""
+    return _review_listings(db, district_id)
+
+
+def _review_listings(
+    db: Session,
+    district_id: int | None,
+    *,
+    listing_id: UUID | None = None,
+    limit: int | None = None,
+) -> list[PendingListingResponse]:
+    """Posts as a reviewer sees them, newest first: those waiting for review, or one post (any
+    state) by id. district_id limits them to the farmers of one district (an agent); None is every
+    district (an admin). Each comes with its photos, exactly as buyers would see them.
 
     Places are read by name only (not the PostGIS rows, which carry their boundary polygons), and
     a farmer without a home location still appears in the admin's queue (outer joins).
@@ -248,12 +299,20 @@ def _pending_listings(db: Session, district_id: int | None) -> list[PendingListi
         .outerjoin(Upazila, User.upazila_id == Upazila.upazila_id)
         .outerjoin(District, Upazila.district_id == District.district_id)
         .outerjoin(Union, Listing.union_id == Union.union_id)
-        .where(Listing.status == ListingStatus.PENDING_REVIEW)
         .order_by(Listing.created_at.desc())
     )
+    if listing_id is not None:
+        stmt = stmt.where(Listing.listing_id == listing_id)
+    else:
+        stmt = stmt.where(Listing.status == ListingStatus.PENDING_REVIEW)
     if district_id is not None:
         stmt = stmt.where(District.district_id == district_id)
+    if limit is not None:
+        stmt = stmt.limit(limit)
 
+    rows = db.execute(stmt).all()
+    from src.services.listing_services import _cover_photo, _media_for  # shared with buyers
+    media = _media_for(db, [row.Listing.listing_id for row in rows])
     return [
         PendingListingResponse(
             listing_id=row.Listing.listing_id,
@@ -283,8 +342,16 @@ def _pending_listings(db: Session, district_id: int | None) -> list[PendingListi
             created_at=row.Listing.created_at,
             district_id=row.district_id,
             district_has_active_agent=bool(row.covered) if row.district_id is not None else False,
+            crop_category=_status_text(row.Crop.category) if row.Crop.category is not None else None,
+            harvest_date=row.Listing.harvest_date,
+            available_from=row.Listing.available_from,
+            expires_at=row.Listing.expires_at,
+            reject_reason=row.Listing.reject_reason,
+            reviewed_at=row.Listing.reviewed_at,
+            photo_url=_cover_photo(media.get(row.Listing.listing_id, [])),
+            photos=media.get(row.Listing.listing_id, []),
         )
-        for row in db.execute(stmt).all()
+        for row in rows
     ]
 
 
@@ -556,6 +623,11 @@ def reply_to_farmer_message(
     msg.reply = reply_text
     msg.replied_at = _utcnow()
     msg.status = payload.status
+    # The farmer is told in the app (their bell links to the help page), in the same transaction.
+    from src.services.notification_services import notify
+    from src.schemas.enums import NotificationType
+    notify(db, [msg.farmer_id], type=NotificationType.SYSTEM, title="Your district agent replied",
+           body=(msg.subject or reply_text)[:200], ref_type="farmer_message", ref_id=msg.message_id)
 
     db.commit()
     db.refresh(msg)
@@ -576,3 +648,100 @@ def get_farmer_district_agent(
     if agent is None:
         return None
     return _build_agent_response(db, agent)
+
+def agent_listing(db: Session, agent: DistrictAgent, listing_id: UUID) -> PendingListingResponse:
+    """One post of a farmer in the agent's district, in any state (to inspect it before or after
+    deciding). Another district's post answers not found, like a missing one."""
+    rows = _review_listings(db, agent.district_id, listing_id=listing_id)
+    if not rows:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Listing not found.")
+    return rows[0]
+
+
+def _district_farmers(district_id: int):
+    """The farmers whose home is in this district (the same rule as the farmer list)."""
+    return (
+        select(User.user_id)
+        .join(Upazila, User.upazila_id == Upazila.upazila_id)
+        .where(Upazila.district_id == district_id, User.role == UserRole.FARMER)
+    )
+
+
+def agent_activity(db: Session, agent: DistrictAgent, limit: int = 50) -> list[AgentActivityItem]:
+    """What this agent did, newest first: their listing decisions and their answers to farmers.
+    Read from the records themselves (listings.reviewed_by_agent, farmer_messages.agent_id)."""
+    decisions = db.execute(
+        select(Listing.listing_id, Listing.status, Listing.reviewed_at, Listing.reject_reason,
+               User.user_id, User.full_name, Crop.name_en, Crop.name_bn)
+        .join(User, Listing.farmer_id == User.user_id)
+        .join(Crop, Listing.crop_id == Crop.crop_id)
+        .where(Listing.reviewed_by_agent == agent.agent_id, Listing.reviewed_at.is_not(None))
+        .order_by(Listing.reviewed_at.desc())
+        .limit(limit)
+    ).all()
+    replies = db.execute(
+        select(FarmerMessage.message_id, FarmerMessage.subject, FarmerMessage.replied_at,
+               User.user_id, User.full_name)
+        .join(User, FarmerMessage.farmer_id == User.user_id)
+        .where(FarmerMessage.agent_id == agent.agent_id, FarmerMessage.replied_at.is_not(None))
+        .order_by(FarmerMessage.replied_at.desc())
+        .limit(limit)
+    ).all()
+    items = [
+        AgentActivityItem(
+            kind="listing_rejected" if _status_text(row.status) == ListingStatus.REJECTED.value else "listing_approved",
+            at=row.reviewed_at, farmer_id=row.user_id, farmer_name=row.full_name, listing_id=row.listing_id,
+            crop=_bilingual(row.name_en, row.name_bn),
+            detail=row.reject_reason if _status_text(row.status) == ListingStatus.REJECTED.value else None,
+        )
+        for row in decisions
+    ] + [
+        AgentActivityItem(kind="help_replied", at=row.replied_at, farmer_id=row.user_id,
+                          farmer_name=row.full_name, message_id=row.message_id, detail=row.subject)
+        for row in replies
+    ]
+    items.sort(key=lambda item: item.at, reverse=True)
+    return items[:limit]
+
+
+def agent_overview(db: Session, agent: DistrictAgent) -> AgentOverview:
+    """The agent's dashboard: their district's farmers, posts and help requests, counted from the
+    records (nothing estimated), with the newest posts waiting and the agent's latest actions."""
+    farmers = _district_farmers(agent.district_id).subquery()
+    farmer_counts = db.execute(
+        select(func.count(), func.count().filter(User.is_verified.is_(True)))
+        .where(User.user_id.in_(select(farmers.c.user_id)))
+    ).one()
+    status = Listing.status
+    in_district = Listing.farmer_id.in_(select(farmers.c.user_id))
+    listing_counts = db.execute(
+        select(
+            func.count().filter(status == ListingStatus.PENDING_REVIEW),
+            func.count().filter(status == ListingStatus.ACTIVE),
+            func.count(func.distinct(case((status == ListingStatus.ACTIVE, Listing.farmer_id)))),
+        ).where(in_district)
+    ).one()
+    mine = db.execute(
+        select(
+            func.count().filter(status != ListingStatus.REJECTED),
+            func.count().filter(status == ListingStatus.REJECTED),
+        ).where(Listing.reviewed_by_agent == agent.agent_id)
+    ).one()
+    help_counts = db.execute(
+        select(func.count(), func.count(func.distinct(FarmerMessage.farmer_id)))
+        .where(FarmerMessage.district_id == agent.district_id, FarmerMessage.status != "resolved")
+    ).one()
+    return AgentOverview(
+        agent=_build_agent_response(db, agent),
+        farmers_total=farmer_counts[0],
+        farmers_verified=farmer_counts[1],
+        farmers_active=listing_counts[2],
+        listings_pending=listing_counts[0],
+        listings_live=listing_counts[1],
+        approved_by_me=mine[0],
+        rejected_by_me=mine[1],
+        help_open=help_counts[0],
+        farmers_needing_help=help_counts[1],
+        recent_pending=_review_listings(db, agent.district_id, limit=5),
+        recent_activity=agent_activity(db, agent, limit=5),
+    )

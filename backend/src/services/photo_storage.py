@@ -1,4 +1,14 @@
-"""Supabase Storage for listing photos, used only by the backend.
+"""Storage for listing (and review) photos, used only by the backend.
+
+Two backends:
+  Supabase Storage  when SUPABASE_URL and the service-role key are set (as deployed);
+  a local folder    otherwise, while MEDIA_STORAGE is "local" (development and demos): the
+                    same folder as local videos and voice messages (MEDIA_LOCAL_DIR), under
+                    listing-photos/, served publicly by GET /api/listing-photos/... (photos
+                    are public in the Supabase bucket too). Most hosts lose local files on
+                    redeploy, so a deployment uses Supabase.
+
+Supabase Storage:
 
 The bucket is PUBLIC for reading (photos are shown to every buyer, and a public URL needs
 no signing), and has NO storage policies for the anon or authenticated roles, so browsers
@@ -13,16 +23,20 @@ upload means an object is never overwritten (x-upsert: false) and URLs can be ca
 
 from __future__ import annotations
 
+import ipaddress
 import logging
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Protocol
 from urllib.parse import quote
 
 import httpx
+from starlette.requests import Request
 
 from src.core.config import get_config
+from src.services.media_storage import write_file
 
 logger = logging.getLogger(__name__)
 
@@ -133,16 +147,138 @@ class SupabasePhotoStorage:
         return f"{self._base}/storage/v1/object/public/{self._bucket}/{quote(path)}"
 
 
+# ---------------------------------------------------------------------------
+# local folder (development)
+# ---------------------------------------------------------------------------
+LOCAL_FOLDER = "listing-photos"
+LOCAL_ROUTE = "/api/listing-photos"
+_UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+# Exactly the paths the photo services make: {listings|reviews}/{owner uuid}/{random uuid}.{ext}
+LOCAL_PATH = re.compile(rf"^(listings|reviews)/{_UUID}/{_UUID}\.(jpg|png|webp)$")
+_LOCAL_PREFIX = re.compile(rf"^(listings|reviews)(/{_UUID})?/?$")
+CONTENT_TYPES = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
+
+
+class LocalPhotoStorage:
+    """Photos in a folder on this server, with public URLs on this API (development).
+
+    public_url needs this server's own address, taken from the upload request; it is trusted
+    only for this machine or a private network address (so a forged Host header cannot make
+    the URL point elsewhere), otherwise http://127.0.0.1:{port} is used."""
+
+    def __init__(self, root: str | Path, origin: str):
+        self._root = Path(root).resolve()
+        self._origin = origin.rstrip("/")
+
+    def __repr__(self) -> str:
+        return "LocalPhotoStorage()"
+
+    def _file(self, path: str) -> Path:
+        if not LOCAL_PATH.match(path):
+            raise StorageError("Invalid photo path.")
+        file = (self._root / path).resolve()
+        if self._root not in file.parents:
+            raise StorageError("Invalid photo path.")
+        return file
+
+    def upload(self, path: str, data: bytes, content_type: str) -> None:
+        try:
+            write_file(self._file(path), data)  # never overwrites (like x-upsert: false)
+        except OSError as exc:
+            logger.warning("Local photo storage write failed: %s", type(exc).__name__)
+            raise StorageError("The photo could not be stored.") from None
+
+    def delete(self, paths: list[str]) -> None:
+        for path in paths:
+            try:
+                self._file(path).unlink(missing_ok=True)
+            except OSError as exc:
+                logger.warning("Local photo storage delete failed: %s", type(exc).__name__)
+                raise StorageError("The photo could not be removed.") from None
+
+    def list(self, prefix: str) -> list[StoredObject]:
+        """Files and folders directly under prefix (used by the orphan sweeps)."""
+        if not _LOCAL_PREFIX.match(prefix):
+            raise StorageError("Invalid photo path.")
+        folder = (self._root / prefix.rstrip("/")).resolve()
+        if folder != self._root and self._root not in folder.parents:
+            raise StorageError("Invalid photo path.")
+        if not folder.is_dir():
+            return []
+        items = []
+        for entry in sorted(folder.iterdir()):
+            if entry.name.endswith(".part"):
+                continue
+            created = None if entry.is_dir() else datetime.fromtimestamp(entry.stat().st_mtime, timezone.utc)
+            items.append(StoredObject(path=f"{prefix.rstrip('/')}/{entry.name}", is_folder=entry.is_dir(),
+                                      created_at=created))
+        return items
+
+    def public_url(self, path: str) -> str:
+        self._file(path)
+        return f"{self._origin}{LOCAL_ROUTE}/{path}"
+
+    def local_file(self, path: str) -> Path | None:
+        """The stored file for a public request, or None (bad path or no such file)."""
+        try:
+            file = self._file(path)
+        except StorageError:
+            return None
+        return file if file.is_file() else None
+
+
+def _trusted_dev_host(host: str) -> bool:
+    if host == "localhost":
+        return True
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return address.is_loopback or address.is_private
+
+
+def _local_origin(request: Request | None) -> str:
+    port = None
+    if request is not None:
+        url = request.base_url
+        if _trusted_dev_host((url.hostname or "").lower()):
+            return str(url).rstrip("/")
+        port = url.port
+    return f"http://127.0.0.1:{port or 8000}"
+
+
+def local_photo_root() -> Path:
+    return Path(get_config().MEDIA_LOCAL_DIR) / LOCAL_FOLDER
+
+
+def local_storage_active() -> bool:
+    """Photos are kept on this server: no Supabase Storage, and local media storage is on."""
+    config = get_config()
+    return not config.photo_storage_configured and config.MEDIA_STORAGE == "local"
+
+
+def local_photo_file(path: str) -> Path | None:
+    """A locally stored photo for GET /api/listing-photos/..., or None (also when not local)."""
+    if not local_storage_active():
+        return None
+    return LocalPhotoStorage(local_photo_root(), "http://127.0.0.1").local_file(path)
+
+
 _storage: PhotoStorage | None = None
 
 
-def get_photo_storage() -> PhotoStorage | None:
-    """FastAPI dependency: the configured storage, or None (uploads answer 503)."""
+def get_photo_storage(request: Request = None) -> PhotoStorage | None:  # type: ignore[assignment]
+    """FastAPI dependency: the configured storage, or None (uploads answer 503).
+
+    Supabase Storage when it is configured; otherwise the local folder while MEDIA_STORAGE is
+    "local" (the default without Supabase); MEDIA_STORAGE=off turns photo uploads off too."""
     global _storage
-    if _storage is None:
-        config = get_config()
-        if not config.photo_storage_configured:
-            return None
-        _storage = SupabasePhotoStorage(config.SUPABASE_URL, config.SUPABASE_SERVICE_ROLE_KEY,
-                                        config.LISTING_PHOTOS_BUCKET)
-    return _storage
+    config = get_config()
+    if config.photo_storage_configured:
+        if _storage is None:
+            _storage = SupabasePhotoStorage(config.SUPABASE_URL, config.SUPABASE_SERVICE_ROLE_KEY,
+                                            config.LISTING_PHOTOS_BUCKET)
+        return _storage
+    if config.MEDIA_STORAGE == "local":
+        return LocalPhotoStorage(local_photo_root(), _local_origin(request))
+    return None

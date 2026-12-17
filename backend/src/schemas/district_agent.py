@@ -1,9 +1,11 @@
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
+
+from src.schemas.marketplace import ListingPhoto
 
 
 ListingModerationDecision = Literal["active", "rejected"]
@@ -61,6 +63,14 @@ class FarmerSummaryResponse(BaseModel):
     district_name_en: str | None = None
     district_name_bn: str | None = None
     district: BilingualName
+    # The farmer's activity in Biponi (counted from their own posts and help requests).
+    created_at: datetime | None = None
+    listings_total: int = 0
+    listings_live: int = 0
+    listings_pending: int = 0
+    listings_rejected: int = 0
+    last_listing_at: datetime | None = None
+    help_open: int = 0
 
 
 # --- Pending & Reviewed Listings ---
@@ -100,6 +110,16 @@ class PendingListingResponse(BaseModel):
     # agent covers it: the admin review queue shows every district, the agent's only their own.
     district_id: int | None = None
     district_has_active_agent: bool | None = None
+    # Everything a reviewer needs to inspect the post before deciding: its dates, category and
+    # media (the same photos buyers would see; videos come from the post-media endpoint).
+    crop_category: str | None = None
+    harvest_date: date | None = None
+    available_from: date | None = None
+    expires_at: datetime | None = None
+    reject_reason: str | None = None
+    reviewed_at: datetime | None = None
+    photo_url: str | None = None
+    photos: list[ListingPhoto] = Field(default_factory=list)
 
 
 class ListingReviewResponse(BaseModel):
@@ -143,3 +163,36 @@ class FarmerMessageResponse(BaseModel):
     reply: str | None = None
     replied_at: datetime | None = None
     created_at: datetime
+
+# --- Agent workspace: overview and activity (read-only summaries of existing records) ---
+
+AgentActivityKind = Literal["listing_approved", "listing_rejected", "help_replied"]
+
+
+class AgentActivityItem(BaseModel):
+    kind: AgentActivityKind
+    at: datetime
+    farmer_id: UUID
+    farmer_name: str
+    listing_id: UUID | None = None
+    message_id: UUID | None = None
+    crop: BilingualName | None = None
+    # The reason given for a rejection, or the subject of the help request that was answered.
+    detail: str | None = None
+
+
+class AgentOverview(BaseModel):
+    agent: DistrictAgentResponse
+    farmers_total: int
+    farmers_verified: int
+    # Farmers with at least one post live for buyers right now.
+    farmers_active: int
+    listings_pending: int
+    listings_live: int
+    approved_by_me: int
+    rejected_by_me: int
+    # Help requests not resolved yet (open or in progress), and how many farmers sent them.
+    help_open: int
+    farmers_needing_help: int
+    recent_pending: list[PendingListingResponse] = Field(default_factory=list)
+    recent_activity: list[AgentActivityItem] = Field(default_factory=list)

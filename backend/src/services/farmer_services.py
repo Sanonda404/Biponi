@@ -105,6 +105,10 @@ def get_dashboard_summary(farmer_id: UUID, current_user: User, db: Session) -> F
         .limit(5)
     ).all()
 
+    # The same media buyers see (one query for the five posts; the first photo is the cover).
+    from src.services.listing_services import _cover_photo, _media_for
+    recent_media = _media_for(db, [r.listing_id for r in recent_listings_rows])
+
     # 3. Open negotiations & pending offers involving this farmer
     open_negotiations_count = (
         db.scalar(
@@ -294,6 +298,8 @@ def get_dashboard_summary(farmer_id: UUID, current_user: User, db: Session) -> F
                 status=_enum_val(r.status),
                 harvest_date=r.harvest_date,
                 expires_at=r.expires_at,
+                photo_url=_cover_photo(recent_media.get(r.listing_id, [])),
+                photos=recent_media.get(r.listing_id, []),
             )
             for r in recent_listings_rows
         ],
