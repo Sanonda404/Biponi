@@ -24,6 +24,7 @@ from sqlalchemy.pool import StaticPool
 import src.core.security as security
 from src.core.database import Base, get_db
 from src.main import app
+from src.models.district_agents import DistrictAgent
 from src.models.models import BuyerProfile, DriverProfile, FarmerProfile, User
 
 # PostgreSQL ARRAY has no SQLite equivalent; store the list as JSON in tests only.
@@ -34,6 +35,8 @@ AUTH_TABLES = [
     FarmerProfile.__table__,
     BuyerProfile.__table__,
     DriverProfile.__table__,
+    # Migration 011: every sign-in first checks whether the Firebase uid belongs to a district agent.
+    DistrictAgent.__table__,
 ]
 
 engine = create_engine(
@@ -46,6 +49,8 @@ engine = create_engine(
 @event.listens_for(engine, "connect")
 def _enable_foreign_keys(dbapi_connection, _record):
     dbapi_connection.execute("PRAGMA foreign_keys=ON")
+    # The models' CHECK constraints use PostgreSQL's char_length(); give SQLite the same function.
+    dbapi_connection.create_function("char_length", 1, lambda value: None if value is None else len(value))
 
 
 TestingSessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
@@ -75,6 +80,9 @@ DRIVER_4_PHONE = "+8801911000023"
 DRIVER_5_PHONE = "+8801911000024"
 # Payments (migration 009): an administrator.
 ADMIN_PHONE = "+8801311000099"
+# Migration 011: a district agent (a separate account, not a users row).
+AGENT_PHONE = "+8801311000077"
+AGENT_2_PHONE = "+8801311000078"
 
 TOKENS = {
     "farmer-token": phone_claims("uid-farmer", FARMER_PHONE),
@@ -92,6 +100,8 @@ TOKENS = {
     "driver4-token": phone_claims("uid-driver-4", DRIVER_4_PHONE),
     "driver5-token": phone_claims("uid-driver-5", DRIVER_5_PHONE),
     "admin-token": phone_claims("uid-admin", ADMIN_PHONE),
+    "agent-token": phone_claims("uid-agent", AGENT_PHONE),
+    "agent2-token": phone_claims("uid-agent-2", AGENT_2_PHONE),
     "email-token": {
         "uid": "uid-email",
         "email": "someone@example.com",

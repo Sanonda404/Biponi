@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Optional
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, String, Text, text
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Text, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -20,6 +20,7 @@ class DistrictAgent(Base):
 
     __table_args__ = (
         Index("idx_district_agents_district_active", "district_id", "is_active"),
+        CheckConstraint("char_length(name) >= 1", name="ck_district_agents_name"),  # migration 011
     )
 
     agent_id: Mapped[uuid.UUID] = mapped_column(
@@ -28,8 +29,9 @@ class DistrictAgent(Base):
     user_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="SET NULL"), unique=True
     )
+    # districts.district_id is an INTEGER (it was mapped as a UUID, which PostgreSQL refuses).
     district_id: Mapped[int] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("districts.district_id", ondelete="RESTRICT"), unique=True
+        Integer, ForeignKey("districts.district_id", ondelete="RESTRICT"), unique=True, nullable=False
     )
     name: Mapped[str] = mapped_column(String(150), nullable=False)
     phone_number: Mapped[str] = mapped_column(String(30), unique=True, nullable=False)
@@ -48,6 +50,9 @@ class FarmerMessage(Base):
     __table_args__ = (
         Index("idx_farmer_messages_farmer_created", "farmer_id", "created_at"),
         Index("idx_farmer_messages_district_status", "district_id", "status", "created_at"),
+        # migration 011
+        CheckConstraint("status IN ('open', 'in_progress', 'resolved')", name="ck_farmer_messages_status"),
+        CheckConstraint("char_length(message_text) >= 1", name="ck_farmer_messages_text"),
     )
 
     message_id: Mapped[uuid.UUID] = mapped_column(
@@ -60,7 +65,7 @@ class FarmerMessage(Base):
         UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False
     )
     district_id: Mapped[int] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("districts.district_id", ondelete="RESTRICT"), nullable=False, index=True
+        Integer, ForeignKey("districts.district_id", ondelete="RESTRICT"), nullable=False, index=True
     )
     agent_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         UUID(as_uuid=True), ForeignKey("district_agents.agent_id", ondelete="SET NULL")

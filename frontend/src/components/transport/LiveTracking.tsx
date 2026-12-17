@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type * as LeafletNamespace from "leaflet";
 import { toast } from "sonner";
-import { Clock, Crosshair, Loader2, MapPin, Maximize2, Navigation, Pause, Play, Radio, Route, ShieldCheck, Square } from "lucide-react";
+import { Clock, Crosshair, Expand, Layers, Loader2, MapPin, Maximize2, Minimize2, Navigation, Pause, Play, Radio, Route, ShieldCheck, Square } from "lucide-react";
 import { useLanguage } from "../language-context";
 import { Button } from "../ui/button";
 import { Skeleton } from "../ui/skeleton";
@@ -29,9 +29,13 @@ import {
   FRESHNESS,
   GLIDE_MAX_METERS,
   interpolate,
+  isNewerFix,
   routeText,
   STATUS_TEXT,
   STOP_REASON,
+  TILE_ERRORS_BEFORE_BACKUP,
+  TILES,
+  type BaseLayer,
 } from "../../lib/tracking-format";
 import type { Tracking } from "../../lib/tracking-types";
 import type { LatLng } from "../../lib/transport-types";
@@ -52,7 +56,9 @@ const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)"
  * Map of the live delivery: pickup, destination, road route, the driver's trail and last
  * reported position. The driver marker glides from one real fix to the next (no points are
  * invented between them; reduced motion jumps). The map follows the driver until you drag it;
- * "Recentre" follows again, "Whole route" shows everything.
+ * "Recentre" follows again, "Whole route" shows everything. Street and satellite views keep the
+ * same place and zoom; if the tiles fail, a backup map is used and the markers stay. A fix older
+ * than the one shown is ignored, and a stale position is drawn greyed as the last known one.
  */
 export function LiveTrackingMap({ tracking, className }: { tracking: Tracking; className?: string }) {
   const { t, language } = useLanguage();
@@ -63,11 +69,16 @@ export function LiveTrackingMap({ tracking, className }: { tracking: Tracking; c
   const marker = useRef<LeafletNamespace.Marker | null>(null);
   const accuracy = useRef<LeafletNamespace.Circle | null>(null);
   const shown = useRef<LatLng | null>(null);
+  const shownAt = useRef<string | null>(null);
   const frame = useRef<number | null>(null);
   const bounds = useRef<[number, number][]>([]);
   const fitted = useRef(false);
   const [ready, setReady] = useState(false);
   const [follow, setFollow] = useState(true);
+  const [base, setBase] = useState<BaseLayer>("street");
+  const [backup, setBackup] = useState(false);
+  const [tilesFailed, setTilesFailed] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const followRef = useRef(true);
   const label = useRef(t);
   useEffect(() => {
@@ -83,11 +94,6 @@ export function LiveTrackingMap({ tracking, className }: { tracking: Tracking; c
       leaflet.current = L;
       const instance = L.map(el.current, { maxZoom: 18, minZoom: 6, zoomControl: true }).setView([23.7, 90.35], 7);
       map.current = instance;
-      // Street map from the same provider the delivery map already uses (Esri), with its attribution.
-      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
-        maxZoom: 18,
-        attribution: "Tiles © Esri — Esri, HERE, Garmin, OpenStreetMap contributors, and the GIS User Community",
-      }).addTo(instance);
       // Moving the map by hand stops following the driver (until "Recentre").
       instance.on("dragstart", () => setFollow(false));
       setReady(true);
@@ -102,6 +108,43 @@ export function LiveTrackingMap({ tracking, className }: { tracking: Tracking; c
       staticLayer.current = null;
     };
   }, []);
+
+  // The base map. Swapping it keeps the view (centre and zoom). When tiles keep failing before
+  // any loads, switch to the backup source; if that fails too, say so (the markers still show).
+  useEffect(() => {
+    const L = leaflet.current;
+    const instance = map.current;
+    if (!ready || !L || !instance) return;
+    const source = backup ? TILES.backup : TILES[base];
+    let loaded = 0;
+    let errors = 0;
+    const layer = L.tileLayer(source.url, { maxZoom: source.maxZoom, attribution: source.attribution });
+    layer.on("tileload", () => {
+      loaded += 1;
+    });
+    layer.on("tileerror", () => {
+      errors += 1;
+      if (loaded > 0 || errors < TILE_ERRORS_BEFORE_BACKUP) return;
+      if (backup) setTilesFailed(true);
+      else setBackup(true);
+    });
+    layer.addTo(instance);
+    layer.bringToBack();
+    return () => {
+      layer.remove();
+    };
+  }, [ready, base, backup]);
+
+  // Expanded view: the map fills the screen; Escape closes it. Leaflet must re-measure.
+  useEffect(() => {
+    map.current?.invalidateSize();
+    if (!expanded) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setExpanded(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [expanded]);
 
   const fitAll = useCallback(() => {
     const instance = map.current;
@@ -161,6 +204,7 @@ export function LiveTrackingMap({ tracking, className }: { tracking: Tracking; c
   // The driver: one marker that glides to each new reported position.
   const position = tracking.position;
   const live = tracking.status === "active" && tracking.freshness === "live";
+  const stale = tracking.freshness === "stale";
   useEffect(() => {
     const L = leaflet.current;
     const instance = map.current;
@@ -172,16 +216,24 @@ export function LiveTrackingMap({ tracking, className }: { tracking: Tracking; c
       marker.current = null;
       accuracy.current = null;
       shown.current = null;
+      shownAt.current = null;
       return;
     }
     const target: LatLng = { lat: position.lat, lng: position.lng };
     const icon = L.divIcon({
       className: "driver-pin-wrap",
-      html: `<span class="driver-pin${live ? " is-live" : ""}">${TRUCK_SVG}</span>`,
+      html: `<span class="driver-pin${live ? " is-live" : ""}${stale ? " is-stale" : ""}">${TRUCK_SVG}</span>`,
       iconSize: [32, 32],
       iconAnchor: [16, 16],
     });
-    const tooltip = `${tr("Driver")} · ${tr(formatDateTime(position.reported_at))}`;
+    const tooltip = `${tr(stale ? "Last known position" : "Driver")} · ${tr(formatDateTime(position.reported_at))}`;
+    if (marker.current && !isNewerFix(shownAt.current, position.reported_at)) {
+      // The same fix again (or an older one arriving late): restyle, never move back.
+      marker.current.setIcon(icon);
+      marker.current.setTooltipContent(tooltip);
+      return;
+    }
+    shownAt.current = position.reported_at;
     if (!marker.current) {
       marker.current = L.marker([target.lat, target.lng], { icon, keyboard: false, zIndexOffset: 1000 })
         .bindTooltip(tooltip)
@@ -222,7 +274,7 @@ export function LiveTrackingMap({ tracking, className }: { tracking: Tracking; c
     if (followRef.current && !instance.getBounds().pad(-0.2).contains([target.lat, target.lng])) {
       instance.panTo([target.lat, target.lng], { animate: !reducedMotion() });
     }
-  }, [ready, position, live, language]);
+  }, [ready, position, live, stale, language]);
 
   const recentre = () => {
     setFollow(true);
@@ -231,16 +283,52 @@ export function LiveTrackingMap({ tracking, className }: { tracking: Tracking; c
     else fitAll();
   };
 
+  const control =
+    "flex h-10 items-center gap-1.5 rounded-lg border bg-card/95 px-3 text-xs font-semibold shadow-soft backdrop-blur-[2px] transition-colors duration-150 hover:bg-muted active:scale-[0.97] pointer-coarse:h-11";
   return (
     <div className={cn("space-y-2", className)}>
-      <div className="relative">
+      <div className={cn("relative", expanded && "fixed inset-0 z-[1100] bg-background p-2 sm:p-4")}>
         <div
           ref={el}
           role="region"
           aria-label={t("Live delivery map")}
-          className="geo-map h-[min(56dvh,26rem)] min-h-72 w-full overflow-hidden rounded-xl border lg:h-96"
+          className={cn(
+            "geo-map w-full overflow-hidden rounded-xl border",
+            expanded ? "h-full" : "h-[min(56dvh,26rem)] min-h-72 lg:h-96",
+          )}
         />
-        <div className="absolute right-2 top-2 z-[500] flex flex-col gap-1.5">
+        {(backup || tilesFailed) && (
+          <p className="absolute inset-x-2 bottom-7 z-[500] rounded-md bg-card/95 px-2 py-1 text-xs text-muted-foreground shadow-soft">
+            {t(
+              tilesFailed
+                ? "Map tiles could not load. Pickup, destination and the driver are still shown."
+                : "The usual map did not load, so a backup map is shown.",
+            )}
+          </p>
+        )}
+        <div className="absolute right-2 top-2 z-[500] flex flex-col items-end gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              setBase((current) => (current === "street" ? "satellite" : "street"));
+              setBackup(false);
+              setTilesFailed(false);
+            }}
+            aria-label={t(base === "street" ? "Show satellite view" : "Show street map")}
+            className={control}
+          >
+            <Layers className="size-4" aria-hidden />
+            {t(base === "street" ? "Satellite" : "Street map")}
+          </button>
+          <button
+            type="button"
+            onClick={() => setExpanded((open) => !open)}
+            aria-pressed={expanded}
+            aria-label={t(expanded ? "Close full screen map" : "Full screen map")}
+            className={control}
+          >
+            {expanded ? <Minimize2 className="size-4" aria-hidden /> : <Expand className="size-4" aria-hidden />}
+          </button>
           {position && (
             <button
               type="button"
@@ -273,7 +361,7 @@ export function LiveTrackingMap({ tracking, className }: { tracking: Tracking; c
         {tracking.destination && (
           <Legend color={COLORS.destination} text={tracking.destination.precision === "area" ? "Destination (area)" : "Destination"} />
         )}
-        {tracking.position && <Legend color={COLORS.driver} text="Driver (last position)" />}
+        {tracking.position && <Legend color={COLORS.driver} text={stale ? "Driver (last known position, not live)" : "Driver (last position)"} />}
         {tracking.route.available && <Legend color={COLORS.route} text="Road route" />}
       </ul>
     </div>

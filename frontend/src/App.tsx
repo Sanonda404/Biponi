@@ -72,6 +72,38 @@ const PaymentsPage = lazy(() =>
 const WalletPage = lazy(() =>
   import("./pages/WalletPage").then((m) => ({ default: m.WalletPage })),
 );
+// Migration 011: administrators review new listings from districts without an agent.
+const AdminListingReviewPage = lazy(() =>
+  import("./pages/AdminListingReviewPage").then((m) => ({
+    default: m.AdminListingReviewPage,
+  })),
+);
+// Migration 012: the admin workspace (dashboard, people, moderation, orders, audit).
+const AdminDashboardPage = lazy(() =>
+  import("./pages/AdminDashboardPage").then((m) => ({ default: m.AdminDashboardPage })),
+);
+const AdminUsersPage = lazy(() =>
+  import("./pages/AdminUsersPage").then((m) => ({ default: m.AdminUsersPage })),
+);
+const AdminDriversPage = lazy(() =>
+  import("./pages/AdminDriversPage").then((m) => ({ default: m.AdminDriversPage })),
+);
+const AdminAgentsPage = lazy(() =>
+  import("./pages/AdminAgentsPage").then((m) => ({ default: m.AdminAgentsPage })),
+);
+const AdminOrdersPage = lazy(() =>
+  import("./pages/AdminOrdersPage").then((m) => ({ default: m.AdminOrdersPage })),
+);
+const AdminDisputesPage = lazy(() =>
+  import("./pages/AdminDisputesPage").then((m) => ({ default: m.AdminDisputesPage })),
+);
+const AdminAuditPage = lazy(() =>
+  import("./pages/AdminAuditPage").then((m) => ({ default: m.AdminAuditPage })),
+);
+const BakiPage = lazy(() => import("./pages/BakiPage").then((m) => ({ default: m.BakiPage })));
+const AdminBakiPage = lazy(() =>
+  import("./pages/BakiPage").then((m) => ({ default: m.AdminBakiPage })),
+);
 const AdminFinancePage = lazy(() =>
   import("./pages/AdminFinancePage").then((m) => ({
     default: m.AdminFinancePage,
@@ -121,7 +153,8 @@ export default function App() {
               <Route path="/agent/farmers" element={<AgentFarmersPage />} />
               <Route path="/agent/listings" element={<AgentReviewListingsPage />} />
               <Route path="/agent/messages" element={<AgentMessagesPage />} />
-              <Route path="*" element={<Navigate to="/agent" replace />} />
+              {/* No catch-all here: it would outrank the not-found page below for everyone.
+                  Signed-in agents who open a marketplace page are sent to /agent by MarketplaceAccess. */}
             </Route>
 
             {/* Verified phone, no Biponi account yet */}
@@ -191,6 +224,15 @@ export default function App() {
                       </Suspense>
                     }
                   />
+                  {/* Outstanding balances (বাকি) under agreed payment terms: buyers and farmers */}
+                  <Route
+                    path="/baki"
+                    element={
+                      <Suspense fallback={<PageLoading />}>
+                        <BakiPage />
+                      </Suspense>
+                    }
+                  />
                   <Route path="/deliveries" element={<DeliveriesPage />} />
                   <Route path="/group-deals" element={<GroupDealsPage />} />
                   {/* One selling or buying group (notifications link here); the backend checks access */}
@@ -255,6 +297,11 @@ export default function App() {
                     </FarmersOnly>
                   }
                 ></Route>
+                {/* Older links (in-page buttons, DashboardNavbar defaults) still use these paths:
+                    send them to the pages that exist instead of a missing page. */}
+                <Route path="/buy-requests/eligible" element={<Navigate to="/buy-demands/eligible" replace />} />
+                <Route path="/buy-requests/eligibles" element={<Navigate to="/buy-demands/eligible" replace />} />
+                <Route path="/farmer-crops" element={<Navigate to="/crops" replace />} />
                 <Route
                   path="/crop-reco"
                   element={
@@ -289,6 +336,70 @@ export default function App() {
             <Route element={<AdminAccess />}>
               <Route element={<AppLayout />}>
                 <Route
+                  path="/admin"
+                  element={
+                    <Suspense fallback={<PageLoading />}>
+                      <AdminDashboardPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/admin/users"
+                  element={
+                    <Suspense fallback={<PageLoading />}>
+                      <AdminUsersPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/admin/drivers"
+                  element={
+                    <Suspense fallback={<PageLoading />}>
+                      <AdminDriversPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/admin/agents"
+                  element={
+                    <Suspense fallback={<PageLoading />}>
+                      <AdminAgentsPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/admin/orders"
+                  element={
+                    <Suspense fallback={<PageLoading />}>
+                      <AdminOrdersPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/admin/disputes"
+                  element={
+                    <Suspense fallback={<PageLoading />}>
+                      <AdminDisputesPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/admin/audit"
+                  element={
+                    <Suspense fallback={<PageLoading />}>
+                      <AdminAuditPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/admin/baki"
+                  element={
+                    <Suspense fallback={<PageLoading />}>
+                      <AdminBakiPage />
+                    </Suspense>
+                  }
+                />
+                <Route
                   path="/admin/finance"
                   element={
                     <Suspense fallback={<PageLoading />}>
@@ -301,6 +412,14 @@ export default function App() {
                   element={
                     <Suspense fallback={<PageLoading />}>
                       <AdminReviewsPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/admin/listings"
+                  element={
+                    <Suspense fallback={<PageLoading />}>
+                      <AdminListingReviewPage />
                     </Suspense>
                   }
                 />

@@ -7,6 +7,7 @@ import { formatQuantity, pricePerUnitLabel } from "../../lib/units";
 import { formatDateTime } from "../../lib/trade-format";
 import type { Offer, TradeRole } from "../../lib/trade-types";
 import { Detail, ExpiryIndicator, TradeStatusBadge } from "./TradeBits";
+import { PaymentTermsLine } from "./PaymentTermsLine";
 
 /** One offer: who made it, the terms, the total and its status. */
 export function OfferCard({
@@ -55,6 +56,12 @@ export function OfferCard({
       {offer.delivery_terms && (
         <p className="mt-3 text-sm">
           <span className="text-muted-foreground">{t("Delivery terms")}:</span> {offer.delivery_terms}
+        </p>
+      )}
+      {offer.payment_terms && (
+        <p className="mt-2 text-sm">
+          <span className="text-muted-foreground">{t("Payment terms")}:</span>{" "}
+          <PaymentTermsLine terms={offer.payment_terms} advance={offer.advance_amount} dueDate={offer.balance_due_date} />
         </p>
       )}
       <p className="mt-2 text-xs text-muted-foreground">{t(formatDateTime(offer.created_at))}</p>

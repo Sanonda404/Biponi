@@ -4,9 +4,10 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 # Replace with your actual auth/db dependencies
-from src.core.security import get_current_agent, get_current_user, get_db, require_admin
+from src.core.security import get_current_agent, get_db, require_admin, require_roles
 from src.models.models import User
 from src.models.district_agents import DistrictAgent
+from src.schemas.enums import UserRole
 from src.schemas.district_agent import (
     DistrictAgentCreate,
     DistrictAgentResponse,
@@ -22,6 +23,9 @@ from src.schemas.district_agent import PendingListingResponse
 from src.services import district_agent_services as service
 
 router = APIRouter(prefix="/api/district-agents", tags=["District Agents"])
+
+# Messages to the district agent come from farmers (farmer_messages.farmer_id).
+farmers_only = require_roles(UserRole.FARMER)
 
 
 @router.post(
@@ -94,7 +98,7 @@ def review_listing_endpoint(
 )
 def send_farmer_message_endpoint(
     payload: FarmerMessageCreate,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(farmers_only),
     db: Session = Depends(get_db),
 ):
     return service.create_farmer_message(db, current_user, payload)
@@ -102,7 +106,7 @@ def send_farmer_message_endpoint(
 
 @router.get("/messages/mine", response_model=list[FarmerMessageResponse])
 def get_my_messages_endpoint(
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(farmers_only),
     db: Session = Depends(get_db),
 ):
     return service.list_my_farmer_messages(db, current_user)
@@ -125,3 +129,38 @@ def reply_to_message_endpoint(
     db: Session = Depends(get_db),
 ):
     return service.reply_to_farmer_message(db, agent, message_id, payload)
+
+
+# --- Admins: the review queue of every district ---------------------------------------------
+# Districts without an agent (or whose agent is away) would otherwise keep new listings hidden
+# from buyers indefinitely. Same rules as an agent's review, without the district limit.
+
+@router.get(
+    "/admin/listings/pending",
+    response_model=list[PendingListingResponse],
+    dependencies=[Depends(require_admin)],
+)
+def admin_pending_listings_endpoint(
+    district_id: int | None = Query(default=None, ge=1),
+    db: Session = Depends(get_db),
+):
+    return service.list_pending_listings_for_admin(db, district_id=district_id)
+
+
+@router.post(
+    "/admin/listings/{listing_id}/review",
+    response_model=ListingReviewResponse,
+)
+def admin_review_listing_endpoint(
+    listing_id: UUID,
+    payload: ListingReviewRequest,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    return service.admin_review_listing(
+        db=db,
+        listing_id=listing_id,
+        new_status=payload.status,
+        reject_reason=payload.reject_reason,
+        admin=admin,  # recorded on the listing and in the audit trail
+    )

@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from src.models.models import Crop, District, Listing, Union, Upazila, User
+from src.schemas.enums import UserRole
 from src.models.district_agents import DistrictAgent, FarmerMessage
 from src.schemas.enums import ListingStatus
 from src.schemas.district_agent import (
@@ -58,9 +59,13 @@ def _get_user_district(db: Session, user: User) -> District:
 
 
 def _build_agent_response(db: Session, agent: DistrictAgent) -> DistrictAgentResponse:
-    district = db.get(District, agent.district_id)
-    dist_en = district.name_en if district else ""
-    dist_bn = district.name_bn if district else ""
+    # Only the names: loading the District row would also fetch its boundary polygon on every
+    # agent sign-in (this runs for /api/auth/session).
+    names = db.execute(
+        select(District.name_en, District.name_bn).where(District.district_id == agent.district_id)
+    ).one_or_none()
+    dist_en = names.name_en if names else ""
+    dist_bn = names.name_bn if names else ""
     return DistrictAgentResponse(
         agent_id=agent.agent_id,
         user_id=agent.user_id,
@@ -192,7 +197,7 @@ def verify_farmer(
         .join(Upazila, User.upazila_id == Upazila.upazila_id)
         .join(District, Upazila.district_id == District.district_id)
         .outerjoin(Union, User.union_id == Union.union_id)
-        .where(User.user_id == farmer_id)
+        .where(User.user_id == farmer_id, User.role == UserRole.FARMER)  # buyers and drivers are not farmers to verify
     ).first()
     if not row:
         raise HTTPException(
@@ -213,72 +218,113 @@ def verify_farmer(
     return _build_farmer_summary(farmer, upazila, district, union)
 
 
+def _status_text(value) -> str:
+    return value.value if hasattr(value, "value") else str(value)
+
+
+def _pending_listings(db: Session, district_id: int | None) -> list[PendingListingResponse]:
+    """Listings waiting for review, newest first: one district's (an agent) or all (an admin).
+
+    Places are read by name only (not the PostGIS rows, which carry their boundary polygons), and
+    a farmer without a home location still appears in the admin's queue (outer joins).
+    """
+    covered = (
+        select(DistrictAgent.agent_id)
+        .where(DistrictAgent.district_id == District.district_id, DistrictAgent.is_active.is_(True))
+        .exists()
+    )
+    stmt = (
+        select(
+            Listing, User, Crop,
+            Upazila.name_en.label("upazila_en"), Upazila.name_bn.label("upazila_bn"),
+            District.district_id.label("district_id"),
+            District.name_en.label("district_en"), District.name_bn.label("district_bn"),
+            Union.name_en.label("union_en"), Union.name_bn.label("union_bn"),
+            covered.label("covered"),
+        )
+        .join(User, Listing.farmer_id == User.user_id)
+        .join(Crop, Listing.crop_id == Crop.crop_id)
+        .outerjoin(Upazila, User.upazila_id == Upazila.upazila_id)
+        .outerjoin(District, Upazila.district_id == District.district_id)
+        .outerjoin(Union, Listing.union_id == Union.union_id)
+        .where(Listing.status == ListingStatus.PENDING_REVIEW)
+        .order_by(Listing.created_at.desc())
+    )
+    if district_id is not None:
+        stmt = stmt.where(District.district_id == district_id)
+
+    return [
+        PendingListingResponse(
+            listing_id=row.Listing.listing_id,
+            farmer_id=row.User.user_id,
+            farmer_name=row.User.full_name,
+            farmer_phone=row.User.phone,
+            farmer_is_verified=bool(row.User.is_verified),
+            farmer_avg_rating=float(row.User.avg_rating) if row.User.avg_rating is not None else None,
+            crop_name_en=row.Crop.name_en,
+            crop_name_bn=row.Crop.name_bn,
+            crop=_bilingual(row.Crop.name_en, row.Crop.name_bn),
+            union_name_en=row.union_en,
+            union_name_bn=row.union_bn,
+            union=_bilingual(row.union_en, row.union_bn),
+            upazila_name_en=row.upazila_en,
+            upazila_name_bn=row.upazila_bn,
+            upazila=_bilingual(row.upazila_en, row.upazila_bn),
+            district_name_en=row.district_en,
+            district_name_bn=row.district_bn,
+            district=_bilingual(row.district_en, row.district_bn),
+            quantity_kg=row.Listing.quantity_kg,
+            available_qty_kg=row.Listing.available_qty_kg,
+            asking_price_per_kg=row.Listing.asking_price_per_kg,
+            selling_unit=_status_text(row.Listing.selling_unit),
+            description=row.Listing.description,
+            status=_status_text(row.Listing.status),
+            created_at=row.Listing.created_at,
+            district_id=row.district_id,
+            district_has_active_agent=bool(row.covered) if row.district_id is not None else False,
+        )
+        for row in db.execute(stmt).all()
+    ]
+
+
 def list_pending_listings_for_agent(
     db: Session,
     agent: DistrictAgent,
 ) -> list[PendingListingResponse]:
-    stmt = (
-        select(Listing, User, Crop, Upazila, District, Union)
-        .join(User, Listing.farmer_id == User.user_id)
-        .join(Crop, Listing.crop_id == Crop.crop_id)
-        .join(Upazila, User.upazila_id == Upazila.upazila_id)
-        .join(District, Upazila.district_id == District.district_id)
-        .outerjoin(Union, Listing.union_id == Union.union_id)
-        .where(
-            Listing.status == ListingStatus.PENDING_REVIEW,
-            District.district_id == agent.district_id,
-        )
-        .order_by(Listing.created_at.desc())
-    )
-    rows = db.execute(stmt).all()
-
-    return [
-        PendingListingResponse(
-            listing_id=listing.listing_id,
-            farmer_id=farmer.user_id,
-            farmer_name=farmer.full_name,
-            farmer_phone=farmer.phone,
-            farmer_is_verified=bool(farmer.is_verified),
-            farmer_avg_rating=float(farmer.avg_rating) if farmer.avg_rating is not None else None,
-            crop_name_en=crop.name_en,
-            crop_name_bn=crop.name_bn,
-            crop=_bilingual(crop.name_en, crop.name_bn),
-            union_name_en=union.name_en if union else None,
-            union_name_bn=union.name_bn if union else None,
-            union=_bilingual(
-                union.name_en if union else None,
-                union.name_bn if union else None,
-            ),
-            upazila_name_en=upazila.name_en,
-            upazila_name_bn=upazila.name_bn,
-            upazila=_bilingual(upazila.name_en, upazila.name_bn),
-            district_name_en=district.name_en,
-            district_name_bn=district.name_bn,
-            district=_bilingual(district.name_en, district.name_bn),
-            quantity_kg=listing.quantity_kg,
-            available_qty_kg=listing.available_qty_kg,
-            asking_price_per_kg=listing.asking_price_per_kg,
-            selling_unit=listing.selling_unit.value if hasattr(listing.selling_unit, "value") else str(listing.selling_unit),
-            description=listing.description,
-            status=listing.status if hasattr(listing.status, "value") else str(listing.status),
-            created_at=listing.created_at,
-        )
-        for listing, farmer, crop, upazila, district, union in rows
-    ]
+    return _pending_listings(db, agent.district_id)
 
 
-def review_listing(
+def list_pending_listings_for_admin(
     db: Session,
-    agent: DistrictAgent,
+    district_id: int | None = None,
+) -> list[PendingListingResponse]:
+    """Every district's queue, for districts without an agent (or while one is away)."""
+    return _pending_listings(db, district_id)
+
+
+def _decide_listing(
+    db: Session,
     listing_id: UUID,
     new_status: str,
-    reject_reason: str | None = None,
+    reject_reason: str | None,
+    *,
+    district_id: int | None,
+    admin: User | None = None,
+    agent_id: UUID | None = None,
 ) -> ListingReviewResponse:
+    """Approve (active) or reject one listing that is waiting for review.
+
+    district_id limits an agent to their own district; None is an admin (any district). The
+    listing row is locked, so two reviewers cannot both decide it, and only a listing that is
+    still pending_review can be decided: approving must never bring back a sold, cancelled or
+    already rejected listing, and rejecting must never pull a live listing with orders.
+    """
     row = db.execute(
         select(Listing, User, Crop)
         .join(User, Listing.farmer_id == User.user_id)
         .join(Crop, Listing.crop_id == Crop.crop_id)
         .where(Listing.listing_id == listing_id)
+        .with_for_update(of=Listing)
     ).first()
     if not row:
         raise HTTPException(
@@ -287,11 +333,18 @@ def review_listing(
         )
 
     listing, farmer, crop = row
-    farmer_district = _get_user_district(db, farmer)
-    if farmer_district.district_id != agent.district_id:
+    if district_id is not None:
+        farmer_district = _get_user_district(db, farmer)
+        if farmer_district.district_id != district_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Listing is outside your assigned district.",
+            )
+
+    if _status_text(listing.status) != ListingStatus.PENDING_REVIEW.value:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Listing is outside your assigned district.",
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This listing is not waiting for review.",
         )
 
     if new_status == "rejected":
@@ -307,6 +360,13 @@ def review_listing(
         listing.reject_reason = None
 
     listing.reviewed_at = _utcnow()
+    # Integration (admin workspace, migration 012): remember who decided, and audit an admin's
+    # decision. Lazy import: admin_services imports this module's neighbours.
+    from src.services.admin_services import record_listing_review
+
+    db.flush()
+    record_listing_review(db, listing.listing_id, admin=admin, agent_id=agent_id,
+                          decision=_status_text(listing.status), reason=listing.reject_reason)
     db.commit()
     db.refresh(listing)
 
@@ -316,10 +376,31 @@ def review_listing(
         crop_name_bn=crop.name_bn,
         crop=_bilingual(crop.name_en, crop.name_bn),
         farmer_name=farmer.full_name,
-        status=str(listing.status),
+        status=_status_text(listing.status),
         reject_reason=listing.reject_reason,
         reviewed_at=listing.reviewed_at,
     )
+
+
+def review_listing(
+    db: Session,
+    agent: DistrictAgent,
+    listing_id: UUID,
+    new_status: str,
+    reject_reason: str | None = None,
+) -> ListingReviewResponse:
+    return _decide_listing(db, listing_id, new_status, reject_reason, district_id=agent.district_id,
+                           agent_id=agent.agent_id)
+
+
+def admin_review_listing(
+    db: Session,
+    listing_id: UUID,
+    new_status: str,
+    reject_reason: str | None = None,
+    admin: User | None = None,
+) -> ListingReviewResponse:
+    return _decide_listing(db, listing_id, new_status, reject_reason, district_id=None, admin=admin)
 
 
 def _build_message_response(
@@ -361,6 +442,12 @@ def create_farmer_message(
     farmer: User,
     payload: FarmerMessageCreate,
 ) -> FarmerMessageResponse:
+    text_value = payload.message_text.strip()
+    if not text_value:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Write a message.",
+        )
     district = _get_user_district(db, farmer)
     upazila = db.get(Upazila, farmer.upazila_id)
 
@@ -377,7 +464,7 @@ def create_farmer_message(
         district_id=district.district_id,
         agent_id=assigned_agent.agent_id if assigned_agent else None,
         subject=payload.subject.strip() if payload.subject else None,
-        message_text=payload.message_text.strip(),
+        message_text=text_value,
         status="open",
     )
     db.add(msg)
@@ -436,6 +523,12 @@ def reply_to_farmer_message(
     message_id: UUID,
     payload: FarmerMessageReply,
 ) -> FarmerMessageResponse:
+    reply_text = payload.reply.strip()
+    if not reply_text:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Write a reply.",
+        )
     msg = db.get(FarmerMessage, message_id)
     if not msg:
         raise HTTPException(
@@ -459,7 +552,7 @@ def reply_to_farmer_message(
     district = db.get(District, agent.district_id)
 
     msg.agent_id = agent.agent_id
-    msg.reply = payload.reply.strip()
+    msg.reply = reply_text
     msg.replied_at = _utcnow()
     msg.status = payload.status
 

@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Optional
@@ -25,15 +26,33 @@ from src.schemas.buy_requests import (
 )
 from src.schemas.enums import UserRole
 
+logger = logging.getLogger(__name__)
+
 
 def _raise_db_error(err: DBAPIError) -> None:
-    msg = str(getattr(err, "orig", err))
-    lower = msg.lower()
-    if "not found" in lower:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=msg)
-    if any(k in lower for k in ("only verified buyers", "only farmers", "not allowed", "only the farmer", "only the buyer")):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=msg)
-    raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=msg)
+    """Turn a database refusal into an HTTP error without sending SQL or constraint text to
+    the browser. Messages a database function raises on purpose (RAISE EXCEPTION, SQLSTATE
+    P0001) are meant for people and keep their meaning; anything that is not a data-integrity
+    refusal (for example a missing column) goes to the app's error handler unchanged."""
+    orig = getattr(err, "orig", None)
+    sqlstate = getattr(orig, "sqlstate", None) or ""
+    if sqlstate == "P0001":
+        msg = str(orig).splitlines()[0] if str(orig) else "The request was refused."
+        lower = msg.lower()
+        if "not found" in lower:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=msg)
+        if any(k in lower for k in ("only verified buyers", "only farmers", "not allowed", "only the farmer", "only the buyer")):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=msg)
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=msg)
+    if sqlstate.startswith("23"):
+        logger.info("Buy-request write refused by the database (SQLSTATE %s)", sqlstate)
+        if sqlstate == "23505":
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This already exists.")
+        if sqlstate == "23503":
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
+                                detail="A crop, place or person in this request does not exist.")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="These values are not allowed.")
+    raise err
 
 
 def _is_role(user: User, target: UserRole) -> bool:
@@ -517,14 +536,10 @@ def decide_bid(bid_id: UUID, payload: BidDecision, current_user: User, db: Sessi
 
             bid.accepted_qty_kg = accept_qty
             bid.status = "accepted"
-            db.flush()
-
-            # Refresh request in case DB triggers (trg_bid_after_update / orders_bid_recalc)
-            # already updated filled_qty_kg and status; if not, keep them consistent.
-            db.refresh(req)
-            if Decimal(req.filled_qty_kg) < Decimal(req.quantity_kg) and bid.accepted_qty_kg is not None:
-                # Only adjust manually if trigger did not already increment filled_qty_kg
-                pass
+            # Migration 010 creates no trigger, so the request's filled quantity is kept here,
+            # under the row lock taken above (two accepts on one request cannot both pass the
+            # remaining-quantity check).
+            req.filled_qty_kg = Decimal(req.filled_qty_kg) + accept_qty
             if Decimal(req.filled_qty_kg) >= Decimal(req.quantity_kg) and req.status == "open":
                 req.status = "full"
 

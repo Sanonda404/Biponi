@@ -1,5 +1,8 @@
 import {
+  ClipboardCheck,
   ClipboardList,
+  Gavel,
+  HandCoins,
   Handshake,
   History,
   Landmark,
@@ -8,10 +11,12 @@ import {
   MessagesSquare,
   Package,
   Route,
+  ScrollText,
   ShieldCheck,
   ShoppingBasket,
   Sprout,
   Truck,
+  Users,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -70,6 +75,7 @@ const NAV: Record<NavRole, RoleNav> = {
             subItems: [
               { to: "/", label: "Overview" },
               { to: "/wallet", label: "Wallet" },
+              { to: "/baki", label: "Baki" },
               { to: "/reputation", label: "My Badge" },
             ],
           },
@@ -107,7 +113,8 @@ const NAV: Record<NavRole, RoleNav> = {
             icon: Sprout,
             subItems: [
               { to: "/crops", label: "My Crops" },
-              { to: "/marketplace", label: "Marketplace" },
+              // A "Marketplace" sub-tab linked to /marketplace, which has no route (farmers got "Page not
+              // found"); "/" is the farmer's dashboard. Add it back once there is a farmer market page.
               { to: "/crop-reco", label: "Best Crops" },
               { to: "/price-advisor", label: "Future Prices" },
               { to: "/crop-map", label: "Crop Map", matchPrefixes: ["/agricultural-intelligence"] },
@@ -161,6 +168,7 @@ const NAV: Record<NavRole, RoleNav> = {
               { to: "/orders", label: "My Orders" },
               { to: "/deliveries", label: "Deliveries" },
               { to: "/payments", label: "Payments" },
+              { to: "/baki", label: "Baki" },
             ],
           },
           {
@@ -234,14 +242,34 @@ const NAV: Record<NavRole, RoleNav> = {
     menuLabel: "Admin menu",
     groups: [
       {
+        label: "Overview",
+        items: [{ id: "dashboard", to: "/admin", label: "Dashboard", short: "Home", icon: LayoutDashboard }],
+      },
+      {
+        label: "People",
+        items: [
+          { id: "users", to: "/admin/users", label: "Users", short: "Users", icon: Users },
+          { id: "drivers", to: "/admin/drivers", label: "Drivers", short: "Drivers", icon: Truck },
+          { id: "agents", to: "/admin/agents", label: "Agents and districts", short: "Agents", icon: MapPinned },
+        ],
+      },
+      {
         label: "Moderation",
         items: [
+          // Migration 011: new listings from districts without an agent wait for an admin.
+          { id: "listings", to: "/admin/listings", label: "Listing review", short: "Listings", icon: ClipboardCheck },
           { id: "reviews", to: "/admin/reviews", label: "Review moderation", short: "Reviews", icon: ShieldCheck },
+          { id: "disputes", to: "/admin/disputes", label: "Disputes", short: "Disputes", icon: Gavel },
         ],
       },
       {
         label: "Money",
-        items: [{ id: "finance", to: "/admin/finance", label: "Finance", short:"Finance", icon: Landmark }],
+        items: [
+          { id: "orders", to: "/admin/orders", label: "Orders", short: "Orders", icon: Package },
+          { id: "finance", to: "/admin/finance", label: "Finance", short: "Finance", icon: Landmark },
+          { id: "baki", to: "/admin/baki", label: "Baki", short: "Baki", icon: HandCoins },
+          { id: "audit", to: "/admin/audit", label: "Audit trail", short: "Audit", icon: ScrollText },
+        ],
       },
     ],
     bottom: [],

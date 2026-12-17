@@ -19,7 +19,7 @@ from sqlalchemy import text
 
 from src.services.listing_services import normalize_search
 from tests.conftest import BUYER_PHONE, FARMER_PHONE, bearer
-from tests.pg_support import build_database, requires_postgres
+from tests.pg_support import add_listing_reviewer, approve_listing, build_database, requires_postgres
 
 FARMER = "30000000-0000-4000-8000-000000000001"
 BUYER = "30000000-0000-4000-8000-000000000002"
@@ -85,6 +85,7 @@ def api(pg_engine, pg_client_factory):
         )
         conn.execute(text(f"UPDATE users SET firebase_uid = CASE user_id WHEN '{FARMER}' THEN 'uid-farmer'"
                           f" WHEN '{BUYER}' THEN 'uid-buyer' END"))
+    add_listing_reviewer(pg_engine)
     client, Session = pg_client_factory(pg_engine)
     return client, pg_engine
 
@@ -108,8 +109,13 @@ def ids(response):
 
 
 def create_listing(client, crop_id, **extra):
+    """Create, then approve as an administrator: since migration 011 a new listing waits for review
+    before buyers can see it. Returns the create response."""
     body = {"crop_id": crop_id, "quantity_kg": "300", "asking_price_per_kg": "30.00", **extra}
-    return client.post("/api/farmer/listings", headers=bearer(F), json=body)
+    response = client.post("/api/farmer/listings", headers=bearer(F), json=body)
+    if response.status_code == 201:
+        approve_listing(client, response.json()["listing_id"])
+    return response
 
 
 @requires_postgres

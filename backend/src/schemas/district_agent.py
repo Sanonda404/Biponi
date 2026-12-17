@@ -92,6 +92,10 @@ class PendingListingResponse(BaseModel):
     description: str | None = None
     status: str | None = None
     created_at: datetime | None = None
+    # The farmer's home district (None for an account without a location) and whether an active
+    # agent covers it: the admin review queue shows every district, the agent's only their own.
+    district_id: int | None = None
+    district_has_active_agent: bool | None = None
 
 
 class ListingReviewResponse(BaseModel):

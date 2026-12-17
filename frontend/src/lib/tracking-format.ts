@@ -152,3 +152,39 @@ export const easeOutCubic = (x: number): number => 1 - (1 - Math.min(1, Math.max
 
 /** Glide only short hops; a long jump (a gap in sharing) moves straight to the new fix. */
 export const GLIDE_MAX_METERS = 3_000;
+
+/**
+ * Whether a reported fix should replace the one on the map. A slow or repeated answer that is
+ * not newer than what is shown is ignored, so the marker never jumps back in time.
+ */
+export function isNewerFix(shownAt: string | null, nextAt: string): boolean {
+  const next = Date.parse(nextAt);
+  if (!Number.isFinite(next)) return false;
+  if (!shownAt) return true;
+  const shown = Date.parse(shownAt);
+  return !Number.isFinite(shown) || next > shown;
+}
+
+export type BaseLayer = "street" | "satellite";
+
+/** Map tiles: the two Esri layers the app already uses, and OpenStreetMap as a backup. */
+export const TILES: Record<BaseLayer | "backup", { url: string; attribution: string; maxZoom: number }> = {
+  street: {
+    url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+    attribution: "Tiles © Esri — Esri, HERE, Garmin, OpenStreetMap contributors, and the GIS User Community",
+    maxZoom: 18,
+  },
+  satellite: {
+    url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    attribution: "Imagery © Esri, Maxar, Earthstar Geographics",
+    maxZoom: 18,
+  },
+  backup: {
+    url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    attribution: "© OpenStreetMap contributors",
+    maxZoom: 18,
+  },
+};
+
+/** Tiles failing before any loads: switch to the backup after this many errors. */
+export const TILE_ERRORS_BEFORE_BACKUP = 4;

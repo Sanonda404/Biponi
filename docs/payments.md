@@ -197,6 +197,26 @@ backend worker, or move the token cache to shared storage, before running severa
 6. Only after all of this, and with production credentials and `BKASH_ALLOW_PRODUCTION=true`,
    consider production.
 
+Points from bKash's developer documentation (developer.bka.sh, Tokenized Checkout v2) that the
+client follows and the sandbox must confirm:
+
+* **Authorization header:** the client sends the bare `id_token`, as bKash's own request
+  samples do. The reference table calls it a Bearer token. If the sandbox answers 401 on
+  `/payment/create`, try the `Bearer ` prefix first.
+* **Invoice field name:** create and execute return `merchantInvoiceNumber`, but query returns
+  `merchantInvoice`. The client reads both, so the invoice check also runs after a query.
+* **Already-completed codes:** 2062, 2068, 2117 and 2119 all mean "already executed or
+  completed". The client then queries the payment instead of marking it failed.
+* **Refund status:** the response lists every refund of the payment in `refundTransactions[]`.
+  The client reports the newest one. bKash allows at most 10 refunds per payment within
+  60 days, and refuses a duplicate refund within 10 minutes.
+* **Tokens:** grant and refresh are each limited to two calls an hour. The client caches one
+  token for about 55 minutes, so it needs about one grant an hour and does not use refresh.
+* **`mode`** is not a v2 create field and is never sent.
+* **Callback signature:** the callback URL carries `paymentID`, `status` and `signature`.
+  The signature is not verified, because the documentation does not say how. The callback
+  is never trusted on its own: every return is checked with Execute/Query on the server.
+
 ## 7. Migration 009
 
 * `backend/migrations/009_preflight_checks.sql`: read-only checks to run first.
@@ -251,11 +271,61 @@ BIPONI_PG_TEST_URL=postgresql://postgres@127.0.0.1:54329/scratch_test \
   backend/.venv312/Scripts/python.exe -m pytest backend/tests -q
 ```
 
+## 10. Advance, part payment and baki (migration 012)
+
+The payment terms extend this payment system: the same order payments, ledger, COD
+collection and settlement. There is no separate payment system, and no loans, interest,
+credit scores or penalties.
+
+**Agreement.** A payment arrangement is proposed with an offer (`payment_terms`,
+`advance_amount`, `balance_due_date`). The other side agrees to it only by accepting that
+offer, and accepting copies the terms onto the order. A buyer can propose baki, but only the
+farmer's acceptance makes it binding. Once on the order, the terms are not changed.
+
+| Arrangement | Before delivery | After delivery |
+|---|---|---|
+| `full_advance` | everything (COD refused) | — |
+| `on_delivery` | nothing | everything (bKash or cash to the driver) |
+| `partial_on_delivery` | the advance | the rest on delivery |
+| `partial_due_date` | the advance | the rest by `balance_due_date` |
+| `deferred` (baki) | nothing | everything by `balance_due_date` |
+
+The advance is a share of the goods total. Delivery and fees are added on top and fall in the
+balance. The due date must fall between the delivery date and 180 days from now.
+
+**Paying.** `POST /api/orders/{id}/payments/bkash` takes `pay: "due_now" | "all"` and never an
+amount. `due_now` charges exactly what the arrangement asks for now: the advance before
+delivery, or the balance once it is payable. The buyer can also pay everything early. Each
+instalment is an ordinary order payment, split goods first. The order row is locked and only
+one payment can be live, so nothing is paid twice and nothing is overpaid. The escrow is
+shared out once, when the order is delivered and fully paid.
+
+**Reference case** (in `backend/tests/test_payment_terms_postgres.py`): goods 10,000, delivery
+1,000, fees 0, advance 3,000.
+
+* The buyer pays 3,000 first.
+* The farmer is still owed 7,000, and the buyer still owes 8,000.
+* After delivery and the 8,000 balance, the farmer has earned 10,000, the driver 1,000, and
+  the buyer has paid 11,000.
+* Each of these is posted once.
+
+**Cash.** When the driver collects a cash balance, it is recorded as cash to remit (a
+liability), never as the driver's earnings. The driver's earnings are the fare only.
+
+**Baki pages.**
+
+* `/baki` shows a buyer what they still owe and a farmer what they are still owed for their goods.
+* `/admin/baki` shows every outstanding balance, overdue ones first.
+* Overdue balances are only marked as overdue.
+* The farmer or an admin can send the buyer an in-app reminder: at most one per order every 24 hours, and only when something is payable.
+
 ## What is not verified yet
 
 * **Real bKash:** no sandbox or production call has been made, because no merchant
   credentials were available. The client follows bKash's published Tokenized Checkout v2
-  API and is tested against a mock. Field names and error codes must be confirmed in the sandbox.
+  API and is tested against a mock. The request and response shapes were checked against
+  bKash's developer documentation on 2026-12-15 (see the sandbox checklist). Field names
+  and error codes must still be confirmed in the sandbox.
 * **bKash refunds:** implemented against the published API and not exercised for real. They
   need refund permission on the merchant account.
 * **Webhooks/IPN:** not implemented. The browser return plus server-side query and

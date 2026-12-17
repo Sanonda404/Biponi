@@ -49,6 +49,7 @@ from src.schemas.trade import (
     ThreadPermissions,
     money,
 )
+from src.services.payment_terms import normalise_terms
 from src.services.trade_common import (
     E_ADDRESS,
     E_LISTING,
@@ -70,6 +71,7 @@ from src.services.trade_common import (
     conflict,
     cover_photos,
     db_clock,
+    dhaka_today,
     effective_offer_status,
     expire_overdue,
     forbidden,
@@ -128,6 +130,9 @@ def _offer_out(row, role_of) -> OfferOut:
         status=row.effective_status,
         created_at=row.created_at,
         expires_at=row.expires_at,
+        payment_terms=row.payment_terms,
+        advance_amount=row.advance_amount,
+        balance_due_date=row.balance_due_date,
     )
 
 
@@ -166,6 +171,7 @@ def thread_views(db: Session, me: UUID, thread_ids: list[UUID], *, detail: bool)
         select(
             Offer.thread_id, Offer.offer_id, Offer.parent_offer_id, Offer.proposed_by, Offer.price_per_kg,
             Offer.quantity_kg, Offer.delivery_date, Offer.delivery_terms, Offer.created_at, Offer.expires_at,
+            Offer.payment_terms, Offer.advance_amount, Offer.balance_due_date,
             effective_offer_status().label("effective_status"),
         )
         .where(Offer.thread_id.in_(list(by_id)))
@@ -296,7 +302,8 @@ def _lock_thread(db: Session, me: UUID, thread_id: UUID, *, share: bool = False)
 def _lock_offer(db: Session, offer_id: UUID):
     return db.execute(
         select(Offer.offer_id, Offer.thread_id, Offer.proposed_by, Offer.status, Offer.price_per_kg,
-               Offer.quantity_kg, Offer.expires_at)
+               Offer.quantity_kg, Offer.expires_at, Offer.payment_terms, Offer.advance_amount,
+               Offer.balance_due_date)
         .where(Offer.offer_id == offer_id)
         .with_for_update()
     ).one()
@@ -337,6 +344,11 @@ def _check_terms_against_listing(listing, now: datetime, quantity) -> None:
 
 
 def _insert_offer(db: Session, *, thread_id: UUID, me: UUID, parent: UUID | None, body) -> UUID:
+    # Migration 012: the payment arrangement is checked here, against this offer's total.
+    terms, advance, due_date = normalise_terms(
+        body.payment_terms, body.advance_amount, body.balance_due_date,
+        goods_total=money(body.price_per_kg * body.quantity_kg), delivery_date=body.delivery_date,
+        today=dhaka_today(db))
     return db.execute(
         Offer.__table__.insert().values(
             thread_id=thread_id,
@@ -346,6 +358,9 @@ def _insert_offer(db: Session, *, thread_id: UUID, me: UUID, parent: UUID | None
             quantity_kg=body.quantity_kg,
             delivery_date=body.delivery_date,
             delivery_terms=body.delivery_terms,
+            payment_terms=terms,
+            advance_amount=advance,
+            balance_due_date=due_date,
             status=OfferStatus.PENDING.value,
             created_at=func.clock_timestamp(),
             expires_at=offer_expiry(),
@@ -515,6 +530,11 @@ def accept_offer(db: Session, me: UserModel, offer_id: UUID) -> AcceptOfferOut:
                 delivery_address=address,
                 status=OrderStatus.CONFIRMED.value,
                 confirmed_at=func.clock_timestamp(),
+                # Migration 012: the agreed payment arrangement, fixed from now on. Accepting
+                # the other side's offer is the consent to it (only they can accept).
+                payment_terms=offer.payment_terms,
+                advance_amount=offer.advance_amount,
+                balance_due_date=offer.balance_due_date,
             ).returning(Order.order_id)
         ).scalar_one()
         accepted = db.execute(

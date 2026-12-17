@@ -583,7 +583,9 @@ def test_progress_guards(transport):
 
 def test_without_migration_008_the_pickup_arrival_step_is_skipped(pg_engine, pg_client_factory):
     """A database where 008 has not run yet keeps the 004 milestones: nothing fails."""
-    build_database(pg_engine, seed, apply_pickup_arrival_migration=False)
+    # Every request reads 012's users.account_status, so 010-012 are applied (none needs 008).
+    build_database(pg_engine, seed, apply_pickup_arrival_migration=False, apply_buy_requests_migration=True,
+                   apply_agents_migration=True, apply_admin_terms_migration=True)
     with pg_engine.begin() as conn:
         conn.execute(text(f"UPDATE users SET firebase_uid = 'uid-buyer' WHERE user_id = '{BUYER}'"))
         conn.execute(text(f"UPDATE users SET firebase_uid = 'uid-driver' WHERE user_id = '{DRIVER}'"))

@@ -15,13 +15,15 @@ import { Button } from "../components/ui/button";
 import { useApiResource } from "../hooks/use-api-resource";
 import { useLiveResource } from "../hooks/use-live-resource";
 import { ApiError } from "../lib/api";
-import { isListingId as isUuid } from "../lib/marketplace-query";
+import { formatDate, isListingId as isUuid } from "../lib/marketplace-query";
 import { newIdempotencyKey, paymentApi } from "../lib/payment-api";
 import { isPositive, orderPaymentStateInfo } from "../lib/payment-format";
 import type { OrderPayment } from "../lib/payment-types";
+import { termsLabel } from "../lib/payment-terms";
 import { cn } from "../lib/utils";
 
 type Method = "bkash" | "cod";
+type Portion = "due_now" | "all";
 
 export function CheckoutPage() {
   const { orderId } = useParams();
@@ -65,6 +67,12 @@ function Checkout({ data, onChange, refresh }: { data: OrderPayment; onChange: (
   // One key per click-through; a retry after a network error reuses it so the server never
   // starts two payments for one press.
   const key = useRef<string | null>(null);
+  // Migration 012: with agreed payment terms the buyer pays what they ask for now (the advance,
+  // or the balance once it is payable) or everything early. The server decides each amount.
+  const options = data.options;
+  const hasTerms = Boolean(options.payment_terms);
+  const dueNow = options.due_now ?? options.bkash_amount;
+  const [portion, setPortion] = useState<Portion>(isPositive(dueNow) ? "due_now" : "all");
 
   if (!isPositive(data.due)) {
     return (
@@ -82,7 +90,9 @@ function Checkout({ data, onChange, refresh }: { data: OrderPayment; onChange: (
   }
 
   const verifying = data.live_payment?.status === "verifying";
-  const amount = method === "bkash" ? data.options.bkash_amount : data.options.cod_amount;
+  const bkashAmount = hasTerms && portion === "due_now" ? dueNow : options.bkash_amount;
+  const amount = method === "bkash" ? bkashAmount : options.cod_amount;
+  const splitChoice = hasTerms && isPositive(options.due_later ?? "0");
 
   async function pay() {
     setBusy(true);
@@ -90,7 +100,7 @@ function Checkout({ data, onChange, refresh }: { data: OrderPayment; onChange: (
     key.current ??= newIdempotencyKey();
     try {
       if (method === "bkash") {
-        const started = await paymentApi.startBkash(data.order_id, key.current);
+        const started = await paymentApi.startBkash(data.order_id, key.current, hasTerms ? portion : "due_now");
         const url = started.redirect_url ?? started.payment.redirect_url;
         if (!url) throw new Error("bKash did not return a payment page. Please try again.");
         // Leave for bKash's own page; it sends the buyer back to /payments/bkash/return.
@@ -124,7 +134,7 @@ function Checkout({ data, onChange, refresh }: { data: OrderPayment; onChange: (
               icon={<Smartphone />}
               title="bKash"
               body="Pay now from your bKash account. You confirm with your PIN on bKash's secure page."
-              amount={data.options.bkash_amount}
+              amount={bkashAmount}
               reason={data.options.bkash ? null : data.options.bkash_reason}
               badge={sandbox ? "Test mode" : null}
             />
@@ -141,6 +151,35 @@ function Checkout({ data, onChange, refresh }: { data: OrderPayment; onChange: (
             />
           </div>
         </Panel>
+
+        {splitChoice && method === "bkash" && (
+          <Panel title={t("How much to pay now")}>
+            <div role="radiogroup" aria-label={t("How much to pay now")} className="grid gap-2 sm:grid-cols-2">
+              <PortionCard
+                selected={portion === "due_now"}
+                disabled={!isPositive(dueNow)}
+                onSelect={() => {
+                  setPortion("due_now");
+                  key.current = null;
+                }}
+                title={isPositive(data.paid) ? "Pay what is due now" : "Advance payment"}
+                amount={dueNow}
+                note={isPositive(dueNow) ? null : "Nothing is payable yet under the agreed terms."}
+              />
+              <PortionCard
+                selected={portion === "all"}
+                disabled={false}
+                onSelect={() => {
+                  setPortion("all");
+                  key.current = null;
+                }}
+                title="Pay everything now"
+                amount={options.bkash_amount}
+                note={null}
+              />
+            </div>
+          </Panel>
+        )}
 
         {verifying && (
           <p className="rounded-md bg-secondary/60 p-3 text-sm">
@@ -192,6 +231,32 @@ function Checkout({ data, onChange, refresh }: { data: OrderPayment; onChange: (
               <Taka value={amount} />
             </span>
           </p>
+          {hasTerms && (
+            <dl className="mt-3 space-y-1.5 border-t pt-2.5 text-sm">
+              <TermRow label="Payment terms">{t(termsLabel(options.payment_terms))}</TermRow>
+              {options.advance_amount && isPositive(options.advance_amount) && (
+                <TermRow label="Advance payment">
+                  <Taka value={options.advance_amount} />
+                </TermRow>
+              )}
+              <TermRow label="Due now">
+                <Taka value={dueNow} />
+              </TermRow>
+              {isPositive(options.due_later ?? "0") && (
+                <TermRow label="Due later">
+                  <Taka value={options.due_later ?? "0"} />
+                </TermRow>
+              )}
+              {options.balance_due_date && (
+                <TermRow label="Payment due date">{t(formatDate(options.balance_due_date))}</TermRow>
+              )}
+              {options.overdue && (
+                <p className="rounded-md bg-destructive/10 px-2 py-1.5 text-xs font-medium text-destructive">
+                  {t("The payment date has passed. Please pay the outstanding amount.")}
+                </p>
+              )}
+            </dl>
+          )}
           {data.delivery_fee_pending && (
             <p className="mt-3 text-xs text-muted-foreground">
               {t("The delivery fee is added once a driver accepts the transport request.")}
@@ -200,6 +265,52 @@ function Checkout({ data, onChange, refresh }: { data: OrderPayment; onChange: (
         </Panel>
       </aside>
     </div>
+  );
+}
+
+function TermRow({ label, children }: { label: string; children: React.ReactNode }) {
+  const { t } = useLanguage();
+  return (
+    <div className="flex justify-between gap-3">
+      <dt className="text-muted-foreground">{t(label)}</dt>
+      <dd className="font-medium">{children}</dd>
+    </div>
+  );
+}
+
+function PortionCard({
+  selected,
+  disabled,
+  onSelect,
+  title,
+  amount,
+  note,
+}: {
+  selected: boolean;
+  disabled: boolean;
+  onSelect: () => void;
+  title: string;
+  amount: string;
+  note: string | null;
+}) {
+  const { t } = useLanguage();
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      aria-disabled={disabled}
+      onClick={() => !disabled && onSelect()}
+      className={cn(
+        "rounded-lg border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        selected && !disabled ? "border-primary bg-primary/5" : "bg-card hover:border-primary/40",
+        disabled && "cursor-not-allowed opacity-60",
+      )}
+    >
+      <span className="block text-sm font-semibold">{t(title)}</span>
+      <Taka value={amount} className="mt-0.5 block font-display text-lg text-primary" />
+      {note && <span className="mt-1 block text-xs text-muted-foreground">{t(note)}</span>}
+    </button>
   );
 }
 

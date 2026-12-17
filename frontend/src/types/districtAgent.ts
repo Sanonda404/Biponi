@@ -63,6 +63,10 @@ export interface PendingListingItem {
   description?: string | null;
   status?: string | null;
   created_at?: string | null;
+  /** The farmer's home district (null when the account has no location). */
+  district_id?: number | null;
+  /** Whether an active agent covers that district (the admin queue shows every district). */
+  district_has_active_agent?: boolean | null;
 }
 
 export interface ListingReviewPayload {

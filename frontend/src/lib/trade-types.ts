@@ -21,7 +21,8 @@ export type OrderStatus =
   | "disputed"
   | "cancelled";
 export type SampleStatus = "requested" | "approved" | "shipped" | "delivered" | "rejected" | "cancelled";
-export type ListingStatus = "active" | "reserved" | "sold" | "expired" | "cancelled";
+/** pending_review and rejected (migration 011): a new listing waits for its district agent. */
+export type ListingStatus = "pending_review" | "active" | "rejected" | "reserved" | "sold" | "expired" | "cancelled";
 export type EventKind =
   | "offer_created"
   | "offer_countered"
@@ -71,6 +72,10 @@ export interface Offer {
   total_amount: Decimal;
   delivery_date: string | null;
   delivery_terms: string | null;
+  /** Payment arrangement proposed with this offer (migration 012); accepting it agrees to it. */
+  payment_terms?: PaymentTermsName | null;
+  advance_amount?: Decimal | null;
+  balance_due_date?: string | null;
   /** Effective status: a pending offer past its expiry reads "expired". */
   status: OfferStatus;
   created_at: string;
@@ -153,6 +158,10 @@ export interface Order {
   completed_at: string | null;
   cancellation: Cancellation | null;
   permissions: { can_cancel: boolean };
+  /** The payment arrangement both sides agreed (migration 012); null = pay any time before delivery. */
+  payment_terms?: PaymentTermsName | null;
+  advance_amount?: Decimal | null;
+  balance_due_date?: string | null;
 }
 
 export interface AcceptOfferResult {
@@ -227,7 +236,7 @@ export interface FarmerListing {
   /** Quantity in orders that are not cancelled. */
   committed_qty_kg: Decimal;
   asking_price_per_kg: Decimal;
-  grade: ListingGrade | null;
+  // No grade: the API stopped sending it here (listings.grade is not mapped, commit 15b348d).
   harvest_date: string | null;
   available_from: string | null;
   expires_at: string | null;
@@ -240,6 +249,10 @@ export interface FarmerListing {
   /** Display order. Editing the listing never changes them. */
   photos: ListingPhoto[];
   counts: { open_threads: number; pending_offers: number; outstanding_samples: number; confirmed_orders: number };
+  /** Set when an agent rejects the listing (migration 011); null otherwise. */
+  reject_reason: string | null;
+  /** When an agent (or an admin) approved or rejected it; null while it waits or if it never needed review. */
+  reviewed_at: string | null;
   permissions: { can_edit: boolean; can_cancel: boolean };
 }
 
@@ -249,7 +262,12 @@ export interface OfferTermsBody {
   quantity_kg: Decimal;
   delivery_date?: string | null;
   delivery_terms?: string | null;
+  payment_terms?: PaymentTermsName | null;
+  advance_amount?: Decimal | null;
+  balance_due_date?: string | null;
 }
+
+export type PaymentTermsName = "full_advance" | "on_delivery" | "partial_on_delivery" | "partial_due_date" | "deferred";
 
 export interface StartNegotiationBody extends OfferTermsBody {
   message?: string | null;

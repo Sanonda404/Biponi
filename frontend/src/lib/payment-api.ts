@@ -14,6 +14,8 @@ import type {
   AdminPayoutAccount,
   AdminRefund,
   AuditEntry,
+  BakiRow,
+  BakiSummary,
   CodTask,
   FinanceOverview,
   FinanceSettings,
@@ -72,8 +74,12 @@ export const paymentApi = {
 
   order: (orderId: string, signal?: AbortSignal) =>
     apiRequest<OrderPayment>(`/api/orders/${id(orderId)}/payment`, { signal }),
-  startBkash: (orderId: string, idempotencyKey: string) =>
-    post<StartPaymentResult>(`/api/orders/${id(orderId)}/payments/bkash`, { idempotency_key: idempotencyKey }),
+  /** pay: "due_now" = what the agreed terms ask for now; "all" = everything still owed. The server sets the amount. */
+  startBkash: (orderId: string, idempotencyKey: string, pay: "due_now" | "all" = "due_now") =>
+    post<StartPaymentResult>(`/api/orders/${id(orderId)}/payments/bkash`, { idempotency_key: idempotencyKey, pay }),
+  baki: (signal?: AbortSignal) => apiRequest<BakiSummary>("/api/payments/baki", { signal }),
+  adminBaki: (signal?: AbortSignal) => apiRequest<BakiSummary>("/api/admin/baki", { signal }),
+  remindBaki: (orderId: string) => post<BakiRow>(`/api/payments/baki/${id(orderId)}/remind`),
   chooseCod: (orderId: string, idempotencyKey: string) =>
     post<OrderPayment>(`/api/orders/${id(orderId)}/payments/cod`, { idempotency_key: idempotencyKey }),
   confirmReceipt: (orderId: string) => post<OrderPayment>(`/api/orders/${id(orderId)}/confirm-receipt`),

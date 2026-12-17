@@ -29,21 +29,25 @@ test("each role gets its own menu; unknown roles get none", () => {
   assert.equal(nav.navFor(null), null);
   assert.equal(nav.navFor("superuser"), null);
   const farmer = nav.navFor("farmer")!;
-  assert.deepEqual(nav.bottomItems(farmer).map((i) => i.id), ["home", "listings", "negotiations", "orders"]);
+  // origin/main regrouped the farmer menu into four sections, each with sub-tabs.
+  assert.deepEqual(nav.bottomItems(farmer).map((i) => i.id), ["home", "sell", "orders", "crops"]);
   assert.equal(farmer.action?.id, "new-listing");
   assert.equal(nav.navFor("buyer")!.action, undefined); // only farmers create listings
   assert.equal(nav.bottomItems(nav.navFor("admin")!).length, 0); // moderators work on desktop
-  // "More" holds everything the bottom bar does not, still grouped; nothing is lost.
-  const more = nav.moreGroups(farmer).flatMap((g) => g.items.map((i) => i.id));
-  const all = nav.allItems(farmer).map((i) => i.id);
-  assert.deepEqual([...nav.bottomItems(farmer).map((i) => i.id), ...more].sort(), [...all].sort());
+  // origin/main dropped the "More" sheet: the phone's bottom bar holds every section (its sub-tabs
+  // show in the top bar), so nothing in the menu is out of reach on a phone.
+  for (const role of ["farmer", "buyer", "driver"]) {
+    const menu = nav.navFor(role)!;
+    const all = nav.allItems(menu).map((i) => i.id);
+    assert.deepEqual(nav.bottomItems(menu).map((i) => i.id).sort(), [...all].sort(), role);
+  }
 });
 
 test("every menu label reads in Bangla", () => {
   const missing: string[] = [];
   for (const role of ["farmer", "buyer", "driver", "admin"]) {
     const menu = nav.navFor(role)!;
-    const labels = [menu.menuLabel, ...menu.groups.map((g) => g.label), ...nav.allItems(menu).flatMap((i) => [i.label, i.short ?? i.label])];
+    const labels = [menu.menuLabel, ...menu.groups.map((g) => g.label), ...nav.allItems(menu).flatMap((i) => [i.label, i.short ?? i.label, ...(i.subItems ?? []).map((s) => s.label)])];
     if (menu.action) labels.push(menu.action.label);
     for (const label of labels) if (/[A-Za-z]/.test(translate(label, "bn"))) missing.push(label);
   }
@@ -52,10 +56,12 @@ test("every menu label reads in Bangla", () => {
 
 test("the active item is the deepest match, and query items win over the bare path", () => {
   const driver = nav.navFor("driver")!;
-  assert.equal(nav.activeItemId(driver, "/", ""), "home");
-  assert.equal(nav.activeItemId(driver, "/", "?jobs=requests"), "requests");
+  // origin/main: "active" (/) holds the trips, "jobs" holds the requests and offers sub-tabs.
+  assert.equal(nav.activeItemId(driver, "/", ""), "active");
+  assert.equal(nav.activeItemId(driver, "/", "?jobs=requests"), "jobs");
+  assert.equal(nav.activeItemId(driver, "/", "?jobs=offers"), "jobs"); // a sub-tab keeps its section lit
   assert.equal(nav.activeItemId(driver, "/", "?jobs=completed"), "history");
-  assert.equal(nav.activeItemId(driver, "/", "?jobs=assigned"), "home"); // a list without its own item
+  assert.equal(nav.activeItemId(driver, "/", "?jobs=assigned"), "active"); // a list without its own item
   const buyer = nav.navFor("buyer")!;
   assert.equal(nav.activeItemId(buyer, "/orders/123", ""), "orders");
   assert.equal(nav.activeItemId(buyer, "/ordersx", ""), null); // never a partial segment

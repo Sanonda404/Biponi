@@ -54,7 +54,8 @@ from src.schemas.finance import (
     StartPaymentIn,
     StartPaymentOut,
 )
-from src.services import settlement_services
+from src.services import payment_terms, settlement_services
+from src.services.payment_terms import FULL_ADVANCE
 from src.services.finance_common import (
     BKASH_LIVE,
     BKASH_SESSION_MINUTES,
@@ -73,8 +74,10 @@ from src.services.finance_common import (
     money,
     order_charges,
     order_row,
+    order_terms,
     payment_event,
     post_journal,
+    split_amount,
     taka,
     unavailable,
     value_of,
@@ -83,7 +86,7 @@ from src.services.notification_services import notify
 from src.services.payment_provider import ALREADY_EXECUTED, PaymentProvider, ProviderError, ProviderPayment
 from src.services.refund_services import OPEN as OPEN_REFUNDS
 from src.services.refund_services import auto_refund_payment, refunds_for_order
-from src.services.trade_common import conflict, db_clock, invalid, not_found, page_count, write_transaction
+from src.services.trade_common import conflict, db_clock, dhaka_today, invalid, not_found, page_count, write_transaction
 
 logger = logging.getLogger(__name__)
 
@@ -103,6 +106,8 @@ E_IDEMPOTENCY = "This request was already used for a different payment."
 E_RECEIPT = "Only an order handed over without Biponi transport can be confirmed here."
 E_RECEIPT_COD = "Pay the cash at handover: the farmer records it with your delivery code."
 E_CANNOT_CANCEL = "This payment can no longer be cancelled."
+E_NOTHING_YET = "Nothing is payable yet under the agreed payment terms. You can still pay everything now."
+E_COD_TERMS = "This order was agreed as full payment in advance: please pay with bKash before delivery."
 REF_TYPE = "order"
 
 
@@ -191,10 +196,18 @@ def _options(db: Session, order: Any, charges: Charges, provider: PaymentProvide
         cod_ok, cod_reason = False, E_COD_LIMIT.format(n=taka(settings.cod_max_amount))
     elif any(p.status == "cod_pending" for p in payments):
         cod_ok, cod_reason = False, None  # already chosen
+    terms = order_terms(db, order.order_id)
+    if cod_ok and terms.payment_terms == FULL_ADVANCE:
+        cod_ok, cod_reason = False, E_COD_TERMS
     # What the buyer would pay now with each method (the COD fee only applies to cash).
-    bkash_due = order_charges(db, order, with_cod=False).due
+    bkash_charges = order_charges(db, order, with_cod=False)
+    bkash_due = bkash_charges.due
+    plan = payment_terms.schedule(terms, bkash_charges, dhaka_today(db))
     return PaymentOptions(bkash=bkash_ok, bkash_reason=bkash_reason, cod=cod_ok, cod_reason=cod_reason,
-                          bkash_amount=max(bkash_due, ZERO), cod_amount=max(cod_due, ZERO))
+                          bkash_amount=max(bkash_due, ZERO), cod_amount=max(cod_due, ZERO),
+                          payment_terms=terms.payment_terms, advance_amount=terms.advance_amount,
+                          due_now=plan.due_now, due_later=plan.due_later, balance_due_date=terms.balance_due_date,
+                          overdue=plan.overdue, partial_allowed=bkash_ok)
 
 
 def _state(order: Any, charges: Charges, payments: list[Any]) -> str:
@@ -265,6 +278,7 @@ def order_payment(db: Session, me: UserModel, order_id: UUID, provider: PaymentP
         refunds=refunds, can_confirm_receipt=can_receipt, can_request_refund=can_refund,
         crop_name=names.name_en if names else None,
         counterparty_name=(names.farmer_name if is_buyer else names.buyer_name) if names else None,
+        terms_state=payment_terms.payment_state(order_terms(db, order_id), charges, payments, dhaka_today(db)),
     )
 
 
@@ -374,6 +388,15 @@ def start_bkash(db: Session, me: UserModel, order_id: UUID, body: StartPaymentIn
         amount = money(sum(parts.values(), ZERO))
         if amount <= ZERO:
             raise conflict(E_PAID)
+        if body.pay == "due_now":
+            # Migration 012: only what the agreed arrangement asks for now (the advance before
+            # delivery). Never more than is due: the order row is locked and only one payment can
+            # be live, so nothing can be paid twice meanwhile.
+            plan = payment_terms.schedule(order_terms(db, order_id), charges, dhaka_today(db))
+            if plan.due_now <= ZERO:
+                raise conflict(E_NOTHING_YET)
+            if plan.due_now < amount:
+                parts, amount = split_amount(parts, plan.due_now), money(plan.due_now)
         payment_id = db.execute(insert(OrderPayment).values(
             order_id=order_id, buyer_id=me.user_id, method="bkash", status="initiated", amount=amount,
             subtotal=parts["subtotal"], delivery_fee=parts["delivery_fee"], platform_fee=parts["platform_fee"],
@@ -426,6 +449,8 @@ def choose_cod(db: Session, me: UserModel, order_id: UUID, body: StartPaymentIn,
             raise unavailable(E_COD_OFF)
         if value_of(order.status) not in COD_ORDER:
             raise conflict(E_COD_STATUS)
+        if order_terms(db, order_id).payment_terms == FULL_ADVANCE:
+            raise conflict(E_COD_TERMS)
         existing = _by_key(db, me, order_id, body.idempotency_key)
         if existing is None:
             live = _live(db, order_id)

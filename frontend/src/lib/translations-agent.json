@@ -30,5 +30,21 @@
   ["Resolved", "সমাধানকৃত"],
   ["Send Reply", "উত্তর পাঠান"],
   ["Write your reply to help the farmer", "কৃষককে সাহায্য করতে আপনার উত্তর লিখুন"],
-  ["Reply sent.", "উত্তর পাঠানো হয়েছে।"]
+  ["Reply sent.", "উত্তর পাঠানো হয়েছে।"],
+  ["Listing review", "পোস্ট যাচাই"],
+  ["No location on this account", "এই অ্যাকাউন্টে কোনো ঠিকানা নেই"],
+  ["No agent covers this district", "এই জেলায় কোনো প্রতিনিধি নেই"],
+  ["Reason for rejecting (the farmer sees it)", "বাতিলের কারণ (কৃষক এটি দেখবেন)"],
+  ["Approved: buyers can see it now.", "অনুমোদিত: ক্রেতারা এখন এটি দেখতে পাবেন।"],
+  ["Rejected: the farmer sees your reason.", "প্রত্যাখ্যাত: কৃষক আপনার কারণটি দেখবেন।"],
+  ["Could not save the decision. Please try again.", "সিদ্ধান্তটি সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।"],
+  ["New crop posts wait here until a district agent or an admin approves them. Buyers cannot see them before that.", "জেলা প্রতিনিধি বা অ্যাডমিন অনুমোদন না দেওয়া পর্যন্ত নতুন ফসলের পোস্ট এখানে অপেক্ষা করে। তার আগে ক্রেতারা সেগুলো দেখতে পান না।"],
+  ["Which posts", "কোন পোস্টগুলো"],
+  ["Districts without an agent", "প্রতিনিধি নেই এমন জেলা"],
+  ["Nothing is waiting for review", "যাচাইয়ের অপেক্ষায় কিছু নেই"],
+  ["Every waiting post is in a district with an agent.", "অপেক্ষমাণ সব পোস্টই এমন জেলায়, যেখানে প্রতিনিধি আছেন।"],
+  ["New crop posts appear here.", "নতুন ফসলের পোস্ট এখানে দেখা যাবে।"],
+  ["This listing is not waiting for review.", "এই পোস্টটি যাচাইয়ের অপেক্ষায় নেই।"],
+  ["Listing is outside your assigned district.", "এই পোস্টটি আপনার দায়িত্বপ্রাপ্ত জেলার বাইরে।"],
+  ["Rejection reason is required when rejecting a listing.", "পোস্ট বাতিল করতে কারণ লিখতে হবে।"]
 ]

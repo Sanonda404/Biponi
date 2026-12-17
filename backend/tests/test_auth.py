@@ -704,3 +704,49 @@ def test_upazila_and_union_can_change_together(client, db_session):
     assert (moved_without_union.json()["user"]["upazila_id"], moved_without_union.json()["user"]["union_id"]) == (1, None)
     assert client.patch("/api/auth/me", json={"upazila_id": 999}, headers=bearer("new-token")).status_code == 422
     assert client.patch("/api/auth/me", json={"upazila_id": 0}, headers=bearer("new-token")).status_code == 422
+
+
+# ---------------------------------------------------------------------------
+# migration 011: district agents sign in with the same endpoint
+# ---------------------------------------------------------------------------
+def seed_agent(db, *, active=True, uid="uid-agent"):
+    from src.models.district_agents import DistrictAgent
+    from tests.conftest import AGENT_PHONE
+
+    agent = DistrictAgent(
+        agent_id=uuid.uuid4(),  # the server default is PostgreSQL's gen_random_uuid()
+        district_id=1, name="Cumilla Agent", phone_number=AGENT_PHONE, firebase_uid=uid, is_active=active,
+    )
+    db.add(agent)
+    db.commit()
+    return agent
+
+
+def test_district_agent_session_returns_the_agent_not_a_registration(client, db_session):
+    agent = seed_agent(db_session)
+    users_before = count(db_session, User)
+    response = client.post("/api/auth/session", headers=bearer("agent-token"))
+    assert response.status_code == 200
+    body = response.json()
+    assert body["agent_id"] == str(agent.agent_id)
+    assert body["is_active"] is True and body["status"] == "active"
+    assert body["district_id"] == 1
+    assert body["district"]["en"] == body["district_name_en"]
+    assert "needs_registration" not in str(body)
+    assert count(db_session, User) == users_before  # signing in never creates a user row for an agent
+
+
+def test_inactive_agent_session_says_inactive_and_agent_actions_are_refused(client, db_session):
+    seed_agent(db_session, active=False)
+    body = client.post("/api/auth/session", headers=bearer("agent-token")).json()
+    assert body["is_active"] is False and body["status"] == "inactive"
+    response = client.get("/api/district-agents/me", headers=bearer("agent-token"))
+    assert response.status_code == 403
+
+
+def test_users_still_sign_in_normally_when_agents_exist(client, db_session):
+    seed_agent(db_session)
+    seed_user(db_session, phone=FARMER_PHONE, firebase_uid="uid-farmer")
+    body = client.post("/api/auth/session", headers=bearer("farmer-token")).json()
+    assert body["status"] == "registered"
+    assert body["user"]["role"] == "farmer"

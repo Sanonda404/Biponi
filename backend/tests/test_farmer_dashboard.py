@@ -13,7 +13,7 @@ import pytest
 from sqlalchemy import text
 
 from tests.conftest import BUYER_PHONE, FARMER_2_PHONE, FARMER_PHONE, LEGACY_PHONE, bearer
-from tests.pg_support import build_database, requires_postgres
+from tests.pg_support import add_listing_reviewer, approve_listing, build_database, requires_postgres
 
 pytestmark = requires_postgres
 
@@ -62,6 +62,7 @@ def api(pg_engine, pg_client_factory):
             f" WHEN '{FARMER}' THEN 'uid-farmer' WHEN '{FARMER_2}' THEN 'uid-farmer-2'"
             f" WHEN '{FARMER_3}' THEN 'uid-legacy' WHEN '{BUYER}' THEN 'uid-buyer' END"
         ))
+    add_listing_reviewer(pg_engine)
     client, _ = pg_client_factory(pg_engine)
     return client
 
@@ -108,7 +109,11 @@ def test_stock_and_recent_items_keep_their_unit(api):
     piece = call(api, "POST", "/api/farmer/listings", F,
                  json={"crop_id": CAULIFLOWER, "selling_unit": "piece", "quantity_kg": "12",
                        "asking_price_per_kg": "35"}).json()
-    call(api, "POST", "/api/farmer/listings", F2, json={"crop_id": POTATO, "quantity_kg": "999", "asking_price_per_kg": "1"})
+    other = call(api, "POST", "/api/farmer/listings", F2,
+                 json={"crop_id": POTATO, "quantity_kg": "999", "asking_price_per_kg": "1"}).json()
+    # Migration 011: new listings wait for review; an administrator approves all three.
+    for listing in (kg, piece, other):
+        approve_listing(api, listing["listing_id"])
 
     # a buyer orders 5 pieces
     thread = call(api, "POST", f"/api/listings/{piece['listing_id']}/negotiations", B,

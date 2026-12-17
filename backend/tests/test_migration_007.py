@@ -16,6 +16,11 @@ from sqlalchemy import inspect, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from tests.pg_support import (
+    ADMIN_TERMS_MIGRATION,
+    AGENT_TABLES,
+    AGENTS_MIGRATION,
+    BUY_REQUEST_TABLES,
+    BUY_REQUESTS_MIGRATION,
     GROUP_DEALS_MIGRATION,
     GROUP_DEALS_ROLLBACK,
     MIGRATIONS,
@@ -29,6 +34,7 @@ from tests.pg_support import (
 )
 from tests.test_migration_002 import BUYER, FARMER, LISTING, ORDER, _snapshot
 from tests.test_migration_006 import SEED_WITH_REVIEW
+from tests.test_migration_012 import NEW_COLUMNS as COLUMNS_012
 
 pytestmark = requires_postgres
 
@@ -221,9 +227,13 @@ def test_startup_check_names_what_a_database_without_007_lacks(before_007, caplo
     from src.core.schema_check import log_schema_status, missing_schema
 
     tables, columns = missing_schema(before_007, Base.metadata)
-    # Without 007 the later migrations are missing too: 009's tables are named as well.
-    assert set(tables) == NEW_TABLES | PAYMENT_TABLES
-    assert columns == {"users": ["upazila_id"]}
+    # Without 007 the later migrations are missing too: 009's, 010's and 011's tables (and
+    # 010's orders.bid_id, 011's listing review columns and 012's columns) are named as well.
+    assert set(tables) == NEW_TABLES | PAYMENT_TABLES | BUY_REQUEST_TABLES | AGENT_TABLES
+    later = {"listings": {"reject_reason", "reviewed_at"}, "orders": {"bid_id"}, "users": {"upazila_id"}}
+    for table, added in COLUMNS_012.items():
+        later[table] = later.get(table, set()) | added
+    assert columns == {table: sorted(names) for table, names in later.items()}
     with caplog.at_level("ERROR", logger="src.core.schema_check"):
         assert log_schema_status(before_007, Base.metadata) is False
     assert "users.upazila_id" in caplog.text and "table group_sell" in caplog.text
@@ -237,6 +247,9 @@ def test_startup_check_is_quiet_and_read_only_after_007(before_007):
     run_sql_file(before_007, GROUP_DEALS_MIGRATION)
     run_sql_file(before_007, PICKUP_ARRIVAL_MIGRATION)  # the later migrations, so nothing is missing
     run_sql_file(before_007, PAYMENTS_MIGRATION)
+    run_sql_file(before_007, BUY_REQUESTS_MIGRATION)
+    run_sql_file(before_007, AGENTS_MIGRATION)
+    run_sql_file(before_007, ADMIN_TERMS_MIGRATION)
     snapshot = _rows(before_007)
     assert missing_schema(before_007, Base.metadata) == ([], {})
     assert log_schema_status(before_007, Base.metadata) is True

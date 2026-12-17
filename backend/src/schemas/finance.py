@@ -9,7 +9,7 @@ server computes itself.
 from __future__ import annotations
 
 import re
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Generic, Literal, TypeVar
 from uuid import UUID
@@ -65,6 +65,11 @@ class Page(_Out, Generic[T]):
 # ---------------------------------------------------------------------------
 class StartPaymentIn(_In):
     idempotency_key: str = IdempotencyKey
+    # Migration 012: which part to pay. The amount itself is never sent: the server works it
+    # out from the order's agreed arrangement. due_now = what the arrangement asks for now
+    # (the advance, or the balance once it is payable); all = everything still owed (paying a
+    # balance early is always allowed).
+    pay: Literal["due_now", "all"] = "due_now"
 
 
 class BkashCallbackIn(_In):
@@ -291,6 +296,14 @@ class PaymentOptions(_Out):
     # The amount due now with each method (server-computed; the COD fee applies to cash only).
     bkash_amount: Dec = Decimal("0")
     cod_amount: Dec = Decimal("0")
+    # Migration 012: the agreed payment arrangement and what it asks for now and later.
+    payment_terms: str | None = None
+    advance_amount: Dec | None = None
+    due_now: Dec = Decimal("0")
+    due_later: Dec = Decimal("0")
+    balance_due_date: date | None = None
+    overdue: bool = False
+    partial_allowed: bool = False
 
 
 class OrderPaymentOut(_Out):
@@ -315,6 +328,8 @@ class OrderPaymentOut(_Out):
     can_request_refund: bool = False
     crop_name: str | None = None
     counterparty_name: str | None = None
+    # Migration 012: one word for the arrangement's state (advance_due, balance_due, overdue...).
+    terms_state: str | None = None
 
 
 class PaymentDetailOut(PaymentOut):
@@ -521,6 +536,37 @@ class AdminCodOut(_Out):
     reconciled_at: datetime | None = None
     failure_reason: str | None = None
     created_at: datetime
+
+
+class BakiRow(_Out):
+    """One order that still owes money (বাকি), computed on the server (migration 012)."""
+    order_id: UUID
+    crop_name: str | None
+    buyer_name: str | None
+    farmer_name: str | None
+    order_status: str
+    payment_terms: str | None
+    advance_amount: Decimal | None
+    balance_due_date: date | None
+    total: Decimal
+    paid: Decimal
+    outstanding: Decimal           # everything the buyer still owes
+    product_outstanding: Decimal   # the farmer's part of it (the goods)
+    delivery_outstanding: Decimal  # the delivery fare still owed
+    due_now: Decimal               # payable now under the agreed terms
+    due_later: Decimal             # owed, not yet payable
+    overdue: bool
+    state: str
+    last_reminded_at: datetime | None
+    can_remind: bool
+
+
+class BakiOut(_Out):
+    role: Literal["buyer", "farmer", "admin"]
+    items: list[BakiRow]
+    total_outstanding: Decimal
+    total_overdue: Decimal
+    overdue_count: int
 
 
 class AuditOut(_Out):

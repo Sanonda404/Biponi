@@ -30,6 +30,9 @@ logger = logging.getLogger(__name__)
 # Tolerate small clock differences between this server and Google's token issuer.
 CLOCK_SKEW_SECONDS = 10
 
+# migration 012
+E_SUSPENDED = "This account is suspended. Please contact Biponi support."
+
 _bd_phone = re.compile(BD_PHONE_PATTERN)
 
 bearer_scheme = HTTPBearer(
@@ -125,6 +128,12 @@ def get_current_user(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Registration required.",
         )
+    if getattr(user, "account_status", "active") == "suspended":
+        # Sign-in (POST /api/auth/session) still answers, so the app can show the reason.
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=E_SUSPENDED,
+        )
     return user
 
 def get_current_agent(
@@ -137,6 +146,12 @@ def get_current_agent(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Registration required.",
+        )
+    if not agent.is_active:
+        # A deactivated agent keeps their Firebase sign-in but loses every agent action.
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Active district agent access required.",
         )
     return agent
 
@@ -159,5 +174,7 @@ def require_roles(*roles: UserRole | str) -> Callable[..., UserModel]:
 
     return role_dependency
 
-def require_admin():
-    pass
+
+# Administrators only (signed in, registered, role admin). This was an empty placeholder, which
+# left POST /api/district-agents/ (create an agent for any Firebase uid) open to anyone.
+require_admin = require_roles(UserRole.ADMIN)

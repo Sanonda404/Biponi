@@ -652,7 +652,10 @@ def test_the_ledger_is_append_only_and_refuses_unbalanced_journals(pay, pg_engin
 # ---------------------------------------------------------------------------
 @pytest.fixture
 def before_009(pg_engine, pg_client_factory):
-    _prepare(pg_engine, apply_payments_migration=False)
+    # Every request reads the account status that migration 012 adds to users, so the later
+    # migrations (010-012, none of which needs 009) are applied; only 009 is missing.
+    _prepare(pg_engine, apply_payments_migration=False, apply_buy_requests_migration=True,
+             apply_agents_migration=True, apply_admin_terms_migration=True)
     client, Session = pg_client_factory(pg_engine)
     return client, Session
 

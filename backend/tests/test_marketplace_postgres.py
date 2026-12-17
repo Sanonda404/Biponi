@@ -13,7 +13,7 @@ from sqlalchemy import event, select
 from src.models.models import BuyerProfile, Listing, User
 from src.schemas.enums import ListingStatus, UserRole
 from tests.conftest import BUYER_PHONE, DRIVER_PHONE, FARMER_PHONE, NEW_PHONE, bearer
-from tests.pg_support import area_sql, build_database, point_sql, requires_postgres
+from tests.pg_support import add_listing_reviewer, approve_listing, area_sql, build_database, point_sql, requires_postgres
 from tests.test_geometry import multipolygon, polygon, square
 
 pytestmark = requires_postgres
@@ -109,6 +109,7 @@ INSERT INTO listing_media (media_id, listing_id, storage_url, media_type) VALUES
 @pytest.fixture
 def market(pg_engine, pg_client_factory):
     build_database(pg_engine, marketplace_seed)
+    add_listing_reviewer(pg_engine)
     return pg_client_factory(pg_engine)
 
 
@@ -439,7 +440,7 @@ def test_buyer_registration_then_marketplace_access(market):
 
 
 def test_farmer_created_listing_reaches_buyers_and_leaves_when_sold(market):
-    """The contract with the farmer side: a row in `listings` is all that is needed."""
+    """The contract with the farmer side: a row in `listings`, approved by a reviewer (migration 011)."""
     client, Session = market
     new_id = uuid4()
     with Session() as db:
@@ -448,6 +449,13 @@ def test_farmer_created_listing_reaches_buyers_and_leaves_when_sold(market):
             quantity_kg=300, available_qty_kg=300, asking_price_per_kg=95,
         ))  # status and created_at come from the database defaults
         db.commit()
+
+    # Migration 011: the database default is pending_review, which buyers never see.
+    with Session() as db:
+        assert db.get(Listing, new_id).status is ListingStatus.PENDING_REVIEW
+    assert str(new_id) not in ids(get_listings(client, page_size=48))
+    assert client.get(f"/api/listings/{new_id}", headers=bearer("buyer-token")).status_code == 404
+    approve_listing(client, str(new_id))
 
     newest = get_listings(client).json()["items"][0]
     assert newest["listing_id"] == str(new_id) and newest["status"] == "active"

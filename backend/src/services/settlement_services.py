@@ -95,6 +95,13 @@ def crop_of(db: Session, order_id: UUID) -> str:
 # ---------------------------------------------------------------------------
 # allocation
 # ---------------------------------------------------------------------------
+def _dispute_in_progress(db: Session, order_id: UUID) -> bool:
+    from src.models.models import Dispute  # local: keeps the import list above unchanged
+
+    return db.execute(select(Dispute.dispute_id).where(
+        Dispute.order_id == order_id, Dispute.status.in_(("open", "investigating")))).first() is not None
+
+
 def try_allocate(db: Session, order_id: UUID, *, actor_id: UUID | None = None) -> bool:
     """Share out a delivered, fully paid order's escrow (once). Runs inside the caller's
     transaction, with the order row locked. Returns True when it posted."""
@@ -105,6 +112,10 @@ def try_allocate(db: Session, order_id: UUID, *, actor_id: UUID | None = None) -
         return False
     charges = order_charges(db, order)
     if charges.paid <= ZERO or charges.due > ZERO:
+        return False
+    if _dispute_in_progress(db, order_id):
+        # Migration 012: while a dispute is open or being investigated, the money waits in
+        # escrow; resolving the dispute calls this again (admin_services.decide_dispute).
         return False
     escrow = -balance(db, "order_escrow", order_id=order_id)
     if escrow <= ZERO:

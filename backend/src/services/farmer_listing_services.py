@@ -357,7 +357,15 @@ def update_listing(db: Session, me: UserModel, listing_id: UUID, body: ListingUp
             values["quantity_kg"] = committed + available
 
         status = _value(listing.status)
-        if available == 0:
+        if status == ListingStatus.REJECTED.value:
+            # The farmer's answer to the agent's reason ("update or create a new post"): the edited
+            # listing goes back to the review queue, still hidden from buyers until approved.
+            values["status"] = ListingStatus.PENDING_REVIEW.value
+            values["reject_reason"] = None
+            values["reviewed_at"] = None
+            values["reviewed_by"] = None
+            values["reviewed_by_agent"] = None
+        elif available == 0:
             values["status"] = ListingStatus.SOLD.value
         elif status in (ListingStatus.SOLD.value, ListingStatus.EXPIRED.value) and (
             expires_at is None or expires_at > now

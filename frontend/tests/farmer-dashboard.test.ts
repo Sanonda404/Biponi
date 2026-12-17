@@ -84,12 +84,13 @@ test("a new listing's stock goes to its own unit's total", () => {
 test("farmer listing card: pieces for a piece listing, kg for a kg listing", () => {
   const piece = text(render(h(ListingItemCard, { listing: pieceListing, deletingId: null, onDelete: noop })));
   assert.match(piece, /৳35 per piece/);
-  assert.match(piece, /7 pieces \/ 12 pieces/);
+  // The redesigned card (origin/main) words the stock as "Left to sell … Out of …".
+  assert.match(piece, /Left to sell 7 pieces Out of 12 pieces/);
   assert.doesNotMatch(piece, /\bkg\b/);
 
   const kg = text(render(h(ListingItemCard, { listing: kgListing, deletingId: null, onDelete: noop })));
   assert.match(kg, /৳25\.5 per kg/);
-  assert.match(kg, /250\.50 kg \/ 300 kg/);
+  assert.match(kg, /Left to sell 250\.50 kg Out of 300 kg/);
   assert.doesNotMatch(kg, /piece/);
 });
 
@@ -155,13 +156,17 @@ test("without a usable answer the listing is still marked cancelled (only after 
 
 test("farmer listing card: no cancel action on a cancelled listing", () => {
   const active = render(h(ListingItemCard, { listing: pieceListing, deletingId: null, onDelete: noop }));
-  assert.match(text(active), /Cancel listing/);
+  assert.match(text(active), /Cancel this post/);
   const cancelled = render(h(ListingItemCard, {
     listing: { ...pieceListing, status: "cancelled" }, deletingId: null, onDelete: noop,
   }));
-  assert.doesNotMatch(text(cancelled), /Cancel listing/);
-  assert.doesNotMatch(cancelled, /<button/);
-  assert.match(text(cancelled), /Its orders and history are kept/);
+  assert.doesNotMatch(text(cancelled), /Cancel this post|Yes, cancel/);
+  // The redesigned card keeps one button on every listing: the link to its details. Nothing else.
+  const buttons = cancelled.match(/<button[^>]*>.*?<\/button>/g) ?? [];
+  assert.equal(buttons.length, 1);
+  assert.match(text(buttons[0]!), /Open post details/);
+  assert.match(text(cancelled), /Cancelled by you/);
+  assert.match(text(cancelled), /Past orders and records are still saved/);
   const busy = render(h(ListingItemCard, { listing: pieceListing, deletingId: pieceListing.listing_id, onDelete: noop }));
   assert.match(busy, /<button[^>]*disabled/); // no second request while one is in flight
 });
@@ -171,7 +176,7 @@ test("farmer listing card: no cancel action on a cancelled listing", () => {
 // ---------------------------------------------------------------------------
 test("the dashboard never tries to create crops", () => {
   const api = readFileSync(new URL("../src/api/farmer_api.ts", import.meta.url), "utf8");
-  const modal = readFileSync(new URL("../src/components/farmer/dashboard/CreateListingModal.tsx", import.meta.url), "utf8");
+  const modal = readFileSync(new URL("../src/components/farmer/listings/CreateListingModal.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(api, /createCrop|method: "POST",\s*body: input/);
   assert.doesNotMatch(modal, /createCrop|isNewCropMode|A new crop entry will be created/);
   assert.match(modal, /maintained centrally by Biponi/);
