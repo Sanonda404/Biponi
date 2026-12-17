@@ -258,5 +258,14 @@
   ["Nothing is payable on this order yet, so there is nothing to remind about.","এই অর্ডারে এখনও কিছু পরিশোধযোগ্য নয়, তাই স্মরণ করানোর কিছু নেই।"],
   ["A reminder was already sent in the last 24 hours.","গত ২৪ ঘণ্টার মধ্যে একবার স্মরণ পাঠানো হয়েছে।"],
   ["Payment reminder","পরিশোধের স্মরণ"],
-  ["This order was agreed as full payment in advance: please pay with bKash before delivery.","এই অর্ডারে সম্পূর্ণ অগ্রিম পরিশোধে সম্মতি হয়েছে: ডেলিভারির আগে বিকাশে পরিশোধ করুন।"]
+  ["This order was agreed as full payment in advance: please pay with bKash before delivery.","এই অর্ডারে সম্পূর্ণ অগ্রিম পরিশোধে সম্মতি হয়েছে: ডেলিভারির আগে বিকাশে পরিশোধ করুন।"],
+  ["Last known position","সর্বশেষ জানা অবস্থান"],
+  ["Show satellite view","স্যাটেলাইট ভিউ দেখান"],
+  ["Show street map","রাস্তার মানচিত্র দেখান"],
+  ["Street map","রাস্তার মানচিত্র"],
+  ["Close full screen map","পূর্ণ পর্দার মানচিত্র বন্ধ করুন"],
+  ["Full screen map","পূর্ণ পর্দায় মানচিত্র"],
+  ["Map tiles could not load. Pickup, destination and the driver are still shown.","মানচিত্র লোড হয়নি। সংগ্রহস্থল, গন্তব্য ও চালক এখনও দেখানো হচ্ছে।"],
+  ["The usual map did not load, so a backup map is shown.","সাধারণ মানচিত্র লোড হয়নি, তাই বিকল্প মানচিত্র দেখানো হচ্ছে।"],
+  ["Driver (last known position, not live)","চালক (সর্বশেষ জানা অবস্থান, লাইভ নয়)"]
 ]
