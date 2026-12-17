@@ -70,7 +70,7 @@ export function normalizeSearch(text: string | null | undefined): string {
 }
 
 function positiveInt(value: string | null, max = 2_147_483_647): number | null {
-  if (!value || !/^\d+\$/.test(value)) return null;
+  if (!value || !/^\d+$/.test(value)) return null;
   const n = Number(value);
   return n >= 1 && n <= max ? n : null;
 }
