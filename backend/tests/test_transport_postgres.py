@@ -170,6 +170,13 @@ def detail(client, job, token=B):
     return response.json()
 
 
+def handover(client, job, token=B) -> dict:
+    """Migration 014: the buyer's handover code, which "Delivered" needs ({} on an older database
+    or once the handover is confirmed)."""
+    found = detail(client, job, token).get("handover") or {}
+    return {"handover_code": found["code"]} if found.get("code") else {}
+
+
 def titles(Session, user):
     return [r[0] for r in sql(Session, "SELECT title FROM notifications WHERE user_id = :u ORDER BY sent_at", u=user)]
 
@@ -333,9 +340,23 @@ def test_complete_delivery_workflow(transport):
     repeat = call(client, "POST", f"/api/transport/jobs/{job_id}/progress", D, json={"progress_pct": 75})
     assert repeat.status_code == 409
 
-    # 12. delivered: job completed, order delivered, nothing more can be reported
-    done = call(client, "POST", f"/api/transport/jobs/{job_id}/progress", D, json={"progress_pct": 100})
+    # 12. delivered, with proof of handover (migration 014): the buyer's code, which only the
+    # buyer sees; no code or a wrong one is refused (and counted), nothing is completed meanwhile
+    assert detail(client, job_id, D)["handover"]["code"] is None
+    assert detail(client, job_id, F)["handover"]["code"] is None
+    code = handover(client, job_id)["handover_code"]
+    assert len(code) == 6 and "Your delivery handover code" in titles(Session, BUYER)
+    path = f"/api/transport/jobs/{job_id}/progress"
+    missing = call(client, "POST", path, D, json={"progress_pct": 100})
+    assert missing.status_code == 422 and "handover code" in missing.json()["detail"]
+    wrong = call(client, "POST", path, D, json={"progress_pct": 100,
+                                                "handover_code": "000000" if code != "000000" else "111111"})
+    assert (wrong.status_code, wrong.json()["detail"]) == (422, "The handover code is not correct. 4 attempts left.")
+    assert order_status(Session) == "in_transit" and detail(client, job_id, D)["handover"]["attempts_left"] == 4
+    done = call(client, "POST", path, D, json={"progress_pct": 100, "handover_code": code})
     assert done.status_code == 201, done.text
+    proof = detail(client, job_id)["handover"]
+    assert proof["method"] == "code" and proof["confirmed_at"] is not None and proof["code"] is None
     assert (done.json()["status"], done.json()["completed_at"] is not None) == ("completed", True)
     assert order_status(Session) == "delivered"
     after = call(client, "POST", f"/api/transport/jobs/{job_id}/progress", D, json={"progress_pct": 100})
@@ -451,7 +472,8 @@ def test_capacity_counts_active_deliveries(transport):
     # once the first delivery is finished the capacity is free again
     assert call(client, "POST", f"/api/transport/jobs/{first}/start", D).status_code == 200
     for pct in (10, 25, 50, 75, 100):
-        assert call(client, "POST", f"/api/transport/jobs/{first}/progress", D, json={"progress_pct": pct}).status_code == 201
+        body = {"progress_pct": pct, **(handover(client, first) if pct == 100 else {})}
+        assert call(client, "POST", f"/api/transport/jobs/{first}/progress", D, json=body).status_code == 201
     fits = call(client, "POST", f"/api/transport/offers/{latest_offer_id(detail(client, second), 'Sumon Ali')}/accept", B)
     assert fits.status_code == 200 and fits.json()["status"] == "assigned"
 
@@ -538,12 +560,19 @@ def test_cancelling_requests_and_assignments(transport):
     assert [j["job_id"] for j in driver_history["items"]] == [renewed]
     assert call(client, "GET", "/api/driver/dashboard", D).json()["counts"]["cancelled"] == 1
 
-    # after the start nobody can cancel the transport
+    # after the start the buyer can no longer cancel; the driver can release the delivery until
+    # the harvest is picked up, with a reason (migration 014 work); after pickup nobody can
     started = assigned_job(client, Session)
     assert call(client, "POST", f"/api/transport/jobs/{started}/start", D).status_code == 200
-    for token in (B, D):
-        late = call(client, "POST", f"/api/transport/jobs/{started}/cancel", token)
-        assert (late.status_code, late.json()["detail"]) == (409, "This transport request can no longer be cancelled.")
+    late = call(client, "POST", f"/api/transport/jobs/{started}/cancel", B)
+    assert (late.status_code, late.json()["detail"]) == (409, "This transport request can no longer be cancelled.")
+    no_reason = call(client, "POST", f"/api/transport/jobs/{started}/cancel", D)
+    assert no_reason.status_code == 422 and "why" in no_reason.json()["detail"]
+    for pct in (10, 25):
+        assert call(client, "POST", f"/api/transport/jobs/{started}/progress", D, json={"progress_pct": pct}).status_code == 201
+    loaded = call(client, "POST", f"/api/transport/jobs/{started}/cancel", D, json={"reason": "Engine trouble"})
+    assert loaded.status_code == 409 and "already on your vehicle" in loaded.json()["detail"]
+    assert detail(client, started, D)["permissions"]["can_cancel"] is False
 
 
 def test_cancelling_the_order_cancels_its_transport(transport):
@@ -601,7 +630,8 @@ def test_without_migration_008_the_pickup_arrival_step_is_skipped(pg_engine, pg_
     path = f"/api/transport/jobs/{job}/progress"
     assert call(client, "POST", path, D, json={"progress_pct": 10}).status_code == 409
     for pct in (25, 50, 75, 100):
-        assert call(client, "POST", path, D, json={"progress_pct": pct}).status_code == 201
+        body = {"progress_pct": pct, **(handover(client, job) if pct == 100 else {})}
+        assert call(client, "POST", path, D, json=body).status_code == 201
 
 
 def test_driver_profile_and_location(transport):

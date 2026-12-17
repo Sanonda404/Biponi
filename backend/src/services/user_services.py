@@ -265,11 +265,17 @@ def _sync_verified_phone(
     db.refresh(user)
 
 def get_agent(db: Session, identity : FirebaseIdentity)-> DistrictAgent | None:
+    """The district agent behind a verified sign-in. An invited agent (migration 014) is linked
+    to it on their first SMS-verified sign-in with the invited number."""
     agent = _agent_by_uid(db, identity.uid)
+    if agent is None:
+        from src.services.agent_provisioning import link_invited_agent
+
+        agent = link_invited_agent(db, identity.uid, identity.phone)
     return agent
 
 def check_agent(db: Session, identity : FirebaseIdentity)-> DistrictAgentResponse | None:
-    agent = _agent_by_uid(db, identity.uid)
+    agent = get_agent(db, identity)
     if agent is None:
         return None
     return _build_agent_response(db, agent)

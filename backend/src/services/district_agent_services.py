@@ -78,6 +78,7 @@ def _build_agent_response(db: Session, agent: DistrictAgent) -> DistrictAgentRes
         district_name_bn=dist_bn,
         district=_bilingual(dist_en, dist_bn),
         created_at=agent.created_at,
+        awaiting_sign_in=agent.firebase_uid is None,
     )
 
 def get_active_agent_for_user(db: Session, current_user: User) -> DistrictAgent:

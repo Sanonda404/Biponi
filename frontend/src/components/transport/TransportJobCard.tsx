@@ -6,6 +6,7 @@ import { DeliveryStatus } from "../marketplace/DeliveryStatus";
 import { cropName, formatTaka, locationLabel } from "../../lib/marketplace-query";
 import { formatQuantity } from "../../lib/units";
 import { jobPath, loadText, vehicleLabel } from "../../lib/transport-format";
+import { nextDriverStep } from "../../lib/delivery-stages";
 import type { TransportJob } from "../../lib/transport-types";
 
 /** Where from and where to (union level), crop, load and dates of a transport job. */
@@ -43,6 +44,8 @@ export function RouteSummary({ job }: { job: TransportJob }) {
 export function TransportJobCard({ job }: { job: TransportJob }) {
   const { t } = useLanguage();
   const mine = job.my_latest_offer;
+  // The assigned driver sees what to do next right on the card (the job page has the button).
+  const nextStep = job.my_relation === "driver" && job.assigned_to_me ? nextDriverStep(job.status, job.progress_pct) : null;
   return (
     <article className="flex flex-col gap-3 rounded-lg border bg-card p-4">
       <RouteSummary job={job} />
@@ -61,9 +64,14 @@ export function TransportJobCard({ job }: { job: TransportJob }) {
           {t("Cancelled")}: {job.cancellation.reason}
         </p>
       )}
-      <Button variant="outline" size="sm" className="mt-auto self-start" asChild>
+      {nextStep && (
+        <p className="rounded-md border border-primary/30 bg-secondary/40 px-3 py-2 text-xs">
+          <span className="font-semibold text-primary">{t("Your next step")}:</span> {t(nextStep)}
+        </p>
+      )}
+      <Button variant={nextStep ? "default" : "outline"} size="sm" className="mt-auto self-start" asChild>
         <Link to={jobPath(job.job_id)}>
-          {t("Open delivery")}
+          {t(nextStep ? "Continue delivery" : "Open delivery")}
           <ArrowRight />
         </Link>
       </Button>

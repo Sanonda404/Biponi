@@ -31,7 +31,7 @@ from src.schemas.transport import (
     TransportRequestIn,
     TransportSummaryOut,
 )
-from src.services import delivery_services, driver_services, notification_services, transport_services
+from src.services import delivery_services, driver_services, handover_services, notification_services, transport_services
 
 router = APIRouter(prefix="/api", tags=["transport"])
 
@@ -166,8 +166,18 @@ def read_job(job_id: UUID, user: UserModel = Depends(participant),
 @router.post("/transport/jobs/{job_id}/cancel", response_model=TransportJobDetail)
 def cancel_job(job_id: UUID, body: OptionalCancel = None, user: UserModel = Depends(participant),
                db: Session = Depends(get_db)) -> TransportJobDetail:
-    """S2: the requester (open/assigned) or the assigned driver (before starting) cancels."""
+    """S2: the requester (open/assigned) or the assigned driver (until the harvest is picked up;
+    with a reason once started) cancels."""
     return transport_services.cancel_job(db, user, job_id, body or CancelTransportIn())
+
+
+@router.post("/transport/jobs/{job_id}/confirm-receipt", response_model=TransportJobDetail)
+def confirm_receipt(job_id: UUID, user: UserModel = Depends(trader),
+                    db: Session = Depends(get_db)) -> TransportJobDetail:
+    """The buyer confirms they received the harvest (migration 014), so the driver can mark the
+    delivery as delivered without the handover code."""
+    handover_services.buyer_confirm(db, user, job_id)
+    return transport_services.get_job(db, user, job_id)
 
 
 @router.post("/transport/offers/{offer_id}/accept", response_model=TransportJobDetail)

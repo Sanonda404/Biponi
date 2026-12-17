@@ -68,6 +68,8 @@ export const transportApi = {
   // shared
   job: (jobId: string, signal?: AbortSignal) =>
     apiRequest<TransportJobDetail>(`/api/transport/jobs/${id(jobId)}`, { signal }),
+  /** Buyer: "I received the harvest" (from pickup on), so the driver can finish without the code. */
+  confirmReceipt: (jobId: string) => post<TransportJobDetail>(`/api/transport/jobs/${id(jobId)}/confirm-receipt`),
   cancelJob: (jobId: string, reason?: string | null) =>
     post<TransportJobDetail>(`/api/transport/jobs/${id(jobId)}/cancel`, reason ? { reason } : undefined),
   acceptOffer: (offerId: string) => post<TransportJobDetail>(`/api/transport/offers/${id(offerId)}/accept`),

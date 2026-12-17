@@ -512,5 +512,13 @@
   ],
   ["See all offers", "সব দরদাম দেখুন"],
   ["Rejected", "বাতিলকৃত"],
-  ["Pending_review","অনুমোদনের জন্য অপেক্ষমাণ"]
+  ["Pending_review","অনুমোদনের জন্য অপেক্ষমাণ"],
+  ["Ready to upload", "আপলোডের জন্য প্রস্তুত"],
+  ["Remove this photo", "এই ছবিটি সরান"],
+  ["Cancel this upload", "এই আপলোড বাতিল করুন"],
+  ["or drag them here", "অথবা এখানে টেনে আনুন"],
+  ["Check the photos, remove any you do not want, then upload.", "ছবিগুলো দেখে নিন, যেটি চান না সরিয়ে দিন, তারপর আপলোড করুন।"],
+  ["Upload 1 photo", "১টি ছবি আপলোড করুন"],
+  ["Uploading photos… Keep this window open.", "ছবি আপলোড হচ্ছে… এই উইন্ডোটি খোলা রাখুন।"],
+  ["Photos uploaded. They are saved on your listing.", "ছবি আপলোড হয়েছে। আপনার পোস্টে সংরক্ষিত আছে।"]
 ]

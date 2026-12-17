@@ -1,7 +1,8 @@
 // Shared pieces of the admin workspace: page frame, search, status pill, facts, detail panel.
 // Data always comes from the server; these components only lay it out.
 import { useEffect, useState, type ReactNode } from "react";
-import { Search, X } from "lucide-react";
+import { Link } from "react-router-dom";
+import { CheckCircle2, ChevronRight, Search, X } from "lucide-react";
 import { useLanguage } from "../language-context";
 import { PageHeader } from "../kit/PageHeader";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "../ui/sheet";
@@ -134,3 +135,105 @@ export function ClearButton({ onClick, label }: { onClick: () => void; label: st
   );
 }
 
+
+export interface Metric {
+  label: string;
+  value: ReactNode;
+  /** A short second line (already translated). */
+  hint?: ReactNode;
+  /** Opens the page behind the figure. */
+  to?: string;
+  /** Draws the eye only when something waits. */
+  tone?: "default" | "attention";
+}
+
+/**
+ * Several related figures in ONE card, divided by hairlines (not a card per figure): the
+ * secondary statistics of a page. Each figure links to its page when there is one.
+ */
+export function MetricStrip({ title, metrics, action }: { title?: string; metrics: Metric[]; action?: ReactNode }) {
+  const { t } = useLanguage();
+  return (
+    <section className="rounded-xl border bg-card" aria-label={title ? t(title) : undefined}>
+      {title && (
+        <div className="flex items-center justify-between gap-2 border-b px-4 py-2.5">
+          <h2 className="text-sm font-semibold">{t(title)}</h2>
+          {action}
+        </div>
+      )}
+      <dl className="grid grid-cols-2 divide-border sm:grid-cols-3 lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none lg:divide-x">
+        {metrics.map((m) => {
+          const body = (
+            <>
+              <dt className="text-xs text-muted-foreground">{t(m.label)}</dt>
+              <dd className={cn("mt-1 font-display text-xl font-semibold leading-none tabular",
+                m.tone === "attention" && "text-clay")}>{m.value}</dd>
+              {m.hint && <dd className="mt-1.5 truncate text-xs text-muted-foreground">{m.hint}</dd>}
+            </>
+          );
+          const cell = "block min-w-0 px-4 py-3";
+          return m.to ? (
+            <Link key={m.label} to={m.to}
+              className={cn(cell, "transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring")}>
+              {body}
+            </Link>
+          ) : (
+            <div key={m.label} className={cell}>{body}</div>
+          );
+        })}
+      </dl>
+    </section>
+  );
+}
+
+export interface AttentionItem {
+  id: string;
+  count: number;
+  /** "Listings waiting for review" (translation key). */
+  label: string;
+  /** What the admin should do (translation key), e.g. "Review them". */
+  action: string;
+  to: string;
+  /** Higher first; ties keep their order. */
+  priority: number;
+  icon?: ReactNode;
+}
+
+/** Only what waits, most urgent first: the answer to "what should I do next?". */
+export function AttentionList({ items, emptyTitle, emptyText }: { items: AttentionItem[]; emptyTitle: string; emptyText: string }) {
+  const { t } = useLanguage();
+  const waiting = [...items].filter((i) => i.count > 0).sort((a, b) => b.priority - a.priority);
+  if (waiting.length === 0) {
+    return (
+      <div role="status" className="flex items-center gap-3 rounded-xl border bg-card px-4 py-5">
+        <CheckCircle2 className="size-6 shrink-0 text-primary" aria-hidden />
+        <div>
+          <p className="font-semibold">{t(emptyTitle)}</p>
+          <p className="text-sm text-muted-foreground">{t(emptyText)}</p>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <ul className="divide-y rounded-xl border bg-card">
+      {waiting.map((item) => (
+        <li key={item.id}>
+          <Link to={item.to}
+            className="group flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+            {item.icon && (
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-warning/25 text-warning-foreground [&_svg]:size-4" aria-hidden>
+                {item.icon}
+              </span>
+            )}
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-medium">{t(item.label)}</span>
+              <span className="block text-xs text-muted-foreground">{t(item.action)}</span>
+            </span>
+            <span className="font-display text-xl font-semibold tabular">{t(String(item.count))}</span>
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}

@@ -1,10 +1,14 @@
 """Delivery start and progress (Milestone 5), reported by the assigned driver only.
 
-Milestones are recorded strictly in order (0 on assignment, then 25, 50, 75, 100), each
+Milestones are recorded strictly in order (0 on assignment, then 10, 25, 50, 75, 100), each
 once (ux_delivery_progress_job_pct), each as a new delivery_progress row that keeps the
 driver, the previous milestone, the time, an optional position and an optional note.
 25% (pickup completed) moves the order to `in_transit`; 100% completes the job and moves
 the order to `delivered`. Nothing can be reported after completion.
+
+100% ("Delivered") needs proof that the buyer received the goods (migration 014, see
+handover_services): the buyer's handover code, their confirmation in the app, or the cash on
+delivery collected with their COD code.
 """
 
 from __future__ import annotations
@@ -19,7 +23,7 @@ from src.models.models import User as UserModel
 from src.schemas.enums import NotificationType, OrderStatus, TransportJobStatus
 from src.schemas.transport import PROGRESS_LABELS, ProgressIn, TransportJobDetail, next_progress
 from src.services.delivery_milestones import pickup_arrival_allowed
-from src.services import payment_hooks, tracking_services
+from src.services import handover_services, payment_hooks, tracking_services
 from src.services.notification_services import notify
 from src.services.trade_common import conflict, forbidden, not_found, write_transaction
 from src.services.transport_common import (
@@ -98,6 +102,9 @@ def report_progress(db: Session, me: UserModel, job_id: UUID, body: ProgressIn) 
             raise conflict(E_PROGRESS_STEP.format(n=expected))
         if body.progress_pct == 100:
             payment_hooks.before_delivery_complete(db, order_ids)  # COD cash must be collected first
+            # Proof of handover; checked before anything is written (a wrong code is still counted).
+            handover_services.require_before_delivered(db, job_id, order_ids, me, body.handover_code,
+                                                       job_parties(db, job_id)[0])
 
         located = body.lat is not None and body.lng is not None
         values = dict(

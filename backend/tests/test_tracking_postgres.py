@@ -29,6 +29,7 @@ from tests.test_transport_postgres import (  # noqa: F401  (transport is a fixtu
     OTHER_ORDER,
     assigned_job,
     call,
+    handover,
     offer,
     request,
     sql,
@@ -116,7 +117,7 @@ def test_full_tracking_lifecycle(transport):
     allow_next_ping(Session, job)
     assert ping(client, job).status_code == 200
     assert call(client, "POST", f"/api/transport/jobs/{job}/progress", D,
-                json={"progress_pct": 100}).status_code in (200, 201)
+                json={"progress_pct": 100, **handover(client, job)}).status_code in (200, 201)
 
     ended = tracking(client, job).json()
     assert ended["status"] == "stopped" and ended["stop_reason"] == "delivered"

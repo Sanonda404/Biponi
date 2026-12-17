@@ -105,6 +105,12 @@ E_NOT_IN_PROGRESS = "Start the delivery before reporting progress."
 E_PROGRESS_STEP = "The next milestone for this delivery is {n}%."
 E_DELIVERED = "This delivery is already complete."
 E_JOB_NOT_CANCELLABLE = "This transport request can no longer be cancelled."
+E_RELEASE_AFTER_PICKUP = ("The harvest is already on your vehicle, so this delivery cannot be released. "
+                          "Contact Biponi support if you cannot complete it.")
+E_RELEASE_REASON = "Tell the buyer why you are releasing a delivery you already started (3 to 500 characters)."
+E_RELEASE_CASH = ("Cash on delivery was already collected for this order, so it cannot be released. "
+                  "Contact Biponi support.")
+PICKED_UP_PCT = 25  # "Harvest picked up": from here only Biponi support can stop a delivery
 E_SCHEDULE = "Choose dates between today and 90 days from now."
 E_MILESTONE_RECORDED = "This milestone was already recorded."
 E_ORDER_IN_DELIVERY = "This order is being delivered and can no longer be cancelled."
@@ -480,7 +486,8 @@ def _summaries(db: Session, me: UUID, role: str, rows: list[Any]) -> list[Transp
         if status == TransportJobStatus.CANCELLED.value:
             cancellation = TransportCancellation(
                 cancelled_at=row.cancelled_at,
-                cancelled_by=side_of(row.cancelled_by, row) if full else None,
+                cancelled_by=(side_of(row.cancelled_by, row) or ("support" if row.cancelled_by else None))
+                if full else None,
                 reason=row.cancellation_reason if full else None,
             )
         views.append(TransportJobOut(
@@ -652,14 +659,25 @@ def job_detail(db: Session, me: UserModel, job_id: UUID) -> TransportJobDetail:
         ).scalar_one() > 0
         can_offer = fits(state, row) and not has_pending
     is_driver = relation == "driver"
+    from src.services import handover_services  # imports this module
+
+    in_progress = status == "in_progress"
+    before_pickup = latest is None or latest < PICKED_UP_PCT
+    handover = handover_services.view(db, job_id, relation, status)
+    can_confirm = bool(handover and handover.confirmed_at is None and relation == "buyer" and in_progress
+                       and not before_pickup)
+    if handover is not None:
+        handover.can_buyer_confirm = can_confirm
     permissions = JobPermissions(
         can_offer=can_offer,
         can_cancel=(relation == "buyer" and status in ("open", "assigned"))
-        or (is_driver and status == "assigned"),
+        or (is_driver and (status == "assigned" or (in_progress and before_pickup))),
         can_start=is_driver and status == "assigned",
-        can_update_progress=is_driver and status == "in_progress",
+        can_update_progress=is_driver and in_progress,
         next_progress_pct=(next_progress(latest, pickup_arrival=pickup_arrival_allowed(db))
-                           if is_driver and status == "in_progress" else None),
+                           if is_driver and in_progress else None),
+        can_confirm_receipt=can_confirm,
+        cancel_needs_reason=is_driver and in_progress,
     )
     return TransportJobDetail(
         **summary.model_dump(),
@@ -668,6 +686,7 @@ def job_detail(db: Session, me: UserModel, job_id: UUID) -> TransportJobDetail:
         progress=progress,
         map=_map(db, row, relation or "prospective_driver", progress),
         permissions=permissions,
+        handover=handover,
     )
 
 

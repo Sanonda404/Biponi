@@ -202,3 +202,77 @@ test("every admin and payment-terms string has Bangla", () => {
   assert.equal(translate("Outstanding amount", "bn"), "বকেয়া টাকা");
   assert.equal(translate("Paid", "bn"), "পরিশোধিত");
 });
+
+// ---------------------------------------------------------------------------
+// 17 Dec: grouped admin menu with work badges, the dashboard's attention list, district agents
+// ---------------------------------------------------------------------------
+const { attentionItems } = await import("../src/lib/admin-attention.ts");
+const { AttentionList, MetricStrip } = await import("../src/components/admin/AdminKit.tsx");
+const { moveTargets, agentState } = api;
+
+test("the admin menu is grouped by job, keeps every page and the audit trail apart from Finance", () => {
+  const admin = nav.navFor("admin")!;
+  assert.deepEqual(admin.groups.map((g) => g.label),
+    ["Overview", "People and access", "Marketplace", "Finance", "Trust and safety", "System"]);
+  const where = (id: string) => admin.groups.find((g) => g.items.some((i) => i.id === id))!.label;
+  assert.equal(where("audit"), "System");
+  assert.equal(where("finance"), "Finance");
+  assert.equal(where("agents"), "People and access");
+  const ids = nav.allItems(admin).map((i) => i.id);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const group of admin.groups) for (const item of group.items) assert.doesNotMatch(translate(group.label, "bn") + translate(item.label, "bn"), /[A-Za-z]{3,}/, item.label);
+});
+
+test("menu badges count only waiting work and stay short", () => {
+  const items = nav.allItems(nav.navFor("admin")!);
+  const item = (id: string) => items.find((i) => i.id === id)!;
+  const counts = { withdrawals_pending: 4, refunds_pending: 8, drivers_pending: 0, listings_pending: 3 };
+  assert.equal(nav.menuBadge(item("finance"), null, counts), "9+");
+  assert.equal(nav.menuBadge(item("listings"), null, counts), "3");
+  assert.equal(nav.menuBadge(item("drivers"), null, counts), null);
+  assert.equal(nav.menuBadge(item("users"), null, counts), null);
+  assert.equal(nav.menuBadge(item("listings"), null, null), null);
+});
+
+const board = {
+  listings_pending: 2, drivers_pending: 0, disputes_open: 1, reviews_reported: 0, withdrawals_pending: 0,
+  overdue_orders: 0, districts_without_agent: 60, refunds_pending: 3, deliveries_need_help: 1, agents_awaiting_sign_in: 0,
+} as unknown as import("../src/lib/admin-api.ts").Dashboard;
+
+test("the dashboard lists only waiting work, most urgent first, each opening its page", () => {
+  const html = render(h(AttentionList, { items: attentionItems(board), emptyTitle: "All clear", emptyText: "Nothing is waiting for an admin right now." }));
+  const order = ["Open disputes", "Deliveries stuck on a locked code", "Refunds to process", "Listings waiting for review", "Districts without an active agent"];
+  const positions = order.map((label) => html.indexOf(label));
+  assert.ok(positions.every((p, i) => p >= 0 && (i === 0 || p > positions[i - 1]!)), positions.join(","));
+  assert.doesNotMatch(html, /Drivers waiting for verification|Reported reviews|Withdrawals waiting/);
+  for (const href of ["/admin/disputes", "/admin/orders?status=in_transit", "/admin/finance?tab=refunds", "/admin/listings", "/admin/agents"]) {
+    assert.ok(html.includes(`href="${href}"`), href);
+  }
+  const quiet = Object.fromEntries(Object.keys(board).map((k) => [k, 0])) as unknown as typeof board;
+  assert.match(render(h(AttentionList, { items: attentionItems(quiet), emptyTitle: "All clear", emptyText: "Nothing is waiting for an admin right now." })), /All clear/);
+  for (const item of attentionItems(board)) {
+    assert.doesNotMatch(translate(item.label, "bn") + translate(item.action, "bn"), /[A-Za-z]{3,}/, item.label);
+  }
+});
+
+test("a metric strip is one card whose figures link to their pages", () => {
+  const html = render(h(MetricStrip, { title: "Marketplace", metrics: [
+    { label: "Live listings", value: "12", to: "/admin/listings?tab=active" },
+    { label: "All orders", value: "40" },
+  ] }));
+  assert.equal(html.match(/<section/g)?.length, 1);
+  assert.match(html, /href="\/admin\/listings\?tab=active"/);
+  assert.match(html, /40/);
+});
+
+test("district agents: one active agent per district, invited agents shown as waiting", () => {
+  assert.deepEqual(agentState({ is_active: true, awaiting_sign_in: true }).label, "Waiting for first sign-in");
+  assert.deepEqual(agentState({ is_active: true, awaiting_sign_in: false }).label, "Active");
+  assert.deepEqual(agentState({ is_active: false, awaiting_sign_in: true }).label, "Paused");
+  const district = (id: number, active: boolean | null) => ({ district_id: id, name_en: `D${id}`, name_bn: `D${id}`, agent_id: null,
+    agent_name: null, agent_phone: null, agent_active: active, farmers: 0, pending_listings: 0, open_messages: 0 });
+  const all = [district(1, true), district(2, null), district(3, false), district(4, true)];
+  assert.deepEqual(moveTargets({ district_id: 1, is_active: true }, all).map((d) => d.district_id), [2, 3]);
+  // A paused agent may be parked in any other district: resuming is checked by the server.
+  assert.deepEqual(moveTargets({ district_id: 1, is_active: false }, all).map((d) => d.district_id), [2, 3, 4]);
+});
