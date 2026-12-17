@@ -1,9 +1,13 @@
-// /admin/orders — read-only order monitoring: parties, crop, amounts, payment arrangement and
-// state, delivery and the full history. Admins cannot edit an order here; status, payments
-// and refunds change only through their own flows.
+// /admin/orders — order and delivery monitoring: parties, crop, amounts, payment arrangement
+// and state, delivery and the full history. Admins cannot edit an order here; status, payments
+// and refunds change only through their own flows. The one intervention: stopping a delivery
+// that cannot be completed (audited; the order goes back to "confirmed").
 import { useCallback, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { AlertTriangle, Gavel } from "lucide-react";
+import { AlertTriangle, Gavel, OctagonX } from "lucide-react";
+import { toast } from "sonner";
+import { ActionDialog } from "../components/finance/ActionDialog";
+import { Button } from "../components/ui/button";
 import { useLanguage } from "../components/language-context";
 import { AdminFrame, DetailPanel, Fact, Pill, SearchBox, Section } from "../components/admin/AdminKit";
 import { Filters, PagedList } from "../components/finance/FinanceKit";
@@ -80,8 +84,9 @@ export function OrderRowItem({ order, onOpen }: { order: AdminOrderRow; onOpen: 
   );
 }
 
-function OrderDetailView({ order }: { order: AdminOrderDetail }) {
+function OrderDetailView({ order, onChange }: { order: AdminOrderDetail; onChange: (order: AdminOrderDetail) => void }) {
   const { t, language } = useLanguage();
+  const [stopping, setStopping] = useState(false);
   return (
     <>
       <div className="flex flex-wrap gap-1.5">
@@ -153,6 +158,33 @@ function OrderDetailView({ order }: { order: AdminOrderDetail }) {
           </ul>
         </Section>
       )}
+      {order.delivery_can_stop && (
+        <Section title="Delivery">
+          <div className="space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm">
+            <p>
+              {t("If this delivery cannot be completed (breakdown, unreachable buyer), stop it. The order goes back to confirmed: the buyer can book another driver or the order can be cancelled and refunded.")}
+            </p>
+            <Button type="button" size="sm" variant="destructive" onClick={() => setStopping(true)}>
+              <OctagonX aria-hidden />
+              {t("Stop this delivery")}
+            </Button>
+          </div>
+          <ActionDialog
+            open={stopping}
+            title="Stop this delivery?"
+            description={`${order.driver_name ?? ""} · ${order.farmer_name} → ${order.buyer_name}`}
+            submitLabel="Stop delivery"
+            destructive
+            fields={[{ name: "reason", label: "Reason (shown to the buyer, farmer and driver, and kept in the audit trail)", kind: "textarea", min: 3 }]}
+            onClose={() => setStopping(false)}
+            onSubmit={async (values) => {
+              onChange(await adminApi.stopDelivery(order.order_id, values.reason));
+              setStopping(false);
+              toast.success(t("Delivery stopped. Everyone involved has been told."));
+            }}
+          />
+        </Section>
+      )}
       <Section title="History">
         <ol className="space-y-2 border-l pl-4 text-sm">
           {order.timeline.map((e, i) => (
@@ -166,7 +198,7 @@ function OrderDetailView({ order }: { order: AdminOrderDetail }) {
         </ol>
       </Section>
       <p className="text-xs text-muted-foreground">
-        {t("Orders are read-only here. Payments, refunds and delivery change only through their own steps.")}
+        {t("Orders are read-only here, except stopping a delivery that cannot be completed. Payments and refunds change only through their own steps.")}
       </p>
     </>
   );
@@ -197,7 +229,7 @@ export function AdminOrdersPage() {
   };
 
   return (
-    <AdminFrame title="Orders" description="Monitor every order, its payment arrangement and its delivery. Read-only.">
+    <AdminFrame title="Orders and deliveries" description="Monitor every order, its payment arrangement and its delivery.">
       <PagedList
         resource={list}
         onPage={setPage}
@@ -224,7 +256,7 @@ export function AdminOrdersPage() {
         ) : detail.state.status === "error" ? (
           <ErrorState message={detail.state.error.message} onRetry={detail.reload} />
         ) : (
-          <OrderDetailView order={detail.state.data} />
+          <OrderDetailView order={detail.state.data} onChange={detail.setData} />
         )}
       </DetailPanel>
     </AdminFrame>

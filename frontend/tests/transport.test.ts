@@ -353,3 +353,60 @@ test("the driver dashboard shows database counts, earnings and what blocks work"
   assert.match(summary, /৳2,800/);
   assert.match(render(h(DemoDriverNotice)), /Delivery work is live only/);
 });
+
+// ---------------------------------------------------------------------------
+// Proof of handover (migration 014) and the driver's next step
+// ---------------------------------------------------------------------------
+const stages = await import("../src/lib/delivery-stages.ts");
+
+test("the driver's next step is always one named action, never a skipped one", () => {
+  assert.equal(stages.nextDriverStep("assigned", 0), "Start delivery");
+  assert.equal(stages.nextDriverStep("in_progress", 0), "I have arrived at the pickup");
+  assert.equal(stages.nextDriverStep("in_progress", 10), "Harvest picked up");
+  assert.equal(stages.nextDriverStep("in_progress", 25), "Heading to the buyer");
+  assert.equal(stages.nextDriverStep("in_progress", 75), "Mark as delivered");
+  assert.equal(stages.nextDriverStep("in_progress", 100), null);
+  for (const done of ["completed", "cancelled", "open"]) assert.equal(stages.nextDriverStep(done, 100), null, done);
+});
+
+test("handover codes and release reasons are checked before they are sent", () => {
+  assert.deepEqual(fmt.validateHandoverCode(" 123 456 "), { ok: true, value: "123456" });
+  for (const bad of ["", "12345", "1234567", "abcdef"]) assert.equal(fmt.validateHandoverCode(bad).ok, false, bad);
+  assert.deepEqual(fmt.validateCancelTransport("  "), { ok: true, value: null });
+  assert.equal(fmt.validateCancelTransport("  ", true).ok, false);
+  assert.equal(fmt.validateCancelTransport("ok", true).ok, false);
+  assert.deepEqual(fmt.validateCancelTransport("Truck broke down", true), { ok: true, value: "Truck broke down" });
+  for (const method of Object.values(fmt.HANDOVER_METHODS)) assert.doesNotMatch(translate(method, "bn"), /[A-Za-z]/, method);
+});
+
+test("only the buyer sees the handover code, and can confirm receipt after pickup", () => {
+  const handover = { required: true, confirmed_at: null, method: null, code: "482913", attempts_left: 5, can_buyer_confirm: true };
+  const buyerView = { ...inProgress, my_relation: "buyer" as const, assigned_to_me: false, handover, permissions: { ...noPermissions, can_confirm_receipt: true } };
+  const html = render(h(DeliveryActions, { job: buyerView, onChange: noop }));
+  assert.match(html, /482913/);
+  assert.match(html, /Your handover code/);
+  assert.ok(buttons(html).includes("I received the harvest"), buttons(html).join(" | "));
+
+  // The driver's copy never carries the code (the server sends null), and at 75% asks for it.
+  const atDoor = { ...inProgress, progress_pct: 75, handover: { ...handover, code: null, can_buyer_confirm: false },
+    permissions: { ...noPermissions, can_update_progress: true, next_progress_pct: 100 as const } };
+  const driverHtml = render(h(DeliveryActions, { job: atDoor, onChange: noop }));
+  assert.doesNotMatch(driverHtml, /482913/);
+  assert.match(driverHtml, /Your next step/);
+  assert.match(driverHtml, /Buyer&#x27;s handover code|Buyer's handover code/);
+  assert.ok(buttons(driverHtml).some((label) => label.includes("Mark as delivered")), buttons(driverHtml).join(" | "));
+
+  // Once proven, everyone sees how, and nobody is asked again.
+  const done = { ...atDoor, handover: { ...handover, code: null, confirmed_at: "2026-12-16T08:00:00Z", method: "buyer" as const, can_buyer_confirm: false } };
+  const doneHtml = render(h(DeliveryActions, { job: done, onChange: noop }));
+  assert.match(doneHtml, /Handover confirmed/);
+  assert.doesNotMatch(doneHtml, /Buyer&#x27;s handover code|Buyer's handover code/);
+});
+
+test("a driver may release a started delivery only with a reason, before pickup", () => {
+  const started = { ...inProgress, progress_pct: 10, permissions: { ...noPermissions, can_cancel: true, cancel_needs_reason: true } };
+  // The form opens on a click (a reason is then required: validateCancelTransport(reason, true)).
+  assert.ok(buttons(render(h(DeliveryActions, { job: started, onChange: noop }))).includes("Release this delivery"));
+  const pickedUp = { ...inProgress, permissions: { ...noPermissions, can_cancel: false } };
+  assert.ok(!buttons(render(h(DeliveryActions, { job: pickedUp, onChange: noop }))).some((b) => /Release/.test(b)));
+});

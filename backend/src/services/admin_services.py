@@ -32,6 +32,7 @@ from src.models.models import (
     CodCollection,
     CommunityBadge,
     Crop,
+    DeliveryHandover,
     DeliveryProgress,
     Dispute,
     District,
@@ -63,6 +64,8 @@ from src.schemas.admin import (
     AdminUserDetail,
     AdminUserRow,
     AuditOut,
+    AgentRow,
+    AttentionOut,
     CoverageOut,
     DashboardOut,
     DayPoint,
@@ -107,6 +110,10 @@ E_DRIVER_REASON = "Give a reason (at least 3 characters) for this decision."
 E_DRIVER_VEHICLE = "The driver has not added their vehicle type and registration number yet."
 E_AGENT = "This district agent was not found."
 E_AGENT_SAME = "The agent is already {state}."
+E_AGENT_DISTRICT_BUSY = ("{district} already has an active district agent. Pause that agent first, or move "
+                         "this agent to a district without one.")
+E_AGENT_SAME_DISTRICT = "The agent already works in this district."
+E_AGENT_DISTRICT = "Choose a valid district."
 E_LISTING = "This listing was not found."
 E_TAKEDOWN = "Only a live listing can be taken down."
 E_ORDER = "This order was not found."
@@ -334,6 +341,55 @@ def dashboard(db: Session) -> DashboardOut:
         orders_daily=_days(db, Order.confirmed_at, amount=Order.total_amount),
         payments_daily=payments_daily, payment_methods=methods, listing_decisions=listing_decisions,
         delivery_outcomes=[NamedCount(name=value_of(s), count=int(n)) for s, n in jobs],
+        refunds_pending=_refunds_pending(db, ready),
+        deliveries_need_help=_deliveries_need_help(db, ready),
+        agents_awaiting_sign_in=_count(db, select(DistrictAgent.agent_id).where(DistrictAgent.firebase_uid.is_(None))),
+    )
+
+
+REFUNDS_WAITING = ("requested", "approved", "processing", "failed")
+
+
+def _refunds_pending(db: Session, ready: bool) -> int:
+    if not ready:
+        return 0
+    return _count(db, select(Refund.refund_id).where(Refund.status.in_(REFUNDS_WAITING)))
+
+
+def _deliveries_need_help(db: Session, ready: bool) -> int:
+    """Deliveries stuck on a locked code: the handover code (014) or the COD code (009)."""
+    from src.services.finance_common import MAX_CODE_ATTEMPTS
+    from src.services.handover_services import handover_ready
+
+    count = 0
+    if handover_ready(db):
+        count += _count(db, select(DeliveryHandover.job_id)
+                        .join(TransportJob, TransportJob.job_id == DeliveryHandover.job_id)
+                        .where(DeliveryHandover.confirmed_at.is_(None),
+                               DeliveryHandover.failed_attempts >= MAX_CODE_ATTEMPTS,
+                               TransportJob.status.in_(ACTIVE_JOBS)))
+    if ready:
+        count += _count(db, select(CodCollection.collection_id).where(
+            CodCollection.status == "pending", CodCollection.code_attempts >= MAX_CODE_ATTEMPTS))
+    return count
+
+
+def attention(db: Session) -> AttentionOut:
+    """What waits for an admin, counted cheaply (the menu polls this)."""
+    ready = payments_ready(db)
+    districts_total = _count(db, select(District.district_id))
+    covered = _count(db, select(DistrictAgent.district_id).where(DistrictAgent.is_active.is_(True)).distinct())
+    withdrawals = (_count(db, select(PayoutRequest.payout_id).where(PayoutRequest.status.in_(("requested", "approved"))))
+                   if ready else 0)
+    return AttentionOut(
+        listings_pending=_count(db, select(Listing.listing_id).where(Listing.status == ListingStatus.PENDING_REVIEW)),
+        drivers_pending=_count(db, select(DriverProfile.user_id).where(DriverProfile.verification_status == "pending")),
+        disputes_open=_count(db, select(Dispute.dispute_id).where(Dispute.status.in_(OPEN_DISPUTES))),
+        reviews_reported=_count(db, select(ReviewReport.report_id).where(ReviewReport.status == "open")),
+        withdrawals_pending=withdrawals,
+        refunds_pending=_refunds_pending(db, ready),
+        deliveries_need_help=_deliveries_need_help(db, ready),
+        districts_without_agent=max(0, districts_total - covered),
     )
 
 
@@ -648,24 +704,55 @@ def coverage(db: Session) -> CoverageOut:
         .where(UserModel.role == UserRole.FARMER).group_by(Upazila.district_id)).all())
     messages = dict(db.execute(select(FarmerMessage.district_id, func.count())
                                .where(FarmerMessage.status != "resolved").group_by(FarmerMessage.district_id)).all())
-    rows = db.execute(
-        select(District.district_id, District.name_en, District.name_bn, DistrictAgent.agent_id,
-               DistrictAgent.name.label("agent_name"), DistrictAgent.phone_number, DistrictAgent.is_active)
-        .outerjoin(DistrictAgent, DistrictAgent.district_id == District.district_id)
-        .order_by(District.name_en)
+    places = db.execute(select(District.district_id, District.name_en, District.name_bn)
+                        .order_by(District.name_en)).all()
+    names = {p.district_id: p for p in places}
+    agents = db.execute(
+        select(DistrictAgent.agent_id, DistrictAgent.name, DistrictAgent.phone_number, DistrictAgent.district_id,
+               DistrictAgent.is_active, DistrictAgent.firebase_uid, DistrictAgent.created_at)
+        .order_by(DistrictAgent.created_at.desc(), DistrictAgent.agent_id)
     ).all()
-    districts = [DistrictCoverage(
-        district_id=r.district_id, name_en=r.name_en, name_bn=r.name_bn, agent_id=r.agent_id,
-        agent_name=r.agent_name, agent_phone=r.phone_number, agent_active=r.is_active,
-        farmers=int(farmers.get(r.district_id, 0)), pending_listings=int(pending.get(r.district_id, 0)),
-        open_messages=int(messages.get(r.district_id, 0))) for r in rows]
+    # Since migration 014 a district can keep former (paused) agents: show its active agent,
+    # otherwise its newest one.
+    shown: dict[int, Any] = {}
+    for agent in agents:
+        current = shown.get(agent.district_id)
+        if current is None or (agent.is_active and not current.is_active):
+            shown[agent.district_id] = agent
+    districts = []
+    for p in places:
+        a = shown.get(p.district_id)
+        districts.append(DistrictCoverage(
+            district_id=p.district_id, name_en=p.name_en, name_bn=p.name_bn,
+            agent_id=a.agent_id if a else None, agent_name=a.name if a else None,
+            agent_phone=a.phone_number if a else None, agent_active=bool(a.is_active) if a else None,
+            agent_awaiting_sign_in=(a.firebase_uid is None) if a else None,
+            farmers=int(farmers.get(p.district_id, 0)), pending_listings=int(pending.get(p.district_id, 0)),
+            open_messages=int(messages.get(p.district_id, 0))))
     uncovered = [d for d in districts if not d.agent_active]
+    rows = [AgentRow(
+        agent_id=a.agent_id, name=a.name, phone_number=a.phone_number, district_id=a.district_id,
+        district_en=names[a.district_id].name_en if a.district_id in names else "",
+        district_bn=names[a.district_id].name_bn if a.district_id in names else "",
+        is_active=bool(a.is_active), awaiting_sign_in=a.firebase_uid is None, created_at=a.created_at,
+    ) for a in agents]
     return CoverageOut(
-        districts=districts, agents_total=sum(1 for d in districts if d.agent_id is not None),
-        agents_active=sum(1 for d in districts if d.agent_active),
+        districts=districts, agents_total=len(rows), agents_active=sum(1 for a in rows if a.is_active),
         districts_without_agent=len(uncovered),
         pending_without_agent=sum(d.pending_listings for d in uncovered),
+        agents=rows, agents_awaiting_sign_in=sum(1 for a in rows if a.awaiting_sign_in),
     )
+
+
+def _other_active_agent(db: Session, district_id: int, agent_id: UUID) -> bool:
+    return db.execute(select(DistrictAgent.agent_id).where(
+        DistrictAgent.district_id == district_id, DistrictAgent.is_active.is_(True),
+        DistrictAgent.agent_id != agent_id)).first() is not None
+
+
+def _district_label(db: Session, district_id: int) -> str:
+    name = db.execute(select(District.name_en).where(District.district_id == district_id)).scalar_one_or_none()
+    return name or "This district"
 
 
 def set_agent_active(db: Session, me: UserModel, agent_id: UUID, active: bool, reason: str) -> CoverageOut:
@@ -676,10 +763,38 @@ def set_agent_active(db: Session, me: UserModel, agent_id: UUID, active: bool, r
             raise not_found(E_AGENT)
         if bool(agent.is_active) == active:
             raise conflict(E_AGENT_SAME.format(state="active" if active else "inactive"))
+        if active and _other_active_agent(db, agent.district_id, agent.agent_id):
+            raise conflict(E_AGENT_DISTRICT_BUSY.format(district=_district_label(db, agent.district_id)))
         agent.is_active = active
         audit(db, me.user_id, "agent.activate" if active else "agent.deactivate", "district_agent", agent_id,
               {"reason": reason, "district_id": agent.district_id, "previous": {"is_active": not active},
                "new": {"is_active": active}})
+    return coverage(db)
+
+
+def move_agent(db: Session, me: UserModel, agent_id: UUID, district_id: int, reason: str) -> CoverageOut:
+    """Give an agent another district (audited). An active agent needs a district without an
+    active agent; before migration 014 the district must have no agent at all."""
+    from src.services.agent_provisioning import invites_supported
+
+    one_per_district = not invites_supported(db)
+    with write_transaction(db):
+        agent = db.execute(select(DistrictAgent).where(DistrictAgent.agent_id == agent_id).with_for_update()
+                           ).scalar_one_or_none()
+        if agent is None:
+            raise not_found(E_AGENT)
+        if db.get(District, district_id) is None:
+            raise invalid(E_AGENT_DISTRICT)
+        if agent.district_id == district_id:
+            raise conflict(E_AGENT_SAME_DISTRICT)
+        busy = (db.execute(select(DistrictAgent.agent_id).where(DistrictAgent.district_id == district_id)).first()
+                if one_per_district or agent.is_active else None)
+        if busy is not None and (one_per_district or _other_active_agent(db, district_id, agent.agent_id)):
+            raise conflict(E_AGENT_DISTRICT_BUSY.format(district=_district_label(db, district_id)))
+        previous = agent.district_id
+        agent.district_id = district_id
+        audit(db, me.user_id, "agent.move", "district_agent", agent_id,
+              {"reason": reason, "previous": {"district_id": previous}, "new": {"district_id": district_id}})
     return coverage(db)
 
 
@@ -811,6 +926,7 @@ def _orders_stmt():
         select(*_order_columns(), Listing.selling_unit.label("unit"), crop_en, crop_bn,
                farmer.full_name.label("farmer_name"), buyer.full_name.label("buyer_name"),
                job.c.driver_id, driver.full_name.label("driver_name"), job.c.status.label("delivery_status"),
+               job.c.job_id.label("delivery_job_id"),
                disputes.label("disputes_open"))
         .join(farmer, farmer.user_id == Order.farmer_id).join(buyer, buyer.user_id == Order.buyer_id))
     stmt = stmt.outerjoin(job, job.c.order_id == Order.order_id).outerjoin(driver, driver.user_id == job.c.driver_id)
@@ -889,8 +1005,13 @@ def _timeline(db: Session, order: Any, payments: list[Any], disputes: list[Dispu
         for p in db.execute(select(DeliveryProgress.reported_at, DeliveryProgress.progress_pct, DeliveryProgress.note)
                             .where(DeliveryProgress.job_id == j.job_id)).all():
             if p.reported_at:
-                events.append(TimelineEvent(at=p.reported_at, kind="delivery", label=f"Delivery {p.progress_pct}%",
+                events.append(TimelineEvent(at=p.reported_at, kind="delivery",
+                                            label=_MILESTONE_LABELS.get(p.progress_pct, f"Delivery {p.progress_pct}%"),
                                             detail=p.note))
+        handover = _handover_of(db, j.job_id)
+        if handover is not None and handover.confirmed_at:
+            events.append(TimelineEvent(at=handover.confirmed_at, kind="delivery", label="Handover confirmed",
+                                        detail=_HANDOVER_METHODS.get(handover.method)))
     if payments_ready(db):
         for r in db.execute(select(Refund.created_at, Refund.status, Refund.amount, Refund.completed_at)
                             .where(Refund.order_id == order.order_id)).all():
@@ -909,6 +1030,25 @@ def _timeline(db: Session, order: Any, payments: list[Any], disputes: list[Dispu
     if order.completed_at:
         events.append(TimelineEvent(at=order.completed_at, kind="order", label="Order completed"))
     return sorted(events, key=lambda e: e.at)
+
+
+_MILESTONE_LABELS = {0: "Driver assigned (milestone)", 10: "Arrived at pickup", 25: "Harvest picked up",
+                     50: "Heading to buyer", 75: "Arrived at destination", 100: "Delivered"}
+_HANDOVER_METHODS = {"code": "Driver entered the buyer's handover code", "buyer": "Buyer confirmed receipt in the app",
+                     "cash": "Cash on delivery collected with the buyer's code"}
+
+
+def no_delivery_to_stop():
+    return conflict("This order has no delivery with an assigned driver to stop.")
+
+
+def _handover_of(db: Session, job_id: UUID) -> Any:
+    from src.services.handover_services import handover_ready
+
+    if not handover_ready(db):
+        return None
+    return db.execute(select(DeliveryHandover.confirmed_at, DeliveryHandover.method)
+                      .where(DeliveryHandover.job_id == job_id)).one_or_none()
 
 
 def order_detail(db: Session, order_id: UUID) -> AdminOrderDetail:
@@ -931,6 +1071,8 @@ def order_detail(db: Session, order_id: UUID) -> AdminOrderDetail:
                                    provider_trx_id=p.provider_trx_id, paid_at=p.paid_at, created_at=p.created_at)
                   for p in payments],
         timeline=_timeline(db, r, payments, disputes), disputes=disputes,
+        delivery_job_id=r.delivery_job_id,
+        delivery_can_stop=value_of(r.delivery_status) in ("assigned", "in_progress") if r.delivery_status else False,
     )
 
 

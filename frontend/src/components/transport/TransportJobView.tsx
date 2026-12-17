@@ -71,7 +71,7 @@ export function TransportJobView({ job, onChange }: { job: TransportJobDetail; o
           <section role="note" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm">
             <h2 className="font-semibold text-destructive">{t("Transport cancelled")}</h2>
             <dl className="mt-2 grid gap-3 sm:grid-cols-3">
-              <Detail label="Cancelled by">{cancellation.cancelled_by ? t(cancellation.cancelled_by === "driver" ? "Driver" : cancellation.cancelled_by === "buyer" ? "Buyer" : "Farmer") : "—"}</Detail>
+              <Detail label="Cancelled by">{cancellation.cancelled_by ? t(cancellation.cancelled_by === "support" ? "Biponi support" : cancellation.cancelled_by === "driver" ? "Driver" : cancellation.cancelled_by === "buyer" ? "Buyer" : "Farmer") : "—"}</Detail>
               <Detail label="Cancelled on">{cancellation.cancelled_at ? t(formatDateTime(cancellation.cancelled_at)) : "—"}</Detail>
               <Detail label="Reason">{cancellation.reason ?? "—"}</Detail>
             </dl>

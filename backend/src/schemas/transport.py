@@ -210,6 +210,9 @@ class ProgressIn(_TIn):
     lat: float | None = Field(default=None, allow_inf_nan=False)
     lng: float | None = Field(default=None, allow_inf_nan=False)
     note: str | None = Field(default=None, max_length=MAX_PROGRESS_NOTE * 2)
+    # Migration 014: "Delivered" (100) needs the buyer's 6-digit handover code, unless the buyer
+    # already confirmed receipt in the app or cash on delivery was collected with their COD code.
+    handover_code: str | None = Field(default=None, pattern=r"^[0-9]{6}$")
 
     @field_validator("note")
     @classmethod
@@ -328,16 +331,28 @@ class OrderBrief(_TOut):
 
 class TransportCancellation(_TOut):
     cancelled_at: datetime | None = None
-    cancelled_by: Literal["buyer", "farmer", "driver"] | None = None
+    cancelled_by: Literal["buyer", "farmer", "driver", "support"] | None = None  # support: a Biponi admin
     reason: str | None = None
 
 
 class JobPermissions(_TOut):
     can_offer: bool = False       # driver: send a first offer (no open offer of theirs)
-    can_cancel: bool = False      # requester (open/assigned) or assigned driver (assigned)
+    can_cancel: bool = False      # requester (open/assigned) or assigned driver (until pickup)
     can_start: bool = False       # assigned driver
     can_update_progress: bool = False
     next_progress_pct: NextProgressPct | None = None
+    can_confirm_receipt: bool = False  # buyer, once the harvest is picked up (migration 014)
+    cancel_needs_reason: bool = False  # the driver releases a delivery they already started
+
+
+class HandoverOut(_TOut):
+    """Proof of handover (migration 014). `code` is shown to the buyer only."""
+    required: bool = True
+    confirmed_at: datetime | None = None
+    method: Literal["code", "buyer", "cash"] | None = None
+    code: str | None = None
+    attempts_left: int = 0
+    can_buyer_confirm: bool = False
 
 
 class TransportJobOut(_TOut):
@@ -372,6 +387,7 @@ class TransportJobDetail(TransportJobOut):
     progress: list[ProgressOut] = Field(default_factory=list)
     map: DeliveryMapOut
     permissions: JobPermissions
+    handover: HandoverOut | None = None
 
 
 class DriverLocationOut(LatLng):

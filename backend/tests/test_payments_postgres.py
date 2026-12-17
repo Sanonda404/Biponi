@@ -39,6 +39,7 @@ from tests.test_transport_postgres import (
     F,
     call,
     day,
+    handover,
     latest_offer_id,
     offer,
     order_status,
@@ -183,7 +184,8 @@ def drive_to(client, job, last):
     for pct in (10, 25, 50, 75, 100):
         if pct > last:
             return
-        response = call(client, "POST", f"/api/transport/jobs/{job}/progress", D, json={"progress_pct": pct})
+        body = {"progress_pct": pct, **(handover(client, job) if pct == 100 else {})}
+        response = call(client, "POST", f"/api/transport/jobs/{job}/progress", D, json=body)
         assert response.status_code in (200, 201), (pct, response.text)
 
 

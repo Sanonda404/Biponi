@@ -57,7 +57,12 @@ INSERT INTO buyer_profiles (user_id, business_name, buyer_type, delivery_address
 
 @pytest.fixture
 def api(pg_engine, pg_client_factory):
-    build_database(pg_engine, SEED)
+    return make_api(pg_engine, pg_client_factory)
+
+
+def make_api(pg_engine, pg_client_factory, **build_options):
+    """The seeded database with the Bogura and Dhaka agents (build_options: see build_database)."""
+    build_database(pg_engine, SEED, **build_options)
     with pg_engine.begin() as conn:  # firebase_uid (001) and upazila_id (007) arrive after the seed
         conn.execute(text(
             "UPDATE users SET"

@@ -823,6 +823,30 @@ class DeliveryProgress(Base):
     job: Mapped["TransportJob"] = relationship(foreign_keys="DeliveryProgress.job_id", lazy="raise", back_populates="delivery_progress")
 
 
+class DeliveryHandover(Base):
+    """Migration 014: proof that the buyer received the goods. The buyer's 6-digit code is made
+    when a driver is assigned; "Delivered" needs the code, the buyer's own confirmation in the
+    app, or the cash-on-delivery collection (which checks the buyer's COD code)."""
+    __tablename__ = "delivery_handovers"
+
+    __table_args__ = (
+        CheckConstraint("code ~ '^[0-9]{6}$'", name="ck_delivery_handovers_code"),
+        CheckConstraint("failed_attempts BETWEEN 0 AND 100", name="ck_delivery_handovers_attempts"),
+        CheckConstraint("method IS NULL OR method IN ('code', 'buyer', 'cash')", name="ck_delivery_handovers_method"),
+        CheckConstraint("(confirmed_at IS NULL) = (method IS NULL)", name="ck_delivery_handovers_confirmed"),
+    )
+
+    job_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("transport_jobs.job_id", ondelete="CASCADE"), primary_key=True)
+    code: Mapped[str] = mapped_column(String(6), nullable=False)
+    failed_attempts: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default=text("0"), default=0)
+    confirmed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    confirmed_by: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="SET NULL"))
+    method: Mapped[Optional[str]] = mapped_column(String(12))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
 class TransportOffer(Base):
     """Migration 004: one fare offer or counteroffer in the negotiation between a transport
     job's requester and one driver. Kept apart from the crop `offers` table on purpose."""

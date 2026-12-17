@@ -107,6 +107,19 @@ export function stageFraction(id: StageId | null): number {
   return index / (DELIVERY_STAGES.length - 1);
 }
 
+/**
+ * The assigned driver's next action for a delivery in a list (the job page has the button).
+ * Milestones follow the backend order; "Arrived at pickup" (10) is assumed available, as on
+ * every database since migration 008.
+ */
+export function nextDriverStep(status: JobStatus | string, pct: number | null | undefined): string | null {
+  if (status === "assigned") return "Start delivery";
+  if (status !== "in_progress") return null;
+  const reached = pct ?? 0;
+  const next = ([10, 25, 50, 75, 100] as const).find((step) => step > reached);
+  return next === undefined ? null : DRIVER_ACTIONS[next];
+}
+
 /** The driver's button for the next milestone, in words that match what they just did. */
 export const DRIVER_ACTIONS: Record<NextProgressPct, string> = {
   10: "I have arrived at the pickup",

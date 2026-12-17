@@ -93,6 +93,10 @@ class DashboardOut(_Out):
     driver_fees_collected: Decimal = Decimal("0")
     driver_fees_agreed: Decimal = Decimal("0")
     agent_reviews_30d: int = 0
+    # Work waiting for an admin (14 Dec redesign of the dashboard).
+    refunds_pending: int = 0           # requested, approved, processing or failed refunds
+    deliveries_need_help: int = 0      # handover or COD code locked after wrong codes
+    agents_awaiting_sign_in: int = 0   # invited agents who have not signed in yet
     # Charts, last 30 days (Bangladesh calendar days), from the rows themselves.
     registrations: list[DayPoint]
     orders_daily: list[DayPoint]
@@ -100,6 +104,18 @@ class DashboardOut(_Out):
     payment_methods: list[NamedCount]
     listing_decisions: list[NamedCount]
     delivery_outcomes: list[NamedCount]
+
+
+class AttentionOut(_Out):
+    """Counts of admin work waiting, for the admin menu's badges (cheap to poll)."""
+    listings_pending: int
+    drivers_pending: int
+    disputes_open: int
+    reviews_reported: int
+    withdrawals_pending: int
+    refunds_pending: int
+    deliveries_need_help: int
+    districts_without_agent: int
 
 
 # ---------------------------------------------------------------------------
@@ -210,9 +226,23 @@ class DistrictCoverage(_Out):
     agent_name: str | None = None
     agent_phone: str | None = None
     agent_active: bool | None = None
+    agent_awaiting_sign_in: bool | None = None
     farmers: int
     pending_listings: int
     open_messages: int
+
+
+class AgentRow(_Out):
+    """One district agent (current or former) for the admin's agent list."""
+    agent_id: UUID
+    name: str
+    phone_number: str
+    district_id: int
+    district_en: str
+    district_bn: str
+    is_active: bool
+    awaiting_sign_in: bool
+    created_at: datetime
 
 
 class CoverageOut(_Out):
@@ -221,10 +251,19 @@ class CoverageOut(_Out):
     agents_active: int
     districts_without_agent: int
     pending_without_agent: int
+    # Every agent row, newest first: paused and replaced agents stay listed so they can be
+    # resumed or moved (migration 014).
+    agents: list[AgentRow] = []
+    agents_awaiting_sign_in: int = 0
 
 
 class AgentActiveIn(ReasonField):
     active: bool
+
+
+class AgentDistrictIn(ReasonField):
+    """Move an agent to another district (migration 014)."""
+    district_id: int = Field(ge=1)
 
 
 class AgentCreateIn(BaseModel):
@@ -326,6 +365,9 @@ class AdminOrderDetail(AdminOrderRow):
     payments: list[AdminPaymentLine]
     timeline: list[TimelineEvent]
     disputes: list["DisputeOut"]
+    # The order's current delivery, and whether Biponi support can stop it (migration 014 work).
+    delivery_job_id: UUID | None = None
+    delivery_can_stop: bool = False
 
 
 # ---------------------------------------------------------------------------

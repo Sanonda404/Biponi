@@ -12,6 +12,7 @@ import { Link, Outlet, useLocation, useNavigate, useNavigationType } from "react
 import {
   Loader2,
   LogOut,
+  Menu,
   Monitor,
   Moon,
   PanelLeftClose,
@@ -30,12 +31,14 @@ import { useLiveResource } from "../../hooks/use-live-resource";
 import { DESKTOP_QUERY, useMediaQuery } from "../../hooks/use-media-query";
 import { useOptionalMarket } from "../guard/market-context";
 import { tradeApi } from "../../lib/trade-api";
+import { adminApi } from "../../lib/admin-api";
 import { badgeCount } from "../../lib/trade-format";
 import { THEME_CHOICES, type ThemeChoice } from "../../lib/theme";
 import {
   activeItem,
   bottomItems,
   matchesRoute,
+  menuBadge,
   navFor,
   type NavItem,
   type RoleNav,
@@ -45,6 +48,7 @@ import { ShellContext, type ListingCreatedListener } from "../../lib/shell-conte
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "../ui/sheet";
 import { NotificationBell } from "../transport/NotificationBell";
 import { CreateListingModal } from "../farmer/listings/CreateListingModal";
 import { BottomSheet } from "../kit/BottomSheet";
@@ -91,6 +95,14 @@ export function AppShell({ children }: { children: ReactNode }) {
     summary.state.status === "success"
       ? badgeCount(summary.state.data.offers_awaiting_me + summary.state.data.unread_messages)
       : null;
+  // Admins: counts of work waiting, for the menu's badges (one cheap request a minute).
+  const attention = useLiveResource(
+    nav?.role === "admin" ? "admin-attention" : null,
+    (signal) => adminApi.attention(signal),
+    { pollMs: 60_000 },
+  );
+  const counts = attention.state.status === "success" ? attention.state.data : null;
+  const badgeFor = useCallback((item: NavItem) => menuBadge(item, waiting, counts), [waiting, counts]);
 
   const market = useOptionalMarket();
   const [collapsed, setCollapsed] = useState(readCollapsed);
@@ -139,7 +151,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             active={active}
             collapsed={collapsed}
             onToggle={toggleCollapsed}
-            waiting={waiting}
+            badgeFor={badgeFor}
             onAction={runAction}
           />
         )}
@@ -148,6 +160,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             nav={nav}
             currentSection={currentSection}
             onAction={runAction}
+            menu={nav && nav.bottom.length === 0 ? <MobileMenu nav={nav} active={active} badgeFor={badgeFor} /> : null}
           />
           {market?.demoMode && <DemoBar />}
           <main id="main" tabIndex={-1} className="flex-1 pb-20 focus:outline-none lg:pb-0">
@@ -216,6 +229,118 @@ function CountBadge({ value, active = false, className }: { value: string; activ
   );
 }
 
+type BadgeFor = (item: NavItem) => string | null;
+
+/** The menu's groups and entries (desktop sidebar and the admin's phone/tablet menu). */
+function NavGroups({
+  nav,
+  active,
+  collapsed = false,
+  badgeFor,
+  onNavigate,
+}: {
+  nav: RoleNav;
+  active: string | null;
+  collapsed?: boolean;
+  badgeFor: BadgeFor;
+  onNavigate?: () => void;
+}) {
+  const { t } = useLanguage();
+  const dense = Boolean(nav.dense);
+  return (
+    <>
+      {nav.groups.map((group) => (
+        <div key={group.label} className={dense ? "space-y-0.5" : "space-y-1.5"}>
+          <p
+            className={cn(
+              "px-3 text-xs font-bold uppercase tracking-wider text-muted-foreground",
+              dense ? "pt-1" : "pt-2",
+              collapsed && "sr-only",
+            )}
+          >
+            {t(group.label)}
+          </p>
+          <ul className={dense ? "space-y-0.5" : "space-y-1.5"}>
+            {group.items.map((item) => {
+              const current = item.id === active;
+              const Icon = item.icon;
+              const badge = badgeFor(item);
+              return (
+                <li key={item.id}>
+                  <Link
+                    to={item.to}
+                    onClick={onNavigate}
+                    aria-current={current ? "page" : undefined}
+                    title={collapsed ? t(item.label) : undefined}
+                    className={cn(
+                      "relative flex items-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+                      dense
+                        ? "min-h-10 gap-3 px-3 py-2 text-sm font-semibold"
+                        : "min-h-12 gap-3.5 px-3.5 py-2.5 text-base font-semibold",
+                      collapsed && "justify-center px-0",
+                      current
+                        ? "bg-primary text-primary-foreground shadow-xs"
+                        : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                    )}
+                  >
+                    <Icon className={cn("shrink-0", dense ? "size-[18px]" : "size-5")} aria-hidden />
+                    <span className={cn("min-w-0 flex-1 truncate", collapsed && "sr-only")}>
+                      {t(item.label)}
+                    </span>
+                    {badge && (
+                      <CountBadge
+                        value={badge}
+                        active={current}
+                        className={cn(collapsed && "absolute right-1.5 top-1 min-w-5 px-1 text-[11px]")}
+                      />
+                    )}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** Phones and tablets, roles without a bottom bar (admins): the full menu in a side sheet. */
+function MobileMenu({ nav, active, badgeFor }: { nav: RoleNav; active: string | null; badgeFor: BadgeFor }) {
+  const { t } = useLanguage();
+  const [open, setOpen] = useState(false);
+  const waitingTotal = nav.groups
+    .flatMap((group) => group.items)
+    .some((item) => badgeFor(item) !== null);
+  return (
+    <>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="relative shrink-0 lg:hidden"
+        aria-label={t(nav.menuLabel)}
+        aria-expanded={open}
+        onClick={() => setOpen(true)}
+      >
+        <Menu className="size-5" />
+        {waitingTotal && <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-clay" aria-hidden />}
+      </Button>
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent side="left" className="w-[18rem] overflow-y-auto p-0">
+          <SheetHeader className="border-b px-4 py-3">
+            <SheetTitle>{t(nav.menuLabel)}</SheetTitle>
+            <SheetDescription className="sr-only">{t(nav.menuLabel)}</SheetDescription>
+          </SheetHeader>
+          <nav aria-label={t(nav.menuLabel)} className="space-y-3 px-3 py-3">
+            <NavGroups nav={nav} active={active} badgeFor={badgeFor} onNavigate={() => setOpen(false)} />
+          </nav>
+        </SheetContent>
+      </Sheet>
+    </>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Desktop sidebar: large, readable labels and strong active highlight
 // ---------------------------------------------------------------------------
@@ -224,14 +349,14 @@ function Sidebar({
   active,
   collapsed,
   onToggle,
-  waiting,
+  badgeFor,
   onAction,
 }: {
   nav: RoleNav;
   active: string | null;
   collapsed: boolean;
   onToggle: () => void;
-  waiting: string | null;
+  badgeFor: BadgeFor;
   onAction?: () => void;
 }) {
   const { t } = useLanguage();
@@ -263,53 +388,11 @@ function Sidebar({
         </div>
       )}
 
-      <nav aria-label={t(nav.menuLabel)} className="no-scrollbar flex-1 space-y-4 overflow-y-auto px-3 pb-4">
-        {nav.groups.map((group) => (
-          <div key={group.label} className="space-y-1.5">
-            <p
-              className={cn(
-                "px-3 pt-2 text-xs font-bold uppercase tracking-wider text-muted-foreground",
-                collapsed && "sr-only",
-              )}
-            >
-              {t(group.label)}
-            </p>
-            <ul className="space-y-1.5">
-              {group.items.map((item) => {
-                const current = item.id === active;
-                const Icon = item.icon;
-                return (
-                  <li key={item.id}>
-                    <Link
-                      to={item.to}
-                      aria-current={current ? "page" : undefined}
-                      title={collapsed ? t(item.label) : undefined}
-                      className={cn(
-                        "relative flex min-h-12 items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-base font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
-                        collapsed && "justify-center px-0",
-                        current
-                          ? "bg-primary text-primary-foreground shadow-xs"
-                          : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-                      )}
-                    >
-                      <Icon className="size-5 shrink-0" aria-hidden />
-                      <span className={cn("min-w-0 flex-1 truncate", collapsed && "sr-only")}>
-                        {t(item.label)}
-                      </span>
-                      {item.badge === "trade" && waiting && (
-                        <CountBadge
-                          value={waiting}
-                          active={current}
-                          className={cn(collapsed && "absolute right-1.5 top-1 min-w-5 px-1 text-[11px]")}
-                        />
-                      )}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
+      <nav
+        aria-label={t(nav.menuLabel)}
+        className={cn("no-scrollbar flex-1 overflow-y-auto px-3 pb-4", nav.dense ? "space-y-3" : "space-y-4")}
+      >
+        <NavGroups nav={nav} active={active} collapsed={collapsed} badgeFor={badgeFor} />
       </nav>
 
       <div className="border-t p-3">
@@ -388,10 +471,13 @@ function TopBar({
   nav,
   currentSection,
   onAction,
+  menu,
 }: {
   nav: RoleNav | null;
   currentSection: NavItem | null;
   onAction?: () => void;
+  /** The phone/tablet menu button for roles without a bottom bar. */
+  menu?: ReactNode;
 }) {
   const { t } = useLanguage();
   const subItems = currentSection?.subItems ?? [];
@@ -400,6 +486,7 @@ function TopBar({
   return (
     <header className="sticky top-0 z-30 border-b bg-background/95 pt-safe backdrop-blur-[6px]">
       <div className="flex h-14 items-center gap-3 px-4 sm:px-6 lg:h-16 lg:px-8">
+        {menu}
         <Brand compact className="lg:hidden" />
         {currentSection && (
           <p className="min-w-0 truncate font-display text-lg font-bold lg:hidden">

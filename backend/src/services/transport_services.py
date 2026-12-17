@@ -54,7 +54,7 @@ from src.schemas.transport import (
     TransportRequestIn,
     TransportSummaryOut,
 )
-from src.services import payment_hooks, tracking_services
+from src.services import handover_services, payment_hooks, tracking_services
 from src.services.finance_common import confirmation_fee_left
 from src.services.listing_services import area_coordinates
 from src.services.notification_services import notify
@@ -79,6 +79,10 @@ from src.services.transport_common import (
     E_JOB_EXISTS,
     E_JOB_NOT_CANCELLABLE,
     E_JOB_NOT_OPEN,
+    E_RELEASE_AFTER_PICKUP,
+    E_RELEASE_CASH,
+    E_RELEASE_REASON,
+    PICKED_UP_PCT,
     E_NOT_PROPOSER,
     E_OFFER_EXISTS,
     E_ORDER_IN_DELIVERY,
@@ -525,6 +529,7 @@ def accept_offer(db: Session, me: UserModel, offer_id: UUID) -> TransportJobDeta
             note=None, reported_at=func.clock_timestamp(),
         ))
         payment_hooks.driver_assigned(db, order_ids, offer.driver_id)  # COD amount now includes the fare
+        handover_code = handover_services.create_for_job(db, job.job_id)  # migration 014: proof of handover
 
         crop = crop_name(db, job.job_id)
         buyers, farmers = job_parties(db, job.job_id)
@@ -534,6 +539,10 @@ def accept_offer(db: Session, me: UserModel, offer_id: UUID) -> TransportJobDeta
         notify(db, [*buyers, *farmers], exclude=me.user_id, type=NotificationType.ORDER_UPDATE,
                title="Driver assigned", body=f"{crop}: {state.full_name} will deliver for {_taka(offer.fare)}.",
                ref_id=job.job_id)
+        if handover_code is not None:
+            notify(db, buyers, type=NotificationType.ORDER_UPDATE, title="Your delivery handover code",
+                   body=f"{crop}: give code {handover_code} to the driver only after you have received the harvest.",
+                   ref_id=job.job_id)
         notify(db, [d for d in others if d != offer.driver_id], type=NotificationType.ORDER_UPDATE,
                title="Transport request assigned to another driver", body=f"{crop}.", ref_id=job.job_id)
     return job_detail(db, me, located.job_id)
@@ -543,8 +552,11 @@ def accept_offer(db: Session, me: UserModel, offer_id: UUID) -> TransportJobDeta
 # cancellation
 # ---------------------------------------------------------------------------
 def cancel_job(db: Session, me: UserModel, job_id: UUID, body: CancelTransportIn) -> TransportJobDetail:
-    """The buyer (open or assigned) or the assigned driver (before starting) cancels.
-    The job stays as history; an assigned order goes back to `confirmed`."""
+    """The buyer (open or assigned) or the assigned driver cancels. The driver can release a
+    delivery until the harvest is picked up: before starting, or after starting with a reason
+    (a breakdown on the way). The job stays as history; the order goes back to `confirmed`, so
+    the buyer can request transport again (another driver). After pickup only Biponi support can
+    end a delivery (admin_services.fail_delivery)."""
     row = db.execute(
         select(TransportJob.requested_by, TransportJob.driver_id, TransportJob.status)
         .where(TransportJob.job_id == job_id)
@@ -566,6 +578,16 @@ def cancel_job(db: Session, me: UserModel, job_id: UUID, body: CancelTransportIn
         if status == TransportJobStatus.CANCELLED.value:
             return job_detail(db, me, job_id)  # idempotent: nothing changes
         allowed = ("open", "assigned") if is_requester else ("assigned",)
+        if is_driver and status == TransportJobStatus.IN_PROGRESS.value:
+            reached = db.execute(select(func.max(DeliveryProgress.progress_pct))
+                                 .where(DeliveryProgress.job_id == job_id)).scalar_one()
+            if reached is not None and reached >= PICKED_UP_PCT:
+                raise conflict(E_RELEASE_AFTER_PICKUP)
+            if not body.reason:
+                raise invalid(E_RELEASE_REASON)
+            if handover_services.cash_collected(db, order_ids):
+                raise conflict(E_RELEASE_CASH)
+            allowed = ("in_progress",)
         if status not in allowed:
             raise conflict(E_JOB_NOT_CANCELLABLE)
         done = db.execute(
@@ -585,7 +607,7 @@ def cancel_job(db: Session, me: UserModel, job_id: UUID, body: CancelTransportIn
             .returning(TransportOffer.driver_id)
             .execution_options(synchronize_session=False)
         ).scalars().all()
-        if status == TransportJobStatus.ASSIGNED.value:
+        if status in (TransportJobStatus.ASSIGNED.value, TransportJobStatus.IN_PROGRESS.value):
             db.execute(
                 update(Order).where(Order.order_id.in_(order_ids), Order.status == OrderStatus.AWAITING_DRIVER)
                 .values(status=OrderStatus.CONFIRMED).execution_options(synchronize_session=False)
@@ -627,3 +649,56 @@ def cancel_for_order(db: Session, order_id: UUID, actor: UUID, reason: str | Non
         ).scalars().all()
         notify(db, [job.driver_id, *waiting], type=NotificationType.ORDER_UPDATE, title="Transport cancelled",
                body=f"{crop_name(db, job.job_id)}: the order was cancelled.", ref_id=job.job_id)
+
+
+# ---------------------------------------------------------------------------
+# Biponi support ends a delivery that cannot be completed
+# ---------------------------------------------------------------------------
+E_NOT_ACTIVE_DELIVERY = "Only a delivery with an assigned driver (waiting to start or under way) can be stopped."
+E_FAIL_CASH = ("Cash on delivery was already collected for this order. Settle it through a dispute or the "
+               "cash reconciliation before stopping the delivery.")
+
+
+def fail_delivery(db: Session, admin: UserModel, job_id: UUID, reason: str) -> None:
+    """An administrator stops an assigned or started delivery that cannot be completed (the
+    driver broke down after pickup, the buyer could not be reached, ...). The job is kept as
+    cancelled history with the reason; the order goes back to `confirmed`, so the buyer can
+    request transport again (another driver) or the order can be cancelled and refunded through
+    the usual flows. Audited. Money already in escrow stays there (nothing is shared out)."""
+    from src.services.finance_common import audit
+
+    with write_transaction(db):
+        order_ids = lock_job_orders(db, job_id)
+        job = lock_job(db, job_id)
+        status = value(job.status)
+        if status not in (TransportJobStatus.ASSIGNED.value, TransportJobStatus.IN_PROGRESS.value):
+            raise conflict(E_NOT_ACTIVE_DELIVERY)
+        if handover_services.cash_collected(db, order_ids):
+            raise conflict(E_FAIL_CASH)
+        reached = db.execute(select(func.max(DeliveryProgress.progress_pct))
+                             .where(DeliveryProgress.job_id == job_id)).scalar_one()
+        done = db.execute(
+            update(TransportJob)
+            .where(TransportJob.job_id == job_id, TransportJob.status == job.status)
+            .values(status=TransportJobStatus.CANCELLED, cancelled_at=func.clock_timestamp(),
+                    cancelled_by=admin.user_id, cancellation_reason=reason)
+            .execution_options(synchronize_session=False)
+        )
+        if done.rowcount != 1:
+            raise conflict(E_NOT_ACTIVE_DELIVERY)
+        tracking_services.end_for_job(db, job_id, "cancelled")
+        db.execute(
+            update(Order)
+            .where(Order.order_id.in_(order_ids),
+                   Order.status.in_([OrderStatus.AWAITING_DRIVER, OrderStatus.IN_TRANSIT]))
+            .values(status=OrderStatus.CONFIRMED).execution_options(synchronize_session=False)
+        )
+        payment_hooks.transport_cancelled(db, order_ids)  # a waiting COD payment drops the fare
+        audit(db, admin.user_id, "delivery.fail", "transport_job", job_id,
+              {"reason": reason, "previous": {"status": status, "milestone": reached},
+               "new": {"status": "cancelled"}, "order_ids": [str(o) for o in order_ids]})
+        buyers, farmers = job_parties(db, job_id)
+        notify(db, [*buyers, *farmers, job.driver_id], type=NotificationType.ORDER_UPDATE,
+               title="Delivery stopped by Biponi support",
+               body=f"{crop_name(db, job_id)}: {reason} The order can be given a new delivery or cancelled.",
+               ref_id=job_id)

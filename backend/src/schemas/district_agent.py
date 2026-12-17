@@ -22,7 +22,9 @@ class DistrictAgentCreate(BaseModel):
     district_id: int
     name: str = Field(..., min_length=1, max_length=150)
     phone_number: str = Field(..., min_length=5, max_length=30)
-    firebase_uid: str = Field(..., min_length=1, max_length=128)
+    # Optional since migration 014: without it the agent is invited by phone number and linked
+    # on their first SMS-verified sign-in.
+    firebase_uid: str | None = Field(None, min_length=1, max_length=128)
     is_active: bool = True
 
 
@@ -38,6 +40,8 @@ class DistrictAgentResponse(BaseModel):
     district_name_bn: str
     district: BilingualName
     created_at: datetime
+    # Migration 014: invited, has not signed in with their phone number yet.
+    awaiting_sign_in: bool = False
 
 
 # --- Farmer Verification ---
