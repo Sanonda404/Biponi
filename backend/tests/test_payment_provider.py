@@ -125,7 +125,8 @@ def test_sanitize_keeps_only_safe_fields_and_masks_the_payer():
 
 def _config(monkeypatch, **env) -> Config:
     for name in ("BKASH_ENABLED", "BKASH_MODE", "BKASH_BASE_URL", "BKASH_USERNAME", "BKASH_PASSWORD", "BKASH_APP_KEY",
-                 "BKASH_APP_SECRET", "BKASH_ALLOW_PRODUCTION", "PAYMENT_RETURN_BASE_URL", "BKASH_TIMEOUT_SECONDS"):
+                 "BKASH_APP_SECRET", "BKASH_ALLOW_PRODUCTION", "PAYMENT_RETURN_BASE_URL", "BKASH_TIMEOUT_SECONDS",
+                 "BKASH_ENVIRONMENT", "BKASH_AUTH_SCHEME", "BKASH_TOKEN_CACHE_FILE"):
         monkeypatch.setenv(name, "")
     monkeypatch.setenv("DATABASE_URL", "postgresql://user@127.0.0.1:1/never_used")
     for name, value in env.items():

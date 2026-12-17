@@ -7,6 +7,7 @@ import { useLanguage } from "../components/language-context";
 import { useAuth } from "../hooks/use-auth";
 import { buyRequestsApi } from "../api/buyRequestsApi";
 import type { BuyRequestDetail } from "../types/buyRequests";
+import { PostMediaSection } from "../components/media/PostMediaSection";
 
 export function BuyRequestDetailPage() {
   const { requestId } = useParams<{ requestId: string }>();
@@ -285,6 +286,13 @@ export function BuyRequestDetailPage() {
                   <p className="mt-1">{detail.quality_notes}</p>
                 </div>
               )}
+
+              <PostMediaSection
+                kind="buy_request"
+                postId={detail.request_id}
+                title="Photos and videos"
+                hideWhenEmpty={!isOwnerBuyer}
+              />
 
               {isOwnerBuyer && (
                 <div className="flex flex-wrap gap-2 border-t pt-4">

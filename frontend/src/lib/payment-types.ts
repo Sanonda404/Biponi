@@ -115,6 +115,10 @@ export interface PaymentOptions {
   balance_due_date?: string | null;
   overdue?: boolean;
   partial_allowed?: boolean;
+  /** The Biponi confirmation fee: its amount, what is left, and whether it is paid (transport waits for it). */
+  confirmation_fee?: Money;
+  confirmation_fee_left?: Money;
+  confirmation_fee_paid?: boolean;
 }
 
 export interface OrderPayment {

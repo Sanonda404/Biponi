@@ -24,6 +24,7 @@ import { formatQuantity, perUnitLabel, unitOf } from "../../lib/units";
 import { ListingDescription } from "../listing/ListingDescription";
 import { ListingImageGallery } from "../listing/ListingImageGallery";
 import { ListingStatusBadge } from "../listing/ListingStatusBadge";
+import { PostMediaSection } from "../media/PostMediaSection";
 import { ReputationDialog } from "../reviews/ReputationPanel";
 import { TrustBadges } from "../reviews/TrustBadge";
 
@@ -86,6 +87,9 @@ export function ListingDetailView({ listing, actions }: { listing: ListingDetail
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-start lg:gap-x-8">
       <div className="min-w-0 lg:col-start-1 lg:row-start-1">
         <ListingImageGallery photos={listing.photos} alt={name} category={listing.crop.category} />
+        <div className="mt-3">
+          <PostMediaSection kind="listing" postId={listing.listing_id} title="Videos" hideWhenEmpty />
+        </div>
       </div>
 
       <div className="min-w-0 space-y-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">

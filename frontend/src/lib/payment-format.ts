@@ -181,9 +181,9 @@ export function breakdownRows(b: {
   cod_fee: string;
   discount: string;
 }): { label: string; amount: string; negative?: boolean }[] {
-  const rows: { label: string; amount: string; negative?: boolean }[] = [{ label: "Crop price", amount: b.subtotal }];
-  if (isPositive(b.delivery_fee)) rows.push({ label: "Delivery fee", amount: b.delivery_fee });
-  if (isPositive(b.platform_fee)) rows.push({ label: "Platform fee", amount: b.platform_fee });
+  const rows: { label: string; amount: string; negative?: boolean }[] = [{ label: "Crop subtotal", amount: b.subtotal }];
+  if (isPositive(b.delivery_fee)) rows.push({ label: "Driver delivery fee", amount: b.delivery_fee });
+  if (isPositive(b.platform_fee)) rows.push({ label: "Biponi confirmation fee", amount: b.platform_fee });
   if (isPositive(b.cod_fee)) rows.push({ label: "Cash on delivery fee", amount: b.cod_fee });
   if (isPositive(b.discount)) rows.push({ label: "Discount", amount: b.discount, negative: true });
   return rows;

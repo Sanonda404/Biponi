@@ -1,13 +1,18 @@
 """Transport requests, fare negotiation and driver assignment (Milestone 5).
 
-Workflow: a buyer or farmer requests transport for a confirmed order -> drivers whose
-vehicle fits send fare offers -> requester and driver accept, reject or counter (one chain
+Workflow: the buyer requests transport for a confirmed order -> drivers whose
+vehicle fits send fare offers -> buyer and driver accept, reject or counter (one chain
 per driver, history kept) -> accepting assigns the driver: the job becomes `assigned`, the
 order `awaiting_driver`, every other open offer is cancelled and milestone 0 is recorded.
 
 Every write is one transaction (trade_common.write_transaction) with row locks in the
 order orders -> transport_jobs -> transport_offers -> driver_profiles, and every status
 change is a conditional UPDATE whose row count is checked.
+
+Transport is the buyer's: only the buyer requests it, answers drivers, cancels it and pays the
+agreed fare. The farmer can read the job and follow the delivery but changes nothing (also on
+jobs a farmer requested before this rule; their recorded fare payer is kept for history).
+Transport can only be requested once the Biponi confirmation fee is paid (finance_common).
 """
 
 from __future__ import annotations
@@ -50,6 +55,8 @@ from src.schemas.transport import (
     TransportSummaryOut,
 )
 from src.services import payment_hooks, tracking_services
+from src.services.finance_common import confirmation_fee_left
+from src.services.listing_services import area_coordinates
 from src.services.notification_services import notify
 from src.services.trade_common import (
     E_ORDER,
@@ -64,6 +71,8 @@ from src.services.transport_common import (
     ACTIVE_JOB,
     E_CAPACITY_BUSY,
     E_DRIVER_BLOCKED,
+    E_FARMER_READ_ONLY,
+    E_FEE_FIRST,
     E_DRIVER_NOT_READY,
     E_DRIVER_UNAVAILABLE,
     E_JOB,
@@ -71,7 +80,6 @@ from src.services.transport_common import (
     E_JOB_NOT_CANCELLABLE,
     E_JOB_NOT_OPEN,
     E_NOT_PROPOSER,
-    E_NOT_REQUESTER,
     E_OFFER_EXISTS,
     E_ORDER_IN_DELIVERY,
     E_ORDER_NOT_ELIGIBLE,
@@ -92,6 +100,7 @@ from src.services.transport_common import (
     lock_job,
     lock_job_orders,
     party_condition,
+    union_points,
     value,
 )
 
@@ -200,14 +209,30 @@ def _drivers_near(db: Session, listing_union_id: int | None, load: Decimal | Non
     return list(db.execute(stmt).scalars())
 
 
+def _farmer_area_point(db: Session, union_id: int | None, upazila_id: int | None) -> tuple[float, float] | None:
+    """(lng, lat) of a point inside the farmer's union, else inside their upazila; None without a boundary."""
+    if union_id is not None:
+        found = union_points(db, [union_id]).get(union_id)
+        if found is not None:
+            return found.lng, found.lat
+    if upazila_id is not None:
+        geom = db.execute(select(Upazila.geom).where(Upazila.upazila_id == upazila_id)).scalar_one_or_none()
+        found = area_coordinates(geom)
+        if found is not None:
+            return found.lng, found.lat
+    return None
+
+
 def request_transport(db: Session, me: UserModel, order_id: UUID, body: TransportRequestIn) -> TransportJobDetail:
-    """A buyer or farmer of a confirmed order asks drivers for transport."""
+    """The buyer of a confirmed order, with the confirmation fee paid, asks drivers for transport."""
     located = db.execute(
-        select(Order.order_id).where(Order.order_id == order_id,
-                                     or_(Order.buyer_id == me.user_id, Order.farmer_id == me.user_id))
-    ).scalar_one_or_none()
+        select(Order.order_id, Order.buyer_id).where(Order.order_id == order_id,
+                                                      or_(Order.buyer_id == me.user_id, Order.farmer_id == me.user_id))
+    ).one_or_none()
     if located is None:
         raise not_found(E_ORDER)
+    if located.buyer_id != me.user_id:
+        raise forbidden(E_FARMER_READ_ONLY)
     check_schedule(db, body.pickup_date, body.expected_delivery_date)
 
     with write_transaction(db):
@@ -225,14 +250,24 @@ def request_transport(db: Session, me: UserModel, order_id: UUID, body: Transpor
             raise conflict(E_JOB_EXISTS)
         if status != OrderStatus.CONFIRMED.value:
             raise conflict(E_ORDER_NOT_ELIGIBLE)
+        # Checked under the order lock: a payment is verified under the same lock, so a fee that
+        # is only being verified (or failed) never unlocks transport.
+        if confirmation_fee_left(db, order_id) > 0:
+            raise conflict(E_FEE_FIRST)
 
-        farmer_union_id = db.execute(
-            select(UserModel.union_id).where(UserModel.user_id == order.farmer_id)
-        ).scalar_one()
-
-        listing = db.execute(
-            select(Listing.selling_unit).where(Listing.listing_id == order.listing_id)
+        farmer = db.execute(
+            select(UserModel.union_id, UserModel.upazila_id).where(UserModel.user_id == order.farmer_id)
         ).one()
+        listing = db.execute(
+            select(Listing.selling_unit, Listing.union_id).where(Listing.listing_id == order.listing_id)
+        ).one()
+        # listings.location is not mapped on the model (it is only ever copied as-is), so plain SQL.
+        listing_has_point = db.execute(
+            text("SELECT location IS NOT NULL FROM listings WHERE listing_id = :listing"),
+            {"listing": order.listing_id},
+        ).scalar_one()
+        # Drivers are found around the farmer's union (main, 17 Dec), else around the listing's union.
+        pickup_union_id = farmer.union_id if farmer.union_id is not None else listing.union_id
         if value(listing.selling_unit) == SellingUnit.PIECE.value:
             if body.estimated_load_kg is None:
                 raise invalid(E_PIECE_LOAD)
@@ -253,23 +288,29 @@ def request_transport(db: Session, me: UserModel, order_id: UUID, body: Transpor
             ).returning(TransportJob.job_id)
         ).scalar_one()
 
-        # Derive pickup_location from the farmer's union centroid, falling back to their upazila centroid.
-        db.execute(
-            text(
-                "INSERT INTO transport_job_orders (job_id, order_id, pickup_sequence, pickup_location) "
-                "SELECT :job, :order, 1, COALESCE(ST_Centroid(u.geom), ST_Centroid(up.geom))::geography "
-                "FROM users f "
-                "LEFT JOIN unions u ON u.union_id = f.union_id "
-                "LEFT JOIN upazilas up ON up.upazila_id = f.upazila_id "
-                "WHERE f.user_id = :farmer_id"
-            ),
-            {"job": job_id, "order": order_id, "farmer_id": order.farmer_id},
-        )
+        # Pickup point: the listing's own stored point when it has one (plain SQL copies it as-is, no
+        # geometry conversion round trip). A listing without one gets a point inside the farmer's
+        # union, else inside the farmer's upazila (main, 17 Dec), worked out like every other area
+        # point (geometry.py), so no PostGIS function is needed here.
+        if listing_has_point:
+            db.execute(
+                text("INSERT INTO transport_job_orders (job_id, order_id, pickup_sequence, pickup_location)"
+                     " SELECT :job, :order, 1, l.location FROM listings l WHERE l.listing_id = :listing"),
+                {"job": job_id, "order": order_id, "listing": order.listing_id},
+            )
+        else:
+            area = _farmer_area_point(db, farmer.union_id, farmer.upazila_id)
+            db.execute(
+                text("INSERT INTO transport_job_orders (job_id, order_id, pickup_sequence, pickup_location)"
+                     " VALUES (:job, :order, 1, ST_GeogFromText(:point))"),
+                {"job": job_id, "order": order_id,
+                 "point": f"SRID=4326;POINT({area[0]!r} {area[1]!r})" if area else None},
+            )
 
         crop = crop_name(db, job_id)
         notify(db, [order.buyer_id, order.farmer_id], exclude=me.user_id, type=NotificationType.ORDER_UPDATE,
                title="Transport requested", body=f"{crop}: drivers can now send fare offers.", ref_id=job_id)
-        notify(db, _drivers_near(db, farmer_union_id, load, body.required_vehicle_type),
+        notify(db, _drivers_near(db, pickup_union_id, load, body.required_vehicle_type),
                type=NotificationType.ORDER_UPDATE, title="New transport request",
                body=f"{crop}: {load:.2f} kg, pickup {body.pickup_date.isoformat()}.", ref_id=job_id)
     return job_detail(db, me, job_id)
@@ -324,11 +365,11 @@ def _locate_offer(db: Session, me: UserModel, offer_id: UUID) -> Any:
     ).one_or_none()
     if row is None:
         raise not_found(E_TRANSPORT_OFFER)
-    if me.user_id in (row.driver_id, row.requested_by):
-        return row
     buyers, farmers = job_parties(db, row.job_id)
-    if me.user_id in buyers or me.user_id in farmers:
-        raise forbidden(E_NOT_REQUESTER)
+    if me.user_id == row.driver_id or me.user_id in buyers:
+        return row
+    if me.user_id in farmers:
+        raise forbidden(E_FARMER_READ_ONLY)
     raise not_found(E_TRANSPORT_OFFER)
 
 
@@ -383,8 +424,8 @@ def counter_offer(db: Session, me: UserModel, offer_id: UUID, body: TransportOff
             conditions=body.conditions if body.conditions is not None else offer.conditions,
             status=TransportOfferStatus.PENDING, created_at=func.clock_timestamp(),
         ))
-        other = offer.driver_id if me.user_id == job.requested_by else job.requested_by
-        notify(db, [other], type=NotificationType.NEW_OFFER, title="Transport counteroffer",
+        other = [offer.driver_id] if me.user_id != offer.driver_id else job_parties(db, job.job_id)[0]
+        notify(db, other, type=NotificationType.NEW_OFFER, title="Transport counteroffer",
                body=f"{crop_name(db, job.job_id)}: new fare {_taka(body.fare)}.", ref_id=job.job_id)
     return job_detail(db, me, located.job_id)
 
@@ -411,8 +452,8 @@ def withdraw_offer(db: Session, me: UserModel, offer_id: UUID) -> TransportJobDe
         if value(offer.status) != TransportOfferStatus.PENDING.value:
             raise conflict(E_TRANSPORT_OFFER_ANSWERED)
         _close_offer(db, offer_id, TransportOfferStatus.WITHDRAWN)
-        other = offer.driver_id if me.user_id == job.requested_by else job.requested_by
-        notify(db, [other], type=NotificationType.NEW_OFFER, title="Transport offer withdrawn",
+        other = [offer.driver_id] if me.user_id != offer.driver_id else job_parties(db, job.job_id)[0]
+        notify(db, other, type=NotificationType.NEW_OFFER, title="Transport offer withdrawn",
                body=f"{crop_name(db, job.job_id)}: an offer of {_taka(offer.fare)} was withdrawn.", ref_id=job.job_id)
     return job_detail(db, me, located.job_id)
 
@@ -502,7 +543,7 @@ def accept_offer(db: Session, me: UserModel, offer_id: UUID) -> TransportJobDeta
 # cancellation
 # ---------------------------------------------------------------------------
 def cancel_job(db: Session, me: UserModel, job_id: UUID, body: CancelTransportIn) -> TransportJobDetail:
-    """The requester (open or assigned) or the assigned driver (before starting) cancels.
+    """The buyer (open or assigned) or the assigned driver (before starting) cancels.
     The job stays as history; an assigned order goes back to `confirmed`."""
     row = db.execute(
         select(TransportJob.requested_by, TransportJob.driver_id, TransportJob.status)
@@ -511,11 +552,11 @@ def cancel_job(db: Session, me: UserModel, job_id: UUID, body: CancelTransportIn
     if row is None:
         raise not_found(E_JOB)
     buyers, farmers = job_parties(db, job_id)
-    is_requester = me.user_id == row.requested_by
+    is_requester = me.user_id in buyers
     is_driver = row.driver_id is not None and me.user_id == row.driver_id
     if not (is_requester or is_driver):
-        if me.user_id in buyers or me.user_id in farmers:
-            raise forbidden(E_NOT_REQUESTER)
+        if me.user_id in farmers:
+            raise forbidden(E_FARMER_READ_ONLY)
         raise not_found(E_JOB)
 
     with write_transaction(db):

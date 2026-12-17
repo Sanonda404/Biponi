@@ -26,6 +26,7 @@ import {
 } from "../../../api/farmer_api";
 import { getApiErrorMessage } from "../../../api/api";
 import { formatSeasonRange } from "../../../lib/months";
+import { PostMediaSection } from "../../media/PostMediaSection";
 import { groupDealsApi, type NearbyScope } from "../../../api/groupBuyApi";
 import type {
   CreateListingFormState,
@@ -1415,6 +1416,11 @@ export function CreateListingModal({
                   </div>
                 )}
               </div>
+            )}
+
+            {/* Integration (Lamia, 17 Dec): optional listing videos (migration 013); photos above are unchanged. */}
+            {createdListing && (
+              <PostMediaSection kind="listing" postId={createdListing.listing_id} title="Videos (optional)" />
             )}
 
             {photoError && (

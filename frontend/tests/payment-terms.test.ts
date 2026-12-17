@@ -63,7 +63,8 @@ test("payment states read as labels with a tone, overdue as danger", () => {
 
 test("the checkout asks for a portion, never an amount", () => {
   const src = read("../src/pages/CheckoutPage.tsx");
-  assert.match(src, /paymentApi\.startBkash\(data\.order_id, key\.current, hasTerms \? portion : "due_now"\)/);
+  // 17 Dec: "fee" pays only the Biponi confirmation fee (the server works out the amount).
+  assert.match(src, /const pay = portion === "fee" \? "fee" : hasTerms \? portion : "due_now";\s*const started = await paymentApi\.startBkash\(data\.order_id, key\.current, pay\)/);
   assert.doesNotMatch(src, /startBkash\([^)]*amount/);
   for (const label of ["Due now", "Due later", "Payment due date", "Advance payment", "Pay everything now"]) {
     assert.ok(src.includes(`"${label}"`), label);

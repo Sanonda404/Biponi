@@ -141,6 +141,7 @@ export const fixtureOrder: Order = {
   payment_terms: null,
   advance_amount: null,
   balance_due_date: null,
+  confirmation_fee_left: null,
 };
 
 /** After the agreement: the thread is agreed and points at the order. */
@@ -186,6 +187,10 @@ export const fixtureMessages: Message[] = [
     offer_id: fixtureBuyerOffer.offer_id,
     sent_at: "2026-12-12T09:30:00+06:00",
     read_at: "2026-12-12T09:40:00+06:00",
+    media: null,
+    deleted: false,
+    client_message_id: null,
+    can_delete: false,
   },
   {
     message_id: "e1000000-0000-4000-8000-000000000002",
@@ -196,6 +201,10 @@ export const fixtureMessages: Message[] = [
     offer_id: null,
     sent_at: "2026-12-12T09:30:05+06:00",
     read_at: "2026-12-12T09:40:00+06:00",
+    media: null,
+    deleted: false,
+    client_message_id: null,
+    can_delete: false,
   },
   {
     message_id: "e1000000-0000-4000-8000-000000000003",
@@ -206,6 +215,10 @@ export const fixtureMessages: Message[] = [
     offer_id: fixtureFarmerCounter.offer_id,
     sent_at: "2026-12-12T11:05:00+06:00",
     read_at: null,
+    media: null,
+    deleted: false,
+    client_message_id: null,
+    can_delete: false,
   },
   {
     message_id: "e1000000-0000-4000-8000-000000000004",
@@ -216,6 +229,10 @@ export const fixtureMessages: Message[] = [
     offer_id: null,
     sent_at: "2026-12-12T11:05:30+06:00",
     read_at: null,
+    media: null,
+    deleted: false,
+    client_message_id: null,
+    can_delete: false,
   },
 ];
 

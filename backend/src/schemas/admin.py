@@ -84,6 +84,15 @@ class DashboardOut(_Out):
     withdrawals_pending: int
     reviews_reported: int
     disputes_open: int
+    # Confirmation fees, transport and agent work (all from existing records; no second ledger).
+    confirmation_fees_pending_orders: int = 0
+    confirmation_fees_pending_amount: Decimal = Decimal("0")
+    platform_fees_collected: Decimal = Decimal("0")
+    transport_requests_open: int = 0
+    deliveries_completed: int = 0
+    driver_fees_collected: Decimal = Decimal("0")
+    driver_fees_agreed: Decimal = Decimal("0")
+    agent_reviews_30d: int = 0
     # Charts, last 30 days (Bangladesh calendar days), from the rows themselves.
     registrations: list[DayPoint]
     orders_daily: list[DayPoint]
@@ -216,6 +225,14 @@ class CoverageOut(_Out):
 
 class AgentActiveIn(ReasonField):
     active: bool
+
+
+class AgentCreateIn(BaseModel):
+    """An administrator creates a district agent: the server sets up the Firebase phone sign-in."""
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=2, max_length=120)
+    phone_number: str = Field(min_length=10, max_length=20)
+    district_id: int = Field(ge=1)
 
 
 # ---------------------------------------------------------------------------

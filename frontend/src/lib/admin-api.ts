@@ -41,6 +41,15 @@ export interface Dashboard {
   withdrawals_pending: number;
   reviews_reported: number;
   disputes_open: number;
+  /** Fees, transport and agents (backend 17 Dec; older servers leave them out). */
+  confirmation_fees_pending_orders?: number;
+  confirmation_fees_pending_amount?: string;
+  platform_fees_collected?: string;
+  transport_requests_open?: number;
+  deliveries_completed?: number;
+  driver_fees_collected?: string;
+  driver_fees_agreed?: string;
+  agent_reviews_30d?: number;
   registrations: DayPoint[];
   orders_daily: DayPoint[];
   payments_daily: DayPoint[];
@@ -155,6 +164,34 @@ export interface DistrictCoverage {
   pending_listings: number;
   open_messages: number;
 }
+
+export interface CreatedAgent {
+  agent_id: string;
+  user_id: string | null;
+  name: string;
+  phone_number: string;
+  status: string;
+  is_active: boolean;
+  district_id: number;
+  district_name_en: string;
+  district_name_bn: string;
+  created_at: string;
+}
+
+/** "01712345678", "8801712345678" or "+880 1712-345678" -> "+8801712345678"; null if not a BD mobile. */
+export function normaliseAgentPhone(raw: string): string | null {
+  const digits = raw.replace(/[\s-]/g, "");
+  const local = digits.replace(/^\+?880/, "0");
+  return /^01[3-9]\d{8}$/.test(local) ? `+88${local}` : null;
+}
+
+export function validateAgentForm(values: { name: string; phone: string; district: string }): string | null {
+  if (values.name.trim().length < 2) return "Enter the agent's full name.";
+  if (!normaliseAgentPhone(values.phone)) return "Enter a Bangladesh mobile number, for example 01712345678.";
+  if (!values.district) return "Choose the district this agent will cover.";
+  return null;
+}
+
 
 export interface Coverage {
   districts: DistrictCoverage[];
@@ -291,6 +328,9 @@ export const adminApi = {
   decideDriver: (id: string, action: DriverAction, reason?: string) =>
     post<AdminDriverRow>(`/api/admin/drivers/${id}/verification`, { action, reason: reason || null }),
   coverage: (signal?: AbortSignal) => apiRequest<Coverage>("/api/admin/coverage", { signal }),
+  /** Admin only: name, phone and district; the server sets up the phone sign-in and the agent role. */
+  createAgent: (body: { name: string; phone_number: string; district_id: number }) =>
+    post<CreatedAgent>("/api/admin/agents", body),
   setAgentActive: (agentId: string, active: boolean, reason: string) =>
     post<Coverage>(`/api/admin/agents/${agentId}/active`, { active, reason }),
   listings: (p: { status?: string; q?: string; page?: number }, signal?: AbortSignal) =>
