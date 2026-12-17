@@ -49,6 +49,7 @@ import { AgentDashboardPage } from "./pages/agent/AgentDashboardPage";
 import { AgentFarmersPage } from "./pages/agent/AgentFarmersPage";
 import { AgentMessagesPage } from "./pages/agent/AgentMessagesPage";
 import { AgentReviewListingsPage } from "./pages/agent/AgentReviewListingPage";
+import { FarmerHelpPage } from "./pages/FarmerHelpPage";
 
 // Milestone 7: the moderation dashboard is only for moderators; load it on demand.
 const AdminReviewsPage = lazy(() =>
@@ -302,6 +303,7 @@ export default function App() {
                 <Route path="/buy-requests/eligible" element={<Navigate to="/buy-demands/eligible" replace />} />
                 <Route path="/buy-requests/eligibles" element={<Navigate to="/buy-demands/eligible" replace />} />
                 <Route path="/farmer-crops" element={<Navigate to="/crops" replace />} />
+                <Route path="/help" element={<FarmerHelpPage></FarmerHelpPage>} />
                 <Route
                   path="/crop-reco"
                   element={

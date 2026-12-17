@@ -137,6 +137,13 @@ def reply_to_message_endpoint(
 ):
     return service.reply_to_farmer_message(db, agent, message_id, payload)
 
+@router.get("/my-district", response_model=DistrictAgentResponse | None)
+def get_my_district_agent_endpoint(
+    current_user: User = Depends(farmers_only),
+    db: Session = Depends(get_db),
+):
+    return service.get_farmer_district_agent(db, current_user)
+
 
 # --- Admins: the review queue of every district ---------------------------------------------
 # Districts without an agent (or whose agent is away) would otherwise keep new listings hidden

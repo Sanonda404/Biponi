@@ -56,6 +56,7 @@ from src.schemas.transport import (
 )
 from src.services import payment_hooks, tracking_services
 from src.services.finance_common import confirmation_fee_left
+from src.services.listing_services import area_coordinates
 from src.services.notification_services import notify
 from src.services.trade_common import (
     E_ORDER,
@@ -99,6 +100,7 @@ from src.services.transport_common import (
     lock_job,
     lock_job_orders,
     party_condition,
+    union_points,
     value,
 )
 
@@ -207,6 +209,20 @@ def _drivers_near(db: Session, listing_union_id: int | None, load: Decimal | Non
     return list(db.execute(stmt).scalars())
 
 
+def _farmer_area_point(db: Session, union_id: int | None, upazila_id: int | None) -> tuple[float, float] | None:
+    """(lng, lat) of a point inside the farmer's union, else inside their upazila; None without a boundary."""
+    if union_id is not None:
+        found = union_points(db, [union_id]).get(union_id)
+        if found is not None:
+            return found.lng, found.lat
+    if upazila_id is not None:
+        geom = db.execute(select(Upazila.geom).where(Upazila.upazila_id == upazila_id)).scalar_one_or_none()
+        found = area_coordinates(geom)
+        if found is not None:
+            return found.lng, found.lat
+    return None
+
+
 def request_transport(db: Session, me: UserModel, order_id: UUID, body: TransportRequestIn) -> TransportJobDetail:
     """The buyer of a confirmed order, with the confirmation fee paid, asks drivers for transport."""
     located = db.execute(
@@ -238,9 +254,20 @@ def request_transport(db: Session, me: UserModel, order_id: UUID, body: Transpor
         # is only being verified (or failed) never unlocks transport.
         if confirmation_fee_left(db, order_id) > 0:
             raise conflict(E_FEE_FIRST)
+
+        farmer = db.execute(
+            select(UserModel.union_id, UserModel.upazila_id).where(UserModel.user_id == order.farmer_id)
+        ).one()
         listing = db.execute(
             select(Listing.selling_unit, Listing.union_id).where(Listing.listing_id == order.listing_id)
         ).one()
+        # listings.location is not mapped on the model (it is only ever copied as-is), so plain SQL.
+        listing_has_point = db.execute(
+            text("SELECT location IS NOT NULL FROM listings WHERE listing_id = :listing"),
+            {"listing": order.listing_id},
+        ).scalar_one()
+        # Drivers are found around the farmer's union (main, 17 Dec), else around the listing's union.
+        pickup_union_id = farmer.union_id if farmer.union_id is not None else listing.union_id
         if value(listing.selling_unit) == SellingUnit.PIECE.value:
             if body.estimated_load_kg is None:
                 raise invalid(E_PIECE_LOAD)
@@ -260,16 +287,30 @@ def request_transport(db: Session, me: UserModel, order_id: UUID, body: Transpor
                 total_load_kg=load,
             ).returning(TransportJob.job_id)
         ).scalar_one()
-        # Plain SQL copies the listing's stored point as-is (no geometry conversion round trip).
-        db.execute(
-            text("INSERT INTO transport_job_orders (job_id, order_id, pickup_sequence, pickup_location)"
-                 " SELECT :job, :order, 1, l.location FROM listings l WHERE l.listing_id = :listing"),
-            {"job": job_id, "order": order_id, "listing": order.listing_id},
-        )
+
+        # Pickup point: the listing's own stored point when it has one (plain SQL copies it as-is, no
+        # geometry conversion round trip). A listing without one gets a point inside the farmer's
+        # union, else inside the farmer's upazila (main, 17 Dec), worked out like every other area
+        # point (geometry.py), so no PostGIS function is needed here.
+        if listing_has_point:
+            db.execute(
+                text("INSERT INTO transport_job_orders (job_id, order_id, pickup_sequence, pickup_location)"
+                     " SELECT :job, :order, 1, l.location FROM listings l WHERE l.listing_id = :listing"),
+                {"job": job_id, "order": order_id, "listing": order.listing_id},
+            )
+        else:
+            area = _farmer_area_point(db, farmer.union_id, farmer.upazila_id)
+            db.execute(
+                text("INSERT INTO transport_job_orders (job_id, order_id, pickup_sequence, pickup_location)"
+                     " VALUES (:job, :order, 1, ST_GeogFromText(:point))"),
+                {"job": job_id, "order": order_id,
+                 "point": f"SRID=4326;POINT({area[0]!r} {area[1]!r})" if area else None},
+            )
+
         crop = crop_name(db, job_id)
         notify(db, [order.buyer_id, order.farmer_id], exclude=me.user_id, type=NotificationType.ORDER_UPDATE,
                title="Transport requested", body=f"{crop}: drivers can now send fare offers.", ref_id=job_id)
-        notify(db, _drivers_near(db, listing.union_id, load, body.required_vehicle_type),
+        notify(db, _drivers_near(db, pickup_union_id, load, body.required_vehicle_type),
                type=NotificationType.ORDER_UPDATE, title="New transport request",
                body=f"{crop}: {load:.2f} kg, pickup {body.pickup_date.isoformat()}.", ref_id=job_id)
     return job_detail(db, me, job_id)

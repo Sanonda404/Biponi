@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 import unicodedata
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import urlparse
 from uuid import UUID
 
@@ -28,6 +28,7 @@ from src.models.models import (
     Union as UnionModel,
     Upazila,
     User as UserModel,
+    Division,
 )
 from src.schemas.enums import CropCategory, ListingMediaMediaType, ListingStatus
 from src.services.geometry import geometry_position
@@ -54,17 +55,21 @@ _SAFE_URL_SCHEMES = {"https", "http"}
 _MAX_URL_LENGTH = 2048
 
 
+NearScope = Literal["district", "division", "upazila"]
+
 @dataclass(frozen=True)
 class ListingFilters:
     q: str | None = None
     category: CropCategory | None = None
+    division_id : int | None = None
     district_id: int | None = None
     upazila_id: int | None = None
     union_id: int | None = None
-    sort: ListingSort = ListingSort.NEWEST
+    near_scope: NearScope | None = None
+    sort: ListingSort = ListingSort.ALL
     page: int = 1
     page_size: int = DEFAULT_PAGE_SIZE
-    crop_id: int | None = None  # Milestone 6: local product discovery under the crop map
+    crop_id: int | None = None
 
 
 def normalize_search(q: str | None) -> str | None:
@@ -196,6 +201,7 @@ def _with_joins(stmt: Select) -> Select:
         .outerjoin(UnionModel, UnionModel.union_id == Listing.union_id)
         .outerjoin(Upazila, Upazila.upazila_id == UnionModel.upazila_id)
         .outerjoin(District, District.district_id == Upazila.district_id)
+        .outerjoin(Division, Division.division_id == District.division_id)
     )
 
 
@@ -208,14 +214,26 @@ def _with_filters(stmt: Select, filters: ListingFilters) -> Select:
         stmt = stmt.where(Crop.category == filters.category)
     if filters.crop_id is not None:
         stmt = stmt.where(Listing.crop_id == filters.crop_id)
-    if filters.district_id is not None:
-        stmt = stmt.where(District.district_id == filters.district_id)
-    if filters.upazila_id is not None:
-        stmt = stmt.where(Upazila.upazila_id == filters.upazila_id)
-    if filters.union_id is not None:
-        stmt = stmt.where(Listing.union_id == filters.union_id)
-    return stmt
 
+    if filters.near_scope == "division" and filters.upazila_id is not None:
+        buyer_upazila = aliased(Upazila)
+        buyer_district = aliased(District)
+        buyer_division_sq = (
+            select(buyer_district.division_id)
+            .select_from(buyer_upazila)
+            .join(buyer_district, buyer_district.district_id == buyer_upazila.district_id)
+            .where(buyer_upazila.upazila_id == filters.upazila_id)
+            .scalar_subquery()
+        )
+        stmt = stmt.where(District.division_id == buyer_division_sq)
+    else:
+        if filters.district_id is not None:
+            stmt = stmt.where(District.district_id == filters.district_id)
+        if filters.upazila_id is not None:
+            stmt = stmt.where(Upazila.upazila_id == filters.upazila_id)
+        if filters.union_id is not None:
+            stmt = stmt.where(Listing.union_id == filters.union_id)
+    return stmt
 
 def _ordering(sort: ListingSort) -> tuple:
     newest = Listing.created_at.desc().nulls_last()
@@ -223,6 +241,8 @@ def _ordering(sort: ListingSort) -> tuple:
         return (Listing.asking_price_per_kg.asc(), newest, Listing.listing_id)
     if sort is ListingSort.PRICE_DESC:
         return (Listing.asking_price_per_kg.desc(), newest, Listing.listing_id)
+    if sort is ListingSort.EXPIRES_SOON:
+        return (Listing.expires_at.asc().nulls_last(), newest, Listing.listing_id)
     return (newest, Listing.listing_id)
 
 
@@ -305,6 +325,7 @@ def search_listings(db: Session, filters: ListingFilters) -> ListingPage:
                 community_badges=brief[row.farmer_user_id][1],
             ),
             photo_url=_cover_photo(media.get(row.listing_id, [])),
+            photos=media.get(row.listing_id, []),
         )
         for row in rows
     ]

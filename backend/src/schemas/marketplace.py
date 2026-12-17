@@ -48,9 +48,11 @@ def clean_description(value: str | None) -> str | None:
 
 
 class ListingSort(str, Enum):
+    ALL = "all"          # alias/default ordering (newest + active priority)
     NEWEST = "newest"
     PRICE_ASC = "price_asc"
     PRICE_DESC = "price_desc"
+    EXPIRES_SOON = "expires_soon"
 
 
 class _Out(BaseModel):
@@ -131,6 +133,7 @@ class ListingCard(_Out):
     farmer: FarmerPublic
     location: ListingLocation | None = None
     photo_url: str | None = None
+    photos: list[ListingPhoto] = []
 
 
 class ListingPage(_Out):

@@ -46,5 +46,72 @@
   ["New crop posts appear here.", "নতুন ফসলের পোস্ট এখানে দেখা যাবে।"],
   ["This listing is not waiting for review.", "এই পোস্টটি যাচাইয়ের অপেক্ষায় নেই।"],
   ["Listing is outside your assigned district.", "এই পোস্টটি আপনার দায়িত্বপ্রাপ্ত জেলার বাইরে।"],
-  ["Rejection reason is required when rejecting a listing.", "পোস্ট বাতিল করতে কারণ লিখতে হবে।"]
+  ["Rejection reason is required when rejecting a listing.", "পোস্ট বাতিল করতে কারণ লিখতে হবে।"],
+  ["Help & District Agent", "সাহায্য ও জেলা প্রতিনিধি"],
+  [
+    "Call or send a message to your local district agent for help with crop posts, verification, or orders.",
+    "ফসলের পোস্ট, যাচাই বা অর্ডার সংক্রান্ত সাহায্যের জন্য আপনার স্থানীয় জেলা প্রতিনিধিকে ফোন করুন বা বার্তা পাঠান।"
+  ],
+  ["Could not load help details. Please try again.", "সহায়তার তথ্য লোড করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।"],
+  ["Try again", "আবার চেষ্টা করুন"],
+  ["Your district agent", "আপনার জেলা প্রতিনিধি"],
+  ["1. Your district agent", "১. আপনার জেলা প্রতিনিধি"],
+  [
+    "This person supports farmers in your district and checks crop posts.",
+    "এই প্রতিনিধি আপনার জেলার কৃষকদের সহায়তা করেন এবং ফসলের পোস্ট যাচাই করেন।"
+  ],
+  ["Call agent", "প্রতিনিধিকে কল করুন"],
+  ["Copy number", "নম্বর কপি করুন"],
+  ["Number copied", "নম্বর কপি হয়েছে"],
+  [
+    "No active district agent is assigned to your district right now. You can still send a message below.",
+    "এই মুহূর্তে আপনার জেলায় কোনো সক্রিয় প্রতিনিধি যুক্ত নেই। তবুও আপনি নিচে বার্তা পাঠাতে পারেন।"
+  ],
+  ["Send a message to your agent", "প্রতিনিধিকে বার্তা পাঠান"],
+  ["2. Send a message", "২. বার্তা পাঠান"],
+  [
+    "Write your question in simple words. Your agent will read it and reply here.",
+    "সহজ ভাষায় আপনার প্রশ্ন বা সমস্যা লিখুন। প্রতিনিধি পড়ে এখানে উত্তর দেবেন।"
+  ],
+  ["Topic (optional)", "বিষয় (ঐচ্ছিক)"],
+  [
+    "Example: My crop post approval or account verification",
+    "উদাহরণ: আমার ফসলের পোস্ট অনুমোদন বা অ্যাকাউন্ট যাচাই"
+  ],
+  ["Your message", "আপনার বার্তা"],
+  ["Write what you need help with...", "কী বিষয়ে সাহায্য চান তা লিখুন..."],
+  [
+    "Please write what help you need before sending.",
+    "পাঠানোর আগে আপনার কী সাহায্য প্রয়োজন তা লিখুন।"
+  ],
+  [
+    "Could not send your message. Please try again.",
+    "আপনার বার্তা পাঠানো যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।"
+  ],
+  [
+    "Your message was sent to your district agent. Replies will appear below.",
+    "আপনার বার্তা জেলা প্রতিনিধির কাছে পাঠানো হয়েছে। উত্তর নিচে দেখা যাবে।"
+  ],
+  ["Sending...", "পাঠানো হচ্ছে..."],
+  ["Send message", "বার্তা পাঠান"],
+  ["Your messages and replies", "আপনার বার্তা ও উত্তরসমূহ"],
+  ["3. Your messages and agent replies", "৩. আপনার পাঠানো বার্তা ও প্রতিনিধির উত্তর"],
+  [
+    "See the messages you sent and check if your agent has replied.",
+    "আপনি যে বার্তাগুলো পাঠিয়েছেন তা দেখুন এবং প্রতিনিধি উত্তর দিয়েছেন কি না জানুন।"
+  ],
+  [
+    "You have not sent any messages yet. Use the box above whenever you need help.",
+    "আপনি এখনো কোনো বার্তা পাঠাননি। সাহায্যের প্রয়োজন হলে উপরের বক্স ব্যবহার করুন।"
+  ],
+  ["Replied", "উত্তর দেওয়া হয়েছে"],
+  ["Being checked", "দেখা হচ্ছে"],
+  ["Waiting for reply", "উত্তরের অপেক্ষায়"],
+  ["Sent on", "পাঠানোর তারিখ"],
+  ["Reply from", "উত্তর দিয়েছেন"],
+  ["Reply from district agent", "জেলা প্রতিনিধির উত্তর"],
+  [
+    "No reply yet. Your agent has not answered this message yet.",
+    "এখনো কোনো উত্তর আসেনি। প্রতিনিধি এখনো এই বার্তার উত্তর দেননি।"
+  ]
 ]
