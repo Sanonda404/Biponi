@@ -8,6 +8,10 @@ import { useAuth } from "../hooks/use-auth";
 import { api } from "../api/api";
 import { buyRequestsApi } from "../api/buyRequestsApi";
 import type { CatchmentLevel, CatalogCrop } from "../types/buyRequests";
+import { toast } from "sonner";
+import { MediaPicker, type PendingMedia } from "../components/media/MediaPicker";
+import { DEFAULT_RULES } from "../lib/media-rules";
+import { uploadPending } from "../lib/media-upload";
 
 interface GeoOption {
   id: number | string;
@@ -71,6 +75,8 @@ export function CreateBuyRequestPage() {
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  // Optional photos and videos: uploaded right after the request is created.
+  const [media, setMedia] = useState<PendingMedia[]>([]);
 
   useEffect(() => {
     void buyRequestsApi.listCatalogCrops().then(setCrops).catch(() => {});
@@ -212,6 +218,15 @@ export function CreateBuyRequestPage() {
     setError("");
     try {
       const created = await buyRequestsApi.createBuyRequest(payload);
+      if (media.length > 0) {
+        // The request already exists: a failed file is reported, never a failed request.
+        const report = await uploadPending("buy_request", created.request_id, media, DEFAULT_RULES, {
+          onItem: (id, patch) => setMedia((list) => list.map((item) => (item.id === id ? { ...item, ...patch } : item))),
+        });
+        if (report.failed.length > 0) {
+          toast.error(t("Your buy request was published, but some photos or videos could not be uploaded. You can add them again on the request page."));
+        }
+      }
       navigate(`/buy-requests/${created.request_id}`);
     } catch (err) {
       setError(formatSubmitError(err));
@@ -542,6 +557,14 @@ export function CreateBuyRequestPage() {
                 className="mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm"
               />
             </label>
+          </fieldset>
+
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-semibold">{t("Photos and videos (optional)")}</legend>
+            <p className="text-xs text-muted-foreground">
+              {t("Show farmers the quality or packing you want. You can skip this.")}
+            </p>
+            <MediaPicker rules={DEFAULT_RULES} value={media} onChange={setMedia} busy={submitting} />
           </fieldset>
 
           {error && (

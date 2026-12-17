@@ -274,6 +274,23 @@ def dashboard(db: Session) -> DashboardOut:
         withdrawals_pending = _count(db, select(PayoutRequest.payout_id)
                                      .where(PayoutRequest.status.in_(("requested", "approved"))))
     owed = outstanding(db)
+    fees_pending_orders, fees_pending_amount = 0, ZERO
+    platform_collected = driver_collected = ZERO
+    if ready:
+        sums = db.execute(select(func.coalesce(func.sum(OrderPayment.platform_fee), 0),
+                                 func.coalesce(func.sum(OrderPayment.delivery_fee), 0))
+                          .where(OrderPayment.status.in_(SETTLED))).one()
+        platform_collected, driver_collected = money(sums[0]), money(sums[1])
+        # Confirmed orders whose buyer has not paid the confirmation fee yet (transport waits).
+        waiting = db.execute(select(Order.order_id, Order.buyer_id, Order.farmer_id, Order.total_amount)
+                             .where(Order.status == OrderStatus.CONFIRMED).limit(2000)).all()
+        for order in waiting:
+            left = order_charges(db, order, with_cod=False).confirmation_fee_left
+            if left > ZERO:
+                fees_pending_orders += 1
+                fees_pending_amount += left
+    agreed_fares = money(db.execute(select(func.coalesce(func.sum(TransportJob.agreed_fare), 0))
+                                    .where(TransportJob.status.in_(("assigned", "in_progress", "completed")))).scalar_one())
 
     since = dhaka_today(db) - timedelta(days=CHART_DAYS - 1)
     decisions = db.execute(
@@ -305,6 +322,14 @@ def dashboard(db: Session) -> DashboardOut:
         withdrawals_pending=withdrawals_pending,
         reviews_reported=_count(db, select(ReviewReport.report_id).where(ReviewReport.status == "open")),
         disputes_open=_count(db, select(Dispute.dispute_id).where(Dispute.status.in_(OPEN_DISPUTES))),
+        confirmation_fees_pending_orders=fees_pending_orders, confirmation_fees_pending_amount=money(fees_pending_amount),
+        platform_fees_collected=platform_collected,
+        transport_requests_open=_count(db, select(TransportJob.job_id).where(TransportJob.status == "open")),
+        deliveries_completed=_count(db, select(TransportJob.job_id).where(TransportJob.status == "completed")),
+        driver_fees_collected=driver_collected, driver_fees_agreed=agreed_fares,
+        agent_reviews_30d=_count(db, select(Listing.listing_id).where(
+            Listing.reviewed_by_agent.is_not(None), Listing.reviewed_at.is_not(None),
+            _dhaka_day(Listing.reviewed_at) >= since)),
         registrations=_days(db, UserModel.created_at),
         orders_daily=_days(db, Order.confirmed_at, amount=Order.total_amount),
         payments_daily=payments_daily, payment_methods=methods, listing_decisions=listing_decisions,

@@ -21,6 +21,9 @@ from tests.pg_support import (
     AGENTS_MIGRATION,
     BUY_REQUEST_TABLES,
     BUY_REQUESTS_MIGRATION,
+    MEDIA_COLUMNS,
+    MEDIA_MIGRATION,
+    MEDIA_TABLES,
     GROUP_DEALS_MIGRATION,
     GROUP_DEALS_ROLLBACK,
     MIGRATIONS,
@@ -227,11 +230,11 @@ def test_startup_check_names_what_a_database_without_007_lacks(before_007, caplo
     from src.core.schema_check import log_schema_status, missing_schema
 
     tables, columns = missing_schema(before_007, Base.metadata)
-    # Without 007 the later migrations are missing too: 009's, 010's and 011's tables (and
-    # 010's orders.bid_id, 011's listing review columns and 012's columns) are named as well.
-    assert set(tables) == NEW_TABLES | PAYMENT_TABLES | BUY_REQUEST_TABLES | AGENT_TABLES
+    # Without 007 the later migrations are missing too: 009's, 010's, 011's and 013's tables (and
+    # 010's orders.bid_id, 011's listing review columns, 012's and 013's columns) are named as well.
+    assert set(tables) == NEW_TABLES | PAYMENT_TABLES | BUY_REQUEST_TABLES | AGENT_TABLES | MEDIA_TABLES
     later = {"listings": {"reject_reason", "reviewed_at"}, "orders": {"bid_id"}, "users": {"upazila_id"}}
-    for table, added in COLUMNS_012.items():
+    for table, added in [*COLUMNS_012.items(), *MEDIA_COLUMNS.items()]:
         later[table] = later.get(table, set()) | added
     assert columns == {table: sorted(names) for table, names in later.items()}
     with caplog.at_level("ERROR", logger="src.core.schema_check"):
@@ -250,6 +253,7 @@ def test_startup_check_is_quiet_and_read_only_after_007(before_007):
     run_sql_file(before_007, BUY_REQUESTS_MIGRATION)
     run_sql_file(before_007, AGENTS_MIGRATION)
     run_sql_file(before_007, ADMIN_TERMS_MIGRATION)
+    run_sql_file(before_007, MEDIA_MIGRATION)
     snapshot = _rows(before_007)
     assert missing_schema(before_007, Base.metadata) == ([], {})
     assert log_schema_status(before_007, Base.metadata) is True

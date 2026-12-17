@@ -1,13 +1,18 @@
 """Transport requests, fare negotiation and driver assignment (Milestone 5).
 
-Workflow: a buyer or farmer requests transport for a confirmed order -> drivers whose
-vehicle fits send fare offers -> requester and driver accept, reject or counter (one chain
+Workflow: the buyer requests transport for a confirmed order -> drivers whose
+vehicle fits send fare offers -> buyer and driver accept, reject or counter (one chain
 per driver, history kept) -> accepting assigns the driver: the job becomes `assigned`, the
 order `awaiting_driver`, every other open offer is cancelled and milestone 0 is recorded.
 
 Every write is one transaction (trade_common.write_transaction) with row locks in the
 order orders -> transport_jobs -> transport_offers -> driver_profiles, and every status
 change is a conditional UPDATE whose row count is checked.
+
+Transport is the buyer's: only the buyer requests it, answers drivers, cancels it and pays the
+agreed fare. The farmer can read the job and follow the delivery but changes nothing (also on
+jobs a farmer requested before this rule; their recorded fare payer is kept for history).
+Transport can only be requested once the Biponi confirmation fee is paid (finance_common).
 """
 
 from __future__ import annotations
@@ -50,6 +55,7 @@ from src.schemas.transport import (
     TransportSummaryOut,
 )
 from src.services import payment_hooks, tracking_services
+from src.services.finance_common import confirmation_fee_left
 from src.services.notification_services import notify
 from src.services.trade_common import (
     E_ORDER,
@@ -64,6 +70,8 @@ from src.services.transport_common import (
     ACTIVE_JOB,
     E_CAPACITY_BUSY,
     E_DRIVER_BLOCKED,
+    E_FARMER_READ_ONLY,
+    E_FEE_FIRST,
     E_DRIVER_NOT_READY,
     E_DRIVER_UNAVAILABLE,
     E_JOB,
@@ -71,7 +79,6 @@ from src.services.transport_common import (
     E_JOB_NOT_CANCELLABLE,
     E_JOB_NOT_OPEN,
     E_NOT_PROPOSER,
-    E_NOT_REQUESTER,
     E_OFFER_EXISTS,
     E_ORDER_IN_DELIVERY,
     E_ORDER_NOT_ELIGIBLE,
@@ -201,13 +208,15 @@ def _drivers_near(db: Session, listing_union_id: int | None, load: Decimal | Non
 
 
 def request_transport(db: Session, me: UserModel, order_id: UUID, body: TransportRequestIn) -> TransportJobDetail:
-    """A buyer or farmer of a confirmed order asks drivers for transport."""
+    """The buyer of a confirmed order, with the confirmation fee paid, asks drivers for transport."""
     located = db.execute(
-        select(Order.order_id).where(Order.order_id == order_id,
-                                     or_(Order.buyer_id == me.user_id, Order.farmer_id == me.user_id))
-    ).scalar_one_or_none()
+        select(Order.order_id, Order.buyer_id).where(Order.order_id == order_id,
+                                                      or_(Order.buyer_id == me.user_id, Order.farmer_id == me.user_id))
+    ).one_or_none()
     if located is None:
         raise not_found(E_ORDER)
+    if located.buyer_id != me.user_id:
+        raise forbidden(E_FARMER_READ_ONLY)
     check_schedule(db, body.pickup_date, body.expected_delivery_date)
 
     with write_transaction(db):
@@ -225,6 +234,10 @@ def request_transport(db: Session, me: UserModel, order_id: UUID, body: Transpor
             raise conflict(E_JOB_EXISTS)
         if status != OrderStatus.CONFIRMED.value:
             raise conflict(E_ORDER_NOT_ELIGIBLE)
+        # Checked under the order lock: a payment is verified under the same lock, so a fee that
+        # is only being verified (or failed) never unlocks transport.
+        if confirmation_fee_left(db, order_id) > 0:
+            raise conflict(E_FEE_FIRST)
         listing = db.execute(
             select(Listing.selling_unit, Listing.union_id).where(Listing.listing_id == order.listing_id)
         ).one()
@@ -311,11 +324,11 @@ def _locate_offer(db: Session, me: UserModel, offer_id: UUID) -> Any:
     ).one_or_none()
     if row is None:
         raise not_found(E_TRANSPORT_OFFER)
-    if me.user_id in (row.driver_id, row.requested_by):
-        return row
     buyers, farmers = job_parties(db, row.job_id)
-    if me.user_id in buyers or me.user_id in farmers:
-        raise forbidden(E_NOT_REQUESTER)
+    if me.user_id == row.driver_id or me.user_id in buyers:
+        return row
+    if me.user_id in farmers:
+        raise forbidden(E_FARMER_READ_ONLY)
     raise not_found(E_TRANSPORT_OFFER)
 
 
@@ -370,8 +383,8 @@ def counter_offer(db: Session, me: UserModel, offer_id: UUID, body: TransportOff
             conditions=body.conditions if body.conditions is not None else offer.conditions,
             status=TransportOfferStatus.PENDING, created_at=func.clock_timestamp(),
         ))
-        other = offer.driver_id if me.user_id == job.requested_by else job.requested_by
-        notify(db, [other], type=NotificationType.NEW_OFFER, title="Transport counteroffer",
+        other = [offer.driver_id] if me.user_id != offer.driver_id else job_parties(db, job.job_id)[0]
+        notify(db, other, type=NotificationType.NEW_OFFER, title="Transport counteroffer",
                body=f"{crop_name(db, job.job_id)}: new fare {_taka(body.fare)}.", ref_id=job.job_id)
     return job_detail(db, me, located.job_id)
 
@@ -398,8 +411,8 @@ def withdraw_offer(db: Session, me: UserModel, offer_id: UUID) -> TransportJobDe
         if value(offer.status) != TransportOfferStatus.PENDING.value:
             raise conflict(E_TRANSPORT_OFFER_ANSWERED)
         _close_offer(db, offer_id, TransportOfferStatus.WITHDRAWN)
-        other = offer.driver_id if me.user_id == job.requested_by else job.requested_by
-        notify(db, [other], type=NotificationType.NEW_OFFER, title="Transport offer withdrawn",
+        other = [offer.driver_id] if me.user_id != offer.driver_id else job_parties(db, job.job_id)[0]
+        notify(db, other, type=NotificationType.NEW_OFFER, title="Transport offer withdrawn",
                body=f"{crop_name(db, job.job_id)}: an offer of {_taka(offer.fare)} was withdrawn.", ref_id=job.job_id)
     return job_detail(db, me, located.job_id)
 
@@ -489,7 +502,7 @@ def accept_offer(db: Session, me: UserModel, offer_id: UUID) -> TransportJobDeta
 # cancellation
 # ---------------------------------------------------------------------------
 def cancel_job(db: Session, me: UserModel, job_id: UUID, body: CancelTransportIn) -> TransportJobDetail:
-    """The requester (open or assigned) or the assigned driver (before starting) cancels.
+    """The buyer (open or assigned) or the assigned driver (before starting) cancels.
     The job stays as history; an assigned order goes back to `confirmed`."""
     row = db.execute(
         select(TransportJob.requested_by, TransportJob.driver_id, TransportJob.status)
@@ -498,11 +511,11 @@ def cancel_job(db: Session, me: UserModel, job_id: UUID, body: CancelTransportIn
     if row is None:
         raise not_found(E_JOB)
     buyers, farmers = job_parties(db, job_id)
-    is_requester = me.user_id == row.requested_by
+    is_requester = me.user_id in buyers
     is_driver = row.driver_id is not None and me.user_id == row.driver_id
     if not (is_requester or is_driver):
-        if me.user_id in buyers or me.user_id in farmers:
-            raise forbidden(E_NOT_REQUESTER)
+        if me.user_id in farmers:
+            raise forbidden(E_FARMER_READ_ONLY)
         raise not_found(E_JOB)
 
     with write_transaction(db):

@@ -381,8 +381,11 @@ def test_request_rules(transport):
     forged = request(client, Session, driver_id=DRIVER)
     assert forged.status_code == 422  # unknown fields are refused
 
-    # the farmer may also request; one active request per order
-    assert request(client, Session, token=F).status_code == 201
+    # transport is the buyer's: the farmer can follow it but not request it (17 Dec contract
+    # change: buyer-controlled transport); one active request per order
+    refused = request(client, Session, token=F)
+    assert refused.status_code == 403 and "buyer" in refused.json()["detail"]
+    assert request(client, Session).status_code == 201
     again = request(client, Session)
     assert (again.status_code, again.json()["detail"]) == (409, "This order already has an open transport request or an assigned driver.")
 

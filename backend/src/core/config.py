@@ -39,6 +39,48 @@ def _as_bool(value: str | None, default: bool = False) -> bool:
     return value.strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _int_env(name: str, default: int, low: int, high: int) -> int:
+    raw = _env(name)
+    if raw is None:
+        return default
+    try:
+        number = int(raw)
+    except ValueError:
+        raise ValueError(f"{name} must be a whole number.") from None
+    if not low <= number <= high:
+        raise ValueError(f"{name} must be between {low} and {high}.")
+    return number
+
+
+class MediaLimits:
+    """Upload limits (environment-configurable, with sensible defaults for free-tier hosting).
+
+    Photos stay within 5 MB after metadata removal, like listing photos (migration 003).
+    50 MB is Supabase Storage's default largest file on the free plan."""
+
+    def __init__(self, *, image_mb: int, video_mb: int, audio_mb: int, photos_per_post: int,
+                 videos_per_post: int, video_seconds: int, voice_seconds: int):
+        self.image_bytes = image_mb * 1024 * 1024
+        self.video_bytes = video_mb * 1024 * 1024
+        self.audio_bytes = audio_mb * 1024 * 1024
+        self.photos_per_post = photos_per_post
+        self.videos_per_post = videos_per_post
+        self.video_seconds = video_seconds
+        self.voice_seconds = voice_seconds
+
+    @classmethod
+    def from_env(cls) -> "MediaLimits":
+        return cls(
+            image_mb=_int_env("MEDIA_MAX_IMAGE_MB", 5, 1, 5),
+            video_mb=_int_env("MEDIA_MAX_VIDEO_MB", 50, 1, 500),
+            audio_mb=_int_env("MEDIA_MAX_AUDIO_MB", 10, 1, 50),
+            photos_per_post=_int_env("MEDIA_MAX_PHOTOS_PER_POST", 6, 0, 20),
+            videos_per_post=_int_env("MEDIA_MAX_VIDEOS_PER_POST", 2, 0, 10),
+            video_seconds=_int_env("MEDIA_MAX_VIDEO_SECONDS", 180, 5, 3600),
+            voice_seconds=_int_env("MEDIA_MAX_VOICE_SECONDS", 300, 5, 3600),
+        )
+
+
 class Config:
     def __init__(self):
         load_dotenv()
@@ -70,14 +112,48 @@ class Config:
         self.SUPABASE_SERVICE_ROLE_KEY = (os.getenv("SUPABASE_SERVICE_ROLE_KEY") or "").strip() or None
         self.LISTING_PHOTOS_BUCKET = (os.getenv("LISTING_PHOTOS_BUCKET") or "").strip() or "listing-photos"
 
+        # Photos, videos and voice messages (migration 013). Files go to object storage, never
+        # to PostgreSQL:
+        #   MEDIA_STORAGE=supabase  a PRIVATE Supabase Storage bucket (MEDIA_BUCKET, created by
+        #                           an operator; this app never creates buckets), written and
+        #                           read with the service-role key above;
+        #   MEDIA_STORAGE=local     a folder on this server (MEDIA_LOCAL_DIR), for development:
+        #                           most hosts lose local files on redeploy;
+        #   MEDIA_STORAGE=off       uploads answer 503.
+        # Unset: supabase when MEDIA_BUCKET and the Supabase settings are present, else local.
+        # Files are served only through the API, with links signed by MEDIA_URL_SECRET that
+        # expire (unset: a random secret per process, so links stop working after a restart).
+        storage = (_env("MEDIA_STORAGE") or "").lower()
+        self.MEDIA_BUCKET = _env("MEDIA_BUCKET")
+        if not storage:
+            storage = "supabase" if self.MEDIA_BUCKET and self.photo_storage_configured else "local"
+        if storage not in {"supabase", "local", "off"}:
+            raise ValueError("MEDIA_STORAGE must be 'supabase', 'local' or 'off'.")
+        self.MEDIA_STORAGE = storage
+        self.MEDIA_LOCAL_DIR = _env("MEDIA_LOCAL_DIR") or str(Path(__file__).resolve().parents[2] / "media_store")
+        self._media_url_secret = _env("MEDIA_URL_SECRET")
+        self.MEDIA_LIMITS = MediaLimits.from_env()
+
+        origins = _split_csv(os.getenv("CORS_ORIGINS"))
+        self.CORS_ORIGINS = origins or list(DEFAULT_CORS_ORIGINS)
+        if "*" in self.CORS_ORIGINS:
+            raise ValueError("CORS_ORIGINS must list explicit origins; '*' is not allowed.")
+
         # Payments (migration 009). Merchant credentials live ONLY in the backend environment;
         # they are never returned by an endpoint, logged, or sent to the browser.
-        # bKash stays off unless BKASH_ENABLED=true AND every credential is set. Production
+        # BKASH_ENVIRONMENT (sandbox | production; BKASH_MODE is the older name for the same
+        # setting) chooses the bKash environment, and choosing one turns bKash on unless
+        # BKASH_ENABLED=false says otherwise. bKash is still offered only when every credential is
+        # set AND bKash actually grants an access token (BkashProvider.ready). Production
         # additionally needs an explicit BKASH_BASE_URL and BKASH_ALLOW_PRODUCTION=true.
-        self.BKASH_ENABLED = _as_bool(os.getenv("BKASH_ENABLED"), default=False)
-        self.BKASH_MODE = (_env("BKASH_MODE") or "sandbox").lower()
+        environment = (_env("BKASH_ENVIRONMENT") or "").lower()
+        legacy_mode = (_env("BKASH_MODE") or "").lower()
+        if environment and legacy_mode and environment != legacy_mode:
+            raise ValueError("BKASH_ENVIRONMENT and BKASH_MODE disagree: set only BKASH_ENVIRONMENT.")
+        self.BKASH_MODE = environment or legacy_mode or "sandbox"
         if self.BKASH_MODE not in {"sandbox", "production"}:
-            raise ValueError("BKASH_MODE must be 'sandbox' or 'production'.")
+            raise ValueError("BKASH_ENVIRONMENT must be 'sandbox' or 'production'.")
+        self.BKASH_ENABLED = _as_bool(os.getenv("BKASH_ENABLED"), default=bool(environment or legacy_mode))
         self.BKASH_ALLOW_PRODUCTION = _as_bool(os.getenv("BKASH_ALLOW_PRODUCTION"), default=False)
         explicit_base = (_env("BKASH_BASE_URL") or "").rstrip("/") or None
         self.BKASH_BASE_URL = explicit_base or (BKASH_SANDBOX_BASE_URL if self.BKASH_MODE == "sandbox" else None)
@@ -89,15 +165,23 @@ class Config:
             self.BKASH_TIMEOUT_SECONDS = min(60.0, max(5.0, float(_env("BKASH_TIMEOUT_SECONDS") or 30)))
         except ValueError:
             raise ValueError("BKASH_TIMEOUT_SECONDS must be a number of seconds.") from None
+        # "raw" sends the access token as bKash's own samples do; "bearer" prefixes "Bearer ".
+        # The documentation shows both; the client also switches by itself if bKash refuses one.
+        self.BKASH_AUTH_SCHEME = (_env("BKASH_AUTH_SCHEME") or "raw").lower()
+        if self.BKASH_AUTH_SCHEME not in {"raw", "bearer"}:
+            raise ValueError("BKASH_AUTH_SCHEME must be 'raw' or 'bearer'.")
+        # Optional, for local development: keep the access token in this file between restarts
+        # (bKash blocks an app for an hour after more than two token requests in an hour, and a
+        # reloading dev server would otherwise ask again on every restart). Git-ignored.
+        self.BKASH_TOKEN_CACHE_FILE = _env("BKASH_TOKEN_CACHE_FILE")
         # Where bKash sends the buyer back: the frontend's /payments/bkash/return page.
+        # In the sandbox it defaults to the first frontend origin (the local dev server).
         self.PAYMENT_RETURN_BASE_URL = (_env("PAYMENT_RETURN_BASE_URL") or "").rstrip("/") or None
         if self.PAYMENT_RETURN_BASE_URL and not self.PAYMENT_RETURN_BASE_URL.startswith(("https://", "http://localhost", "http://127.0.0.1")):
             raise ValueError("PAYMENT_RETURN_BASE_URL must be https (or a localhost address for development).")
-
-        origins = _split_csv(os.getenv("CORS_ORIGINS"))
-        self.CORS_ORIGINS = origins or list(DEFAULT_CORS_ORIGINS)
-        if "*" in self.CORS_ORIGINS:
-            raise ValueError("CORS_ORIGINS must list explicit origins; '*' is not allowed.")
+        if self.PAYMENT_RETURN_BASE_URL is None and self.BKASH_MODE == "sandbox":
+            self.PAYMENT_RETURN_BASE_URL = next(
+                (o for o in self.CORS_ORIGINS if o.startswith(("https://", "http://localhost", "http://127.0.0.1"))), None)
 
     def get_database_url(self) -> str:
         return self.DATABASE_URL
@@ -105,6 +189,11 @@ class Config:
     @property
     def photo_storage_configured(self) -> bool:
         return bool(self.SUPABASE_URL and self.SUPABASE_SERVICE_ROLE_KEY)
+
+    @property
+    def media_url_secret(self) -> str | None:
+        """Signs media links. Backend use only: never returned or logged."""
+        return self._media_url_secret
 
     @property
     def bkash_credentials(self) -> tuple[str, str, str, str] | None:
@@ -135,6 +224,7 @@ class Config:
 
     def __repr__(self) -> str:  # never print secrets
         return (f"Config(photo_storage_configured={self.photo_storage_configured}, "
+                f"media_storage={self.MEDIA_STORAGE!r}, "
                 f"bkash_configured={self.bkash_configured}, bkash_mode={self.BKASH_MODE!r})")
 
 

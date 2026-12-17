@@ -18,6 +18,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, PlainSerialize
 
 from src.schemas.enums import ListingGrade, SellingUnit
 from src.schemas.marketplace import CropSummary, ListingLocation, ListingPhoto, clean_description
+from src.schemas.media import MediaOut
 
 T = TypeVar("T")
 
@@ -163,6 +164,9 @@ class CancelOrderIn(_In):
 
 class MessageIn(_In):
     body: str = Field(max_length=MAX_MESSAGE * 2)
+    # Migration 013: the app's own id for this send. Sending again with the same id returns
+    # the first message instead of a duplicate (a retry after a lost connection).
+    client_message_id: UUID | None = None
 
     @field_validator("body")
     @classmethod
@@ -358,12 +362,17 @@ class MessageEvent(_Out):
 class MessageOut(_Out):
     message_id: UUID
     sender: Literal["me", "counterparty", "system"]
-    message_type: Literal["text", "offer_event", "system"]
+    # image / video / voice: migration 013 (body is then an optional caption)
+    message_type: Literal["text", "image", "video", "voice", "offer_event", "system"]
     body: str | None = None
     event: MessageEvent | None = None
     offer_id: UUID | None = None
     sent_at: datetime
     read_at: datetime | None = None
+    media: MediaOut | None = None
+    deleted: bool = False
+    client_message_id: UUID | None = None
+    can_delete: bool = False
 
 
 class MessagePage(_Out):
@@ -401,6 +410,9 @@ class OrderOut(_Out):
     payment_terms: str | None = None
     advance_amount: Dec | None = None
     balance_due_date: date | None = None
+    # The Biponi confirmation fee still to pay (single-order view only; None in lists). Transport
+    # can be requested once it is 0, and only by the buyer.
+    confirmation_fee_left: Dec | None = None
 
 
 class AcceptOfferOut(_Out):

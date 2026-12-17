@@ -18,6 +18,7 @@ from src.models.models import (
     ChatMessage,
     Crop,
     Listing,
+    MediaAsset,
     NegotiationThread,
     Offer,
     Order,
@@ -49,6 +50,7 @@ from src.schemas.trade import (
     ThreadPermissions,
     money,
 )
+from src.services import media_services
 from src.services.payment_terms import normalise_terms
 from src.services.trade_common import (
     E_ADDRESS,
@@ -643,13 +645,35 @@ def _parse_event(body: str | None) -> MessageEvent | None:
         return None
 
 
-def _message_out(row, me: UUID) -> MessageOut:
+# Messages people write: text, and (migration 013) photo, video and voice messages.
+PERSON_TYPES = (ChatMessageMessageType.TEXT, ChatMessageMessageType.VOICE)
+MEDIA_KINDS = {"image": "image", "video": "video", "audio": "voice"}
+
+
+def _message_out(row, me: UUID, media: dict | None = None) -> MessageOut:
     kind = _value(row.message_type)
-    if kind == ChatMessageMessageType.TEXT.value:
+    if kind in (ChatMessageMessageType.TEXT.value, ChatMessageMessageType.VOICE.value):
+        mine = row.sender_id == me
+        sender = "me" if mine else "counterparty"
+        if row.deleted_at is not None:
+            return MessageOut(
+                message_id=row.message_id, sender=sender, message_type="text", body=None,
+                offer_id=None, sent_at=row.sent_at, read_at=row.read_at, deleted=True,
+            )
+        asset = (media or {}).get(row.media_asset_id) if row.media_asset_id else None
+        message_type = MEDIA_KINDS.get(asset.kind, "text") if asset is not None else "text"
+        if kind == ChatMessageMessageType.VOICE.value and asset is None:
+            # A voice message whose file is gone (or a pre-013 voice row): say so, never break.
+            return MessageOut(
+                message_id=row.message_id, sender=sender, message_type="text", body=None,
+                offer_id=None, sent_at=row.sent_at, read_at=row.read_at, deleted=True,
+            )
         return MessageOut(
-            message_id=row.message_id, sender="me" if row.sender_id == me else "counterparty",
-            message_type="text", body=row.body, event=None, offer_id=row.offer_id,
+            message_id=row.message_id, sender=sender,
+            message_type=message_type, body=row.body, event=None, offer_id=row.offer_id,
             sent_at=row.sent_at, read_at=row.read_at,
+            media=media_services.media_out(asset) if asset is not None else None,
+            client_message_id=row.client_message_id if mine else None, can_delete=mine,
         )
     return MessageOut(
         message_id=row.message_id, sender="system",
@@ -662,7 +686,26 @@ def _message_out(row, me: UUID) -> MessageOut:
 _MESSAGE_COLUMNS = (
     ChatMessage.message_id, ChatMessage.sender_id, ChatMessage.message_type, ChatMessage.body,
     ChatMessage.offer_id, ChatMessage.sent_at, ChatMessage.read_at,
+    ChatMessage.media_asset_id, ChatMessage.client_message_id, ChatMessage.deleted_at,
 )
+
+
+def _media_of(db: Session, rows) -> dict:
+    """The live files of these messages, by asset id (only ever called for a participant)."""
+    ids = {row.media_asset_id for row in rows if row.media_asset_id and row.deleted_at is None}
+    if not ids:
+        return {}
+    found = db.execute(
+        select(MediaAsset.asset_id, MediaAsset.kind, MediaAsset.mime_type, MediaAsset.size_bytes,
+               MediaAsset.duration_seconds, MediaAsset.poster_key, MediaAsset.created_at)
+        .where(MediaAsset.asset_id.in_(ids), MediaAsset.deleted_at.is_(None))
+    ).all()
+    return {row.asset_id: row for row in found}
+
+
+def _one_message(db: Session, me: UUID, message_id: UUID) -> MessageOut:
+    row = db.execute(select(*_MESSAGE_COLUMNS).where(ChatMessage.message_id == message_id)).one()
+    return _message_out(row, me, _media_of(db, [row]))
 
 
 def _require_participant(db: Session, me: UUID, thread_id: UUID):
@@ -677,8 +720,8 @@ def list_messages(db: Session, me: UUID, thread_id: UUID, *, before: UUID | None
     _require_participant(db, me, thread_id)
     stmt = select(*_MESSAGE_COLUMNS).where(
         ChatMessage.thread_id == thread_id,
-        ChatMessage.message_type.in_([ChatMessageMessageType.TEXT, ChatMessageMessageType.OFFER_EVENT,
-                                      ChatMessageMessageType.SYSTEM]),
+        ChatMessage.message_type.in_([ChatMessageMessageType.TEXT, ChatMessageMessageType.VOICE,
+                                      ChatMessageMessageType.OFFER_EVENT, ChatMessageMessageType.SYSTEM]),
     )
     if before is not None:
         anchor = db.execute(
@@ -693,25 +736,131 @@ def list_messages(db: Session, me: UUID, thread_id: UUID, *, before: UUID | None
         )
     rows = db.execute(stmt.order_by(ChatMessage.sent_at.desc(), ChatMessage.message_id.desc()).limit(limit + 1)).all()
     has_more = len(rows) > limit
-    items = [_message_out(row, me) for row in reversed(rows[:limit])]
+    page = rows[:limit]
+    media = _media_of(db, page)
+    items = [_message_out(row, me, media) for row in reversed(page)]
     return MessagePage(items=items, has_more=has_more)
+
+
+def _sent_before(db: Session, me: UUID, thread_id: UUID, client_message_id: UUID | None) -> UUID | None:
+    """The message this send already created (same sender and client id), if any."""
+    if client_message_id is None:
+        return None
+    row = db.execute(
+        select(ChatMessage.message_id, ChatMessage.thread_id)
+        .where(ChatMessage.sender_id == me, ChatMessage.client_message_id == client_message_id)
+    ).one_or_none()
+    if row is None:
+        return None
+    if row.thread_id != thread_id:
+        raise conflict("This message id was already used in another conversation.")
+    return row.message_id
+
+
+def _lock_open_thread(db: Session, me: UUID, thread_id: UUID):
+    thread = _lock_thread(db, me, thread_id, share=True)
+    if thread is None:
+        raise not_found(E_THREAD)
+    if _value(thread.status) not in (OPEN.value, NegotiationThreadStatus.AGREED.value):
+        raise conflict(E_THREAD_CLOSED)
+    return thread
 
 
 def send_message(db: Session, me: UserModel, thread_id: UUID, body: MessageIn) -> MessageOut:
     with write_transaction(db):
-        thread = _lock_thread(db, me.user_id, thread_id, share=True)
-        if thread is None:
-            raise not_found(E_THREAD)
-        if _value(thread.status) not in (OPEN.value, NegotiationThreadStatus.AGREED.value):
-            raise conflict(E_THREAD_CLOSED)
-        message_id = db.execute(
-            ChatMessage.__table__.insert().values(
-                thread_id=thread_id, sender_id=me.user_id, message_type=ChatMessageMessageType.TEXT.value,
-                body=body.body, sent_at=func.clock_timestamp(),
-            ).returning(ChatMessage.message_id)
-        ).scalar_one()
-    row = db.execute(select(*_MESSAGE_COLUMNS).where(ChatMessage.message_id == message_id)).one()
-    return _message_out(row, me.user_id)
+        _lock_open_thread(db, me.user_id, thread_id)
+        message_id = _sent_before(db, me.user_id, thread_id, body.client_message_id)
+        if message_id is None:
+            message_id = db.execute(
+                ChatMessage.__table__.insert().values(
+                    thread_id=thread_id, sender_id=me.user_id, message_type=ChatMessageMessageType.TEXT.value,
+                    body=body.body, sent_at=func.clock_timestamp(), client_message_id=body.client_message_id,
+                ).returning(ChatMessage.message_id)
+            ).scalar_one()
+    return _one_message(db, me.user_id, message_id)
+
+
+def check_can_send(db: Session, me: UserModel, thread_id: UUID, client_message_id: UUID | None) -> UUID | None:
+    """Before reading an upload: the caller takes part and the chat is open. Returns the
+    message a repeated send already created (then nothing is uploaded again)."""
+    try:
+        _lock_open_thread(db, me.user_id, thread_id)
+        return _sent_before(db, me.user_id, thread_id, client_message_id)
+    finally:
+        db.rollback()  # no lock is held during the upload
+
+
+def send_media_message(db: Session, me: UserModel, thread_id: UUID, storage, checked, poster,
+                       duration: float | None, caption: str | None, client_message_id: UUID | None) -> MessageOut:
+    """Migration 013: a photo, video or voice message. The file is stored first; the message
+    only exists once its file does, and a failed upload leaves no message (and no file)."""
+    earlier = check_can_send(db, me, thread_id, client_message_id)
+    if earlier is not None:
+        return _one_message(db, me.user_id, earlier)
+    key, poster_key = media_services.store_files(storage, checked, poster)
+    try:
+        with write_transaction(db):
+            _lock_open_thread(db, me.user_id, thread_id)
+            earlier = _sent_before(db, me.user_id, thread_id, client_message_id)
+            if earlier is not None:
+                raise _AlreadySent(earlier)
+            asset_id = media_services.insert_asset(db, me.user_id, checked, key, poster_key, duration)
+            kind = ChatMessageMessageType.VOICE if checked.kind == "audio" else ChatMessageMessageType.TEXT
+            message_id = db.execute(
+                ChatMessage.__table__.insert().values(
+                    thread_id=thread_id, sender_id=me.user_id, message_type=kind.value,
+                    body=caption or None, media_asset_id=asset_id, client_message_id=client_message_id,
+                    sent_at=func.clock_timestamp(),
+                ).returning(ChatMessage.message_id)
+            ).scalar_one()
+    except _AlreadySent as done:
+        media_services.remove_files(storage, [key, poster_key])
+        return _one_message(db, me.user_id, done.message_id)
+    except BaseException:
+        media_services.remove_files(storage, [key, poster_key])
+        raise
+    return _one_message(db, me.user_id, message_id)
+
+
+class _AlreadySent(Exception):
+    def __init__(self, message_id: UUID):
+        super().__init__("already sent")
+        self.message_id = message_id
+
+
+E_NOT_YOUR_MESSAGE = "You can only delete your own messages."
+
+
+def delete_message(db: Session, me: UserModel, thread_id: UUID, message_id: UUID, storage) -> MessageOut:
+    """The sender removes their own text, photo, video or voice message. It stays in the
+    conversation as "deleted" (so replies keep their place); its file is removed."""
+    keys: list[str | None] = []
+    with write_transaction(db):
+        _require_participant(db, me.user_id, thread_id)
+        row = db.execute(
+            select(ChatMessage.sender_id, ChatMessage.message_type, ChatMessage.deleted_at, ChatMessage.media_asset_id)
+            .where(ChatMessage.message_id == message_id, ChatMessage.thread_id == thread_id)
+            .with_for_update()
+        ).one_or_none()
+        if row is None or _value(row.message_type) not in (ChatMessageMessageType.TEXT.value, ChatMessageMessageType.VOICE.value):
+            raise not_found("This message was not found in the negotiation.")
+        if row.sender_id != me.user_id:
+            raise forbidden(E_NOT_YOUR_MESSAGE)
+        if row.deleted_at is None:
+            if row.media_asset_id is not None:
+                asset = db.execute(
+                    update(MediaAsset).where(MediaAsset.asset_id == row.media_asset_id, MediaAsset.deleted_at.is_(None))
+                    .values(deleted_at=func.clock_timestamp())
+                    .returning(MediaAsset.storage_key, MediaAsset.poster_key)
+                    .execution_options(synchronize_session=False)
+                ).one_or_none()
+                if asset is not None:
+                    keys = [asset.storage_key, asset.poster_key]
+            db.execute(update(ChatMessage).where(ChatMessage.message_id == message_id)
+                       .values(deleted_at=func.clock_timestamp(), body=None)
+                       .execution_options(synchronize_session=False))
+    media_services.remove_files(storage, keys)
+    return _one_message(db, me.user_id, message_id)
 
 
 def mark_read(db: Session, me: UserModel, thread_id: UUID) -> None:

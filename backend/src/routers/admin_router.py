@@ -15,6 +15,7 @@ from src.core.database import get_db
 from src.core.security import get_current_user, require_admin
 from src.models.models import User as UserModel
 from src.schemas.admin import (
+    AgentCreateIn,
     AdminDriverRow,
     AdminListingRow,
     AdminOrderDetail,
@@ -35,7 +36,9 @@ from src.schemas.admin import (
 )
 from src.schemas.marketplace import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
 from src.schemas.finance import BakiOut
-from src.services import admin_services, baki_services
+from src.schemas.district_agent import DistrictAgentResponse
+from src.services import admin_services, agent_provisioning, baki_services
+from src.services.agent_provisioning import IdentityProvider
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 disputes_router = APIRouter(prefix="/api/orders", tags=["disputes"])
@@ -106,6 +109,15 @@ def driver_decision(user_id: UUID, body: DriverActionIn, admin: Admin, db: Db) -
 @router.get("/coverage", response_model=CoverageOut)
 def coverage(admin: Admin, db: Db) -> CoverageOut:
     return admin_services.coverage(db)
+
+
+@router.post("/agents", response_model=DistrictAgentResponse, status_code=status.HTTP_201_CREATED)
+def create_agent(body: AgentCreateIn, admin: Admin, db: Db,
+                 provider: IdentityProvider = Depends(agent_provisioning.get_identity_provider)) -> DistrictAgentResponse:
+    """Create a district agent from a name, phone number and district. The server finds or
+    creates the Firebase phone sign-in and creates the agent's account and agent record."""
+    return agent_provisioning.create_agent(db, admin, name=body.name, phone_number=body.phone_number,
+                                           district_id=body.district_id, firebase_uid=None, provider=provider)
 
 
 @router.post("/agents/{agent_id}/active", response_model=CoverageOut)

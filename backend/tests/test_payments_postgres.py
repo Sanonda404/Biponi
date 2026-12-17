@@ -369,10 +369,16 @@ def test_group_deal_orders_are_paid_only_after_the_group_closes(pay):
 def test_cod_with_a_biponi_driver_from_choice_to_reconciliation(pay):
     client, Session, fake = pay
     set_policy(client)
+    # Since 17 Dec transport waits for the Biponi confirmation fee (135 here), paid with bKash
+    # and verified; the rest of the order is then paid in cash. Totals are unchanged.
+    fee = call(client, "POST", f"/api/orders/{ORDER}/payments/bkash", B, json={"idempotency_key": key(), "pay": "fee"})
+    assert fee.status_code == 200 and fee.json()["payment"]["amount"] == "135.00", fee.text
+    fake.approve(provider_id(fee))
+    assert callback(client, provider_id(fee)).json()["status"] == "paid"
     job = request(client, Session).json()["job_id"]  # the buyer books transport: they pay the fare
     chosen = choose_cod(client)
     assert chosen["state"] == "cod" and chosen["delivery_fee_pending"] is True
-    assert chosen["live_payment"]["amount"] == "12655.00"  # 12,500 + 135 + 20 (fare not agreed yet)
+    assert chosen["live_payment"]["amount"] == "12520.00"  # 12,500 + 20 (the fee is paid; fare not agreed yet)
     code = chosen["cod"]["delivery_code"]
     assert len(code) == 6 and code.isdigit()
     assert summary(client, token=F)["cod"]["delivery_code"] is None  # only the buyer sees it
@@ -381,24 +387,24 @@ def test_cod_with_a_biponi_driver_from_choice_to_reconciliation(pay):
     made = offer(client, job, D, "3000")
     accepted = call(client, "POST", f"/api/transport/offers/{latest_offer_id(made.json(), 'Sumon Ali')}/accept", B)
     assert accepted.status_code == 200, accepted.text
-    assert summary(client)["live_payment"]["amount"] == "15655.00"  # the fare is now included
+    assert summary(client)["live_payment"]["amount"] == "15520.00"  # the fare is now included
     assert "Cash on delivery amount updated" in titles(Session, BUYER)
     assert "Collect cash on delivery" in titles(Session, DRIVER)
     task = call(client, "GET", f"/api/orders/{ORDER}/cod", D)
-    assert task.json()["amount_expected"] == "15655.00" and task.json()["can_collect"] is False
+    assert task.json()["amount_expected"] == "15520.00" and task.json()["can_collect"] is False
     assert code not in task.text
 
     drive_to(client, job, 75)
     blocked = call(client, "POST", f"/api/transport/jobs/{job}/progress", D, json={"progress_pct": 100})
     assert blocked.status_code == 409 and "Collect the cash" in blocked.json()["detail"]
-    wrong_code = collect(client, D, "000000" if code != "000000" else "111111", "15655")
+    wrong_code = collect(client, D, "000000" if code != "000000" else "111111", "15520")
     assert wrong_code.status_code == 422 and "4 attempts left" in wrong_code.json()["detail"]
     wrong_amount = collect(client, D, code, "15000")
-    assert wrong_amount.status_code == 422 and "15,655" in wrong_amount.json()["detail"]
-    assert collect(client, F, code, "15655").status_code == 403  # the driver delivers, so the driver collects
-    collected = collect(client, D, code, "15655")
+    assert wrong_amount.status_code == 422 and "15,520" in wrong_amount.json()["detail"]
+    assert collect(client, F, code, "15520").status_code == 403  # the driver delivers, so the driver collects
+    collected = collect(client, D, code, "15520")
     assert collected.status_code == 200 and collected.json()["status"] == "collected"
-    assert collect(client, D, code, "15655").status_code == 200  # a retried request changes nothing
+    assert collect(client, D, code, "15520").status_code == 200  # a retried request changes nothing
     done = call(client, "POST", f"/api/transport/jobs/{job}/progress", D, json={"progress_pct": 100})
     assert done.status_code == 201, done.text
     assert order_status(Session) == "delivered"
@@ -406,21 +412,21 @@ def test_cod_with_a_biponi_driver_from_choice_to_reconciliation(pay):
     farmer, driver = wallet(client, F), wallet(client, D)
     assert (farmer["pending"], farmer["available"]) == ("11875.00", "0.00")
     assert (driver["pending"], driver["available"], driver["cash_to_remit"], driver["withdrawable"]) == (
-        "2700.00", "0.00", "15655.00", "0.00")
+        "2700.00", "0.00", "15520.00", "0.00")
     assert bal(Session, "platform_revenue") == Decimal("-1080.00")  # 625 + 300 + 135 + 20
     cod = call(client, "GET", "/api/admin/finance/cod?status=collected", A).json()["items"][0]
-    assert cod["remittance_due"] == "12955.00" and cod["collector_role"] == "driver"
+    assert cod["remittance_due"] == "12820.00" and cod["collector_role"] == "driver"
 
     url = f"/api/admin/finance/cod/{cod['collection_id']}/reconcile"
-    assert call(client, "POST", url, A, json={"remitted_amount": "15655", "reference": "CASH-001"}).status_code == 422
-    reconciled = call(client, "POST", url, A, json={"remitted_amount": "12955", "reference": "CASH-001"})
+    assert call(client, "POST", url, A, json={"remitted_amount": "15520", "reference": "CASH-001"}).status_code == 422
+    reconciled = call(client, "POST", url, A, json={"remitted_amount": "12820", "reference": "CASH-001"})
     assert reconciled.status_code == 200 and reconciled.json()["status"] == "reconciled"
-    assert call(client, "POST", url, A, json={"remitted_amount": "12955", "reference": "CASH-001"}).status_code == 200
+    assert call(client, "POST", url, A, json={"remitted_amount": "12820", "reference": "CASH-001"}).status_code == 200
     farmer, driver = wallet(client, F), wallet(client, D)
     assert (farmer["pending"], farmer["available"]) == ("0.00", "11875.00")
     assert (driver["pending"], driver["available"], driver["cash_to_remit"]) == ("0.00", "0.00", "0.00")
     assert driver["lifetime_earnings"] == "2700.00"  # kept from the cash it collected
-    assert bal(Session, "platform_cash") == Decimal("12955.00")
+    assert bal(Session, "platform_cash") == Decimal("12955.00")  # 135 by bKash + 12,820 remitted
     assert "Earnings now available" in titles(Session, FARMER)
     assert_ledger_balanced(Session)
 

@@ -73,6 +73,9 @@ DELIVERED_ORDER = ("delivered", "completed")
 
 MAX_CODE_ATTEMPTS = 5
 BKASH_SESSION_MINUTES = 60  # an unfinished checkout is expired (after asking bKash) after this
+# A payment whose single Execute went unanswered and that bKash still reports as "Initiated"
+# this long afterwards was not completed (bKash: retry from Create when Query says Initiated).
+BKASH_VERIFY_GIVE_UP_MINUTES = 15
 
 E_PAYMENTS_OFF = "Payments are not available yet. Please try again later."
 E_PAYMENT = "This payment was not found."
@@ -298,6 +301,12 @@ class Charges:
         }
         return {name: max(ZERO, money(amount - self.paid_parts.get(name, ZERO))) for name, amount in parts.items()}
 
+    @property
+    def confirmation_fee_left(self) -> Decimal:
+        """The Biponi confirmation fee (the buyer's platform fee) not yet covered by a verified
+        payment. Only the buyer pays it; it must be paid before transport can be requested."""
+        return max(ZERO, money(self.platform_fee - self.paid_parts.get("platform_fee", ZERO)))
+
 
 def order_charges(db: Session, order: Any, *, with_cod: bool | None = None) -> Charges:
     """What the buyer owes for `order` (a row with order_id, buyer_id, farmer_id, total_amount).
@@ -377,7 +386,9 @@ def earnings_account(db: Session, order_id: UUID) -> str:
 
 # Migration 012: an instalment pays the goods first, then the buyer fee, the delivery fee and
 # the COD fee, so an advance always goes to the farmer's goods first.
-INSTALMENT_ORDER = ("subtotal", "platform_fee", "delivery_fee", "cod_fee")
+# The confirmation fee comes first, so the first verified payment of an order (however small the
+# advance) always confirms it.
+INSTALMENT_ORDER = ("platform_fee", "subtotal", "delivery_fee", "cod_fee")
 
 
 def split_amount(parts: dict[str, Decimal], amount: Decimal) -> dict[str, Decimal]:
@@ -391,6 +402,18 @@ def split_amount(parts: dict[str, Decimal], amount: Decimal) -> dict[str, Decima
     if left > ZERO:
         raise ValueError("The amount is more than what is due.")
     return out
+
+
+def confirmation_fee_left(db: Session, order_id: UUID) -> Decimal:
+    """What is left of the order's confirmation fee (0 when Biponi charges none). Settled
+    payments only: an initiated, verifying or failed bKash payment never counts. Before
+    migration 009 there is nothing to pay (0)."""
+    if not payments_ready(db):
+        return ZERO
+    order = db.execute(
+        select(Order.order_id, Order.buyer_id, Order.farmer_id, Order.total_amount).where(Order.order_id == order_id)
+    ).one()
+    return order_charges(db, order, with_cod=False).confirmation_fee_left
 
 
 def order_terms(db: Session, order_id: UUID) -> Any:

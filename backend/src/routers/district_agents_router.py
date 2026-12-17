@@ -21,6 +21,7 @@ from src.schemas.district_agent import (
 )
 from src.schemas.district_agent import PendingListingResponse
 from src.services import district_agent_services as service
+from src.services import agent_provisioning
 
 router = APIRouter(prefix="/api/district-agents", tags=["District Agents"])
 
@@ -32,13 +33,19 @@ farmers_only = require_roles(UserRole.FARMER)
     "/",
     response_model=DistrictAgentResponse,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_admin)],
 )
 def create_agent_endpoint(
     payload: DistrictAgentCreate,
     db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
 ):
-    return service.create_district_agent(db, payload)
+    # Integration (Lamia, 17 Dec): the same checks as the admin workspace's POST /api/admin/agents
+    # (valid district and phone, no duplicate phone or UID, never an existing non-agent account)
+    # and the agent's users row (role agent) is created or linked too. Here the Firebase UID is
+    # given by the caller; the admin workspace looks it up or creates it in Firebase instead.
+    return agent_provisioning.create_agent(db, admin, name=payload.name, phone_number=payload.phone_number,
+                                           district_id=payload.district_id, firebase_uid=payload.firebase_uid,
+                                           provider=None)
 
 
 @router.get("/me", response_model=DistrictAgentResponse)

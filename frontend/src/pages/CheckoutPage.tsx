@@ -4,7 +4,7 @@
 // verified it with bKash (see BkashReturnPage).
 import { useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
-import { Banknote, CheckCircle2, Loader2, Lock, Smartphone } from "lucide-react";
+import { Banknote, CheckCircle2, Loader2, Lock, Smartphone, Truck } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "../components/language-context";
 import { TradePageFrame } from "../components/trade/TradePageFrame";
@@ -23,7 +23,7 @@ import { termsLabel } from "../lib/payment-terms";
 import { cn } from "../lib/utils";
 
 type Method = "bkash" | "cod";
-type Portion = "due_now" | "all";
+type Portion = "due_now" | "all" | "fee";
 
 export function CheckoutPage() {
   const { orderId } = useParams();
@@ -73,6 +73,10 @@ function Checkout({ data, onChange, refresh }: { data: OrderPayment; onChange: (
   const hasTerms = Boolean(options.payment_terms);
   const dueNow = options.due_now ?? options.bkash_amount;
   const [portion, setPortion] = useState<Portion>(isPositive(dueNow) ? "due_now" : "all");
+  // The Biponi confirmation fee confirms the order: until it is paid, transport cannot be
+  // requested. It can be paid on its own (e.g. before paying the rest in cash on delivery).
+  const feeLeft = options.confirmation_fee_left ?? "0";
+  const feeOwed = isPositive(feeLeft);
 
   if (!isPositive(data.due)) {
     return (
@@ -90,9 +94,14 @@ function Checkout({ data, onChange, refresh }: { data: OrderPayment; onChange: (
   }
 
   const verifying = data.live_payment?.status === "verifying";
-  const bkashAmount = hasTerms && portion === "due_now" ? dueNow : options.bkash_amount;
+  const fullAmount = hasTerms && portion === "due_now" ? dueNow : options.bkash_amount;
+  const bkashAmount = portion === "fee" ? feeLeft : fullAmount;
   const amount = method === "bkash" ? bkashAmount : options.cod_amount;
   const splitChoice = hasTerms && isPositive(options.due_later ?? "0");
+  // Offer "only the fee" when it is less than the smallest other choice.
+  const smallest = splitChoice && isPositive(dueNow) ? dueNow : options.bkash_amount;
+  const feeChoice = feeOwed && Number(feeLeft) < Number(smallest);
+  const portionChoice = (splitChoice || feeChoice) && method === "bkash";
 
   async function pay() {
     setBusy(true);
@@ -100,7 +109,8 @@ function Checkout({ data, onChange, refresh }: { data: OrderPayment; onChange: (
     key.current ??= newIdempotencyKey();
     try {
       if (method === "bkash") {
-        const started = await paymentApi.startBkash(data.order_id, key.current, hasTerms ? portion : "due_now");
+        const pay = portion === "fee" ? "fee" : hasTerms ? portion : "due_now";
+        const started = await paymentApi.startBkash(data.order_id, key.current, pay);
         const url = started.redirect_url ?? started.payment.redirect_url;
         if (!url) throw new Error("bKash did not return a payment page. Please try again.");
         // Leave for bKash's own page; it sends the buyer back to /payments/bkash/return.
@@ -152,9 +162,32 @@ function Checkout({ data, onChange, refresh }: { data: OrderPayment; onChange: (
           </div>
         </Panel>
 
-        {splitChoice && method === "bkash" && (
+        {feeOwed && (
+          <p className="flex gap-2 rounded-md border border-primary/30 bg-primary/5 p-3 text-sm">
+            <Truck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+            <span>
+              {t("Pay the Biponi confirmation fee to confirm this order. You can request transport once it is paid.")}
+            </span>
+          </p>
+        )}
+
+        {portionChoice && (
           <Panel title={t("How much to pay now")}>
             <div role="radiogroup" aria-label={t("How much to pay now")} className="grid gap-2 sm:grid-cols-2">
+              {feeChoice && (
+                <PortionCard
+                  selected={portion === "fee"}
+                  disabled={false}
+                  onSelect={() => {
+                    setPortion("fee");
+                    key.current = null;
+                  }}
+                  title="Confirmation fee only"
+                  amount={feeLeft}
+                  note="Confirms the order. Pay the rest later as agreed."
+                />
+              )}
+              {splitChoice && (
               <PortionCard
                 selected={portion === "due_now"}
                 disabled={!isPositive(dueNow)}
@@ -166,6 +199,7 @@ function Checkout({ data, onChange, refresh }: { data: OrderPayment; onChange: (
                 amount={dueNow}
                 note={isPositive(dueNow) ? null : "Nothing is payable yet under the agreed terms."}
               />
+              )}
               <PortionCard
                 selected={portion === "all"}
                 disabled={false}
@@ -219,6 +253,14 @@ function Checkout({ data, onChange, refresh }: { data: OrderPayment; onChange: (
           }
         >
           <BreakdownList breakdown={data.charges} />
+          {options.confirmation_fee && isPositive(options.confirmation_fee) && (
+            <p className="mt-3 flex justify-between gap-3 text-sm">
+              <span className="text-muted-foreground">{t("Confirmation fee")}</span>
+              <span className={feeOwed ? "font-medium text-[var(--clay)]" : "font-medium text-primary"}>
+                {feeOwed ? t("Not paid yet") : t("Paid")}
+              </span>
+            </p>
+          )}
           {isPositive(data.paid) && (
             <p className="mt-3 flex justify-between text-sm">
               <span className="text-muted-foreground">{t("Already paid")}</span>

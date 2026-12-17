@@ -177,10 +177,10 @@ test("the bKash return URL is read strictly; anything odd is rejected", () => {
 test("the breakdown hides zero lines but always shows the crop price", () => {
   assert.deepEqual(
     fmt.breakdownRows(BREAKDOWN).map((r) => r.label),
-    ["Crop price", "Platform fee"],
+    ["Crop subtotal", "Biponi confirmation fee"],
   );
   const all = fmt.breakdownRows({ subtotal: "1", delivery_fee: "2", platform_fee: "3", cod_fee: "4", discount: "5" });
-  assert.deepEqual(all.map((r) => r.label), ["Crop price", "Delivery fee", "Platform fee", "Cash on delivery fee", "Discount"]);
+  assert.deepEqual(all.map((r) => r.label), ["Crop subtotal", "Driver delivery fee", "Biponi confirmation fee", "Cash on delivery fee", "Discount"]);
   assert.equal(all.at(-1)?.negative, true);
 });
 
@@ -209,7 +209,7 @@ test("payment requests never carry an amount, a status, a user id or a balance",
     .join("\n");
   // Starting a payment sends only the idempotency key and, since migration 012, which part to
   // pay ("due_now" or "all"): never an amount, which the server works out from the order.
-  assert.match(src, /startBkash: \(orderId: string, idempotencyKey: string, pay: "due_now" \| "all" = "due_now"\) =>\s*post<StartPaymentResult>\(`\/api\/orders\/\$\{id\(orderId\)\}\/payments\/bkash`, \{ idempotency_key: idempotencyKey, pay \}\)/);
+  assert.match(src, /startBkash: \(orderId: string, idempotencyKey: string, pay: "due_now" \| "all" \| "fee" = "due_now"\) =>\s*post<StartPaymentResult>\(`\/api\/orders\/\$\{id\(orderId\)\}\/payments\/bkash`, \{ idempotency_key: idempotencyKey, pay \}\)/);
   // Choosing COD sends only the idempotency key.
   assert.match(src, /chooseCod: \(orderId: string, idempotencyKey: string\) =>\s*post<OrderPayment>\(`\/api\/orders\/\$\{id\(orderId\)\}\/payments\/cod`, \{ idempotency_key: idempotencyKey \}\)/);
   // The bKash return only names the payment; the server verifies it with bKash.
@@ -255,7 +255,7 @@ test("status pills, amounts and the breakdown render", () => {
   assert.match(render(h(Taka, { value: "1250.50" })), /৳1,250\.50/);
   assert.match(render(h(Taka, { value: "-20", signed: true })), /−৳20/);
   const list = render(h(BreakdownList, { breakdown: BREAKDOWN }));
-  assert.match(list, /Crop price/);
+  assert.match(list, /Crop subtotal/);
   assert.match(list, /৳12,635/);
   assert.doesNotMatch(list, /Delivery fee/);
 });
@@ -321,7 +321,7 @@ test("the COD card asks for the amount and the code, and locks after too many wr
 test("payment screens render in Bangla", () => {
   const html = renderBn(h(OrderPaymentView, { data: orderPayment(), onChange: noop, refresh: noop }));
   assert.match(html, /পেমেন্ট বাকি/);
-  assert.match(html, /ফসলের দাম/);
+  assert.match(html, /ফসলের মোট দাম/); // "Crop subtotal" (17 Dec breakdown labels)
   assert.doesNotMatch(html, />Payment due</);
   const cod = renderBn(h(CodCollectCard, { task: codTask(), onChange: noop }));
   assert.match(cod, /নগদ পাওয়া নিশ্চিত করুন/);

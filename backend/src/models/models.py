@@ -480,6 +480,9 @@ class ChatMessage(Base):
 
     __table_args__ = (
         Index("ix_chat_messages_thread_sent", "thread_id", "sent_at"),  # migration 002
+        Index("ix_chat_messages_media_asset", "media_asset_id", postgresql_where=text("media_asset_id IS NOT NULL")),  # 013
+        Index("ux_chat_messages_sender_client", "sender_id", "client_message_id", unique=True,
+              postgresql_where=text("client_message_id IS NOT NULL")),  # 013
     )
 
     message_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
@@ -491,6 +494,10 @@ class ChatMessage(Base):
     offer_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("offers.offer_id", ondelete="SET NULL"))
     sent_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), server_default=func.now())
     read_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    # migration 013: a photo, video or voice message, the sender's id for one send, and removal
+    media_asset_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("media_assets.asset_id", ondelete="SET NULL"))
+    client_message_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True))
+    deleted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
 
     # relationships
     thread: Mapped["NegotiationThread"] = relationship(foreign_keys="ChatMessage.thread_id", lazy="raise", back_populates="chat_messages")
@@ -1729,4 +1736,53 @@ class FinanceAuditLog(Base):
     target_type: Mapped[str] = mapped_column(String(30))
     target_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True))
     detail: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+# ==========================================================================
+# N. Photos, videos and voice messages (migration 013)
+# ==========================================================================
+# Only metadata: the files are in object storage (src/services/media_storage.py).
+class MediaAsset(Base):
+    __tablename__ = "media_assets"
+
+    __table_args__ = (
+        CheckConstraint("kind IN ('image', 'video', 'audio')", name="ck_media_assets_kind"),
+        CheckConstraint("size_bytes > 0 AND size_bytes <= 524288000", name="ck_media_assets_size"),
+        CheckConstraint("poster_key IS NULL OR kind = 'video'", name="ck_media_assets_poster"),
+        Index("ix_media_assets_owner_created", "owner_id", text("created_at DESC")),
+    )
+
+    asset_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    owner_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"))
+    kind: Mapped[str] = mapped_column(String(8))
+    mime_type: Mapped[str] = mapped_column(String(40))
+    size_bytes: Mapped[int] = mapped_column(BigInteger)
+    duration_seconds: Mapped[Optional[Decimal]] = mapped_column(Numeric(8, 2))
+    storage_key: Mapped[str] = mapped_column(String(200), unique=True)
+    poster_key: Mapped[Optional[str]] = mapped_column(String(200), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    deleted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+
+
+class ListingMediaAsset(Base):
+    """Videos of a crop listing (its photos stay in listing_media, migration 003)."""
+    __tablename__ = "listing_media_assets"
+
+    __table_args__ = (CheckConstraint("position BETWEEN 0 AND 99", name="ck_listing_media_assets_position"),)
+
+    listing_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("listings.listing_id", ondelete="CASCADE"), primary_key=True)
+    asset_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("media_assets.asset_id", ondelete="CASCADE"), primary_key=True, unique=True)
+    position: Mapped[int] = mapped_column(SmallInteger, server_default=text("0"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class BuyRequestMedia(Base):
+    """Reference photos and videos of a buyer's request."""
+    __tablename__ = "buy_request_media"
+
+    __table_args__ = (CheckConstraint("position BETWEEN 0 AND 99", name="ck_buy_request_media_position"),)
+
+    request_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("buy_requests.request_id", ondelete="CASCADE"), primary_key=True)
+    asset_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("media_assets.asset_id", ondelete="CASCADE"), primary_key=True, unique=True)
+    position: Mapped[int] = mapped_column(SmallInteger, server_default=text("0"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

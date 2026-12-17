@@ -50,6 +50,8 @@ AGENTS_MIGRATION = MIGRATIONS / "011_district_agents_and_listing_review.sql"
 AGENTS_ROLLBACK = MIGRATIONS / "011_district_agents_and_listing_review_rollback.sql"
 ADMIN_TERMS_MIGRATION = MIGRATIONS / "012_admin_payment_terms_and_disputes.sql"
 ADMIN_TERMS_ROLLBACK = MIGRATIONS / "012_admin_payment_terms_and_disputes_rollback.sql"
+MEDIA_MIGRATION = MIGRATIONS / "013_media_and_chat_attachments.sql"
+MEDIA_ROLLBACK = MIGRATIONS / "013_media_and_chat_attachments_rollback.sql"
 # The tables migration 009 adds.
 PAYMENT_TABLES = frozenset({
     "finance_settings", "order_payments", "payment_events", "cod_collections", "refunds",
@@ -59,6 +61,9 @@ PAYMENT_TABLES = frozenset({
 BUY_REQUEST_TABLES = frozenset({"farmer_crops", "buy_requests", "bids"})
 # The tables migration 011 adds (it also adds listings.reject_reason and listings.reviewed_at).
 AGENT_TABLES = frozenset({"district_agents", "farmer_messages"})
+# The tables and chat_messages columns migration 013 adds (photos, videos and voice messages).
+MEDIA_TABLES = frozenset({"media_assets", "listing_media_assets", "buy_request_media"})
+MEDIA_COLUMNS = {"chat_messages": {"media_asset_id", "client_message_id", "deleted_at"}}
 
 requires_postgres = pytest.mark.skipif(not PG_URL, reason="BIPONI_PG_TEST_URL not set")
 
@@ -137,6 +142,7 @@ def build_database(
     apply_buy_requests_migration: bool | None = None,
     apply_agents_migration: bool | None = None,
     apply_admin_terms_migration: bool | None = None,
+    apply_media_migration: bool | None = None,
 ) -> None:
     """Fresh schema: 000 initial schema, seed rows, then 001 (firebase_uid), 002 (trade),
     003 (listing description, selling unit, photo metadata), 004 (transport and delivery),
@@ -144,9 +150,10 @@ def build_database(
     trust), 007 (Group Deals and users.upazila_id), 008 (the "Arrived at pickup" delivery
     milestone), 009 (payments, COD, ledger and payouts) 010 (buy requests, bids, farmer crops
     and orders.bid_id), 011 (district agents, farmer messages, listing review) and 012 (account
-    suspension, payment terms, dispute handling). Each of 003
+    suspension, payment terms, dispute handling) and 013 (photos, videos and voice messages). Each of 003
     to 007 follows the one before it unless told otherwise; 008 follows 007 only when 004 was
-    applied; 009 follows 008; 010 follows 009; 011 follows 010; 012 follows 011."""
+    applied; 009 follows 008; 010 follows 009; 011 follows 010; 012 follows 011; 013 follows 012
+    only when 010 was applied (its buy_request_media refers to 010's buy_requests)."""
     assert_throwaway(engine.url.render_as_string(hide_password=False))
     raw = engine.raw_connection()
     try:
@@ -193,8 +200,12 @@ def build_database(
         agents = buy_requests if apply_agents_migration is None else apply_agents_migration
         if agents:
             conn.execute(AGENTS_MIGRATION.read_text(encoding="utf-8"))
-        if agents if apply_admin_terms_migration is None else apply_admin_terms_migration:
+        admin_terms = agents if apply_admin_terms_migration is None else apply_admin_terms_migration
+        if admin_terms:
             conn.execute(ADMIN_TERMS_MIGRATION.read_text(encoding="utf-8"))
+        media = admin_terms and buy_requests
+        if media if apply_media_migration is None else apply_media_migration:
+            conn.execute(MEDIA_MIGRATION.read_text(encoding="utf-8"))
     finally:
         _release(raw)
 

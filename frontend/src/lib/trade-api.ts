@@ -74,8 +74,9 @@ export const tradeApi = {
     post<ThreadDetail>(`/api/negotiations/${id(threadId)}/close`, reason ? { reason } : undefined),
   messages: (threadId: string, params: { before?: string | null; limit?: number } = {}, signal?: AbortSignal) =>
     apiRequest<MessagePage>(`/api/negotiations/${id(threadId)}/messages${query(params)}`, { signal }),
-  sendMessage: (threadId: string, body: string) =>
-    post<Message>(`/api/negotiations/${id(threadId)}/messages`, { body }),
+  /** clientId: the app's id for this send, so a retry never posts the message twice. */
+  sendMessage: (threadId: string, body: string, clientId?: string) =>
+    post<Message>(`/api/negotiations/${id(threadId)}/messages`, clientId ? { body, client_message_id: clientId } : { body }),
   markRead: (threadId: string) => post<null>(`/api/negotiations/${id(threadId)}/read`),
   orders: (params: PageQuery & { status?: OrderStatus | null } = {}, signal?: AbortSignal) =>
     apiRequest<Page<Order>>(`/api/orders${query({ ...params })}`, { signal }),

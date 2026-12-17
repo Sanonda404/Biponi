@@ -12,3 +12,8 @@
 *.pem
 *.p12
 .secret
+# Uploaded photos, videos and voice messages in local development storage (MEDIA_STORAGE=local)
+media_store/
+
+# bKash access-token cache for local development (BKASH_TOKEN_CACHE_FILE)
+.bkash_token_cache.json*

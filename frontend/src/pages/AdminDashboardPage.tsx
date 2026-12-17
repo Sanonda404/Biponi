@@ -10,6 +10,7 @@ import {
   Landmark,
   MapPinned,
   Package,
+  Receipt,
   RefreshCw,
   ShieldCheck,
   Truck,
@@ -198,6 +199,22 @@ export function AdminDashboardPage() {
         <StatTile label={t("Active deliveries")} value={n(d.deliveries_active)} icon={<Truck />} to="/admin/orders?status=in_transit" hint={t("Open list")} />
         <StatTile label={t("Payments received")} value={taka(d.payments_settled_amount)} icon={<Landmark />}
           to="/admin/finance" hint={`${n(d.payments_settled_count)} ${t("payments")}`} />
+      </Group>
+
+      <Group title="Fees, transport and agents">
+        <StatTile label={t("Confirmation fees waiting")} value={n(d.confirmation_fees_pending_orders ?? 0)} icon={<Receipt />}
+          tone={d.confirmation_fees_pending_orders ? "clay" : "default"} to="/admin/orders?status=confirmed"
+          hint={taka(d.confirmation_fees_pending_amount ?? "0")} />
+        <StatTile label={t("Biponi fees collected")} value={taka(d.platform_fees_collected ?? "0")} icon={<Landmark />}
+          to="/admin/finance" hint={t("Confirmation fees received")} />
+        <StatTile label={t("Open transport requests")} value={n(d.transport_requests_open ?? 0)} icon={<Truck />}
+          to="/admin/orders" hint={t("Waiting for a driver")} />
+        <StatTile label={t("Completed deliveries")} value={n(d.deliveries_completed ?? 0)} icon={<Truck />}
+          to="/admin/orders?status=delivered" hint={t("Open list")} />
+        <StatTile label={t("Driver fees")} value={taka(d.driver_fees_collected ?? "0")} icon={<HandCoins />}
+          to="/admin/finance" hint={`${t("Agreed")}: ${taka(d.driver_fees_agreed ?? "0")}`} />
+        <StatTile label={t("Agent reviews (30 days)")} value={n(d.agent_reviews_30d ?? 0)} icon={<BadgeCheck />}
+          to="/admin/agents" hint={`${n(d.districts_without_agent)} ${t("districts without an agent")}`} />
       </Group>
 
       <section className="space-y-3">

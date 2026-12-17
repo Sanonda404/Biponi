@@ -188,3 +188,6 @@ export const TILES: Record<BaseLayer | "backup", { url: string; attribution: str
 
 /** Tiles failing before any loads: switch to the backup after this many errors. */
 export const TILE_ERRORS_BEFORE_BACKUP = 4;
+
+/** The live tracking map's name for the buyer and the farmer (Bangla: আপনার পণ্য কোথায়). */
+export const TRACKING_TITLE = "Where is your produce?";
