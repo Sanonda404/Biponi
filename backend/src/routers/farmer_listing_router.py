@@ -64,9 +64,9 @@ class VoiceListingExtractIn(BaseModel):
 
 class VoiceListingExtraction(BaseModel):
     crop_id: int | None = None
-    quantity: float | None = Field(default=None, gt=0)
+    quantity: float | None =None
     selling_unit: str | None = None
-    asking_price: float | None = Field(default=None, gt=0)
+    asking_price: float | None = None
     harvest_date: str | None = None
     available_from: str | None = None
     expires_at: str | None = None
