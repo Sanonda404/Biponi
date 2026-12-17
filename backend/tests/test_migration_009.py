@@ -15,6 +15,7 @@ from sqlalchemy import inspect, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from tests.pg_support import (
+    ADMIN_TERMS_MIGRATION,
     AGENT_TABLES,
     AGENTS_MIGRATION,
     BUY_REQUEST_TABLES,
@@ -29,6 +30,7 @@ from tests.pg_support import (
 )
 from tests.test_migration_002 import BUYER, FARMER, ORDER, _snapshot
 from tests.test_migration_006 import SEED_WITH_REVIEW
+from tests.test_migration_012 import NEW_COLUMNS as COLUMNS_012
 
 pytestmark = requires_postgres
 
@@ -164,12 +166,16 @@ def test_startup_check_names_the_009_tables_until_it_runs(before_009):
     from src.core.schema_check import missing_schema
 
     tables, columns = missing_schema(before_009, Base.metadata)
-    # 010 and 011 follow 009, so their tables and columns are missing as well.
-    later = {"listings": ["reject_reason", "reviewed_at"], "orders": ["bid_id"]}
+    # 010, 011 and 012 follow 009, so their tables and columns are missing as well.
+    added = {"listings": {"reject_reason", "reviewed_at"}, "orders": {"bid_id"}}
+    for table, names in COLUMNS_012.items():
+        added[table] = added.get(table, set()) | names
+    later = {table: sorted(names) for table, names in added.items()}
     assert set(tables) == PAYMENT_TABLES | BUY_REQUEST_TABLES | AGENT_TABLES and columns == later
     run_sql_file(before_009, PAYMENTS_MIGRATION)
     tables, columns = missing_schema(before_009, Base.metadata)
     assert set(tables) == BUY_REQUEST_TABLES | AGENT_TABLES and columns == later
     run_sql_file(before_009, BUY_REQUESTS_MIGRATION)
     run_sql_file(before_009, AGENTS_MIGRATION)
+    run_sql_file(before_009, ADMIN_TERMS_MIGRATION)
     assert missing_schema(before_009, Base.metadata) == ([], {})

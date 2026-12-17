@@ -910,6 +910,13 @@ class FeeLedger(Base):
 class Dispute(Base):
     __tablename__ = "disputes"
 
+    __table_args__ = (
+        # migration 012: one open (or investigating) dispute per order and person
+        Index("ux_disputes_one_open_per_order_raiser", "order_id", "raised_by", unique=True,
+              postgresql_where=text("status IN ('open', 'investigating')"),
+              sqlite_where=text("status IN ('open', 'investigating')")),
+    )
+
     dispute_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
     order_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("orders.order_id", ondelete="RESTRICT"))
     raised_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"))
