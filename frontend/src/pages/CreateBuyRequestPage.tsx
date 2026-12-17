@@ -8,8 +8,6 @@ import { useAuth } from "../hooks/use-auth";
 import { api } from "../api/api";
 import { buyRequestsApi } from "../api/buyRequestsApi";
 import type {
-  CatchmentLevel,
-  CatalogCrop,
   WholesaleSellingUnit,
 } from "../types/buyRequests";
 import type { CatchmentLevel, CatalogCrop } from "../types/buyRequests";

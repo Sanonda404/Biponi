@@ -8,6 +8,7 @@ import { SELLING_UNITS, unitName } from "../../lib/units";
 const HINTS: Record<SellingUnit, string> = {
   kg: "Quantity and price per kilogram.",
   piece: "Quantity in whole pieces, price per piece.",
+  maund: "Quantity and price per maund."
 };
 
 /**
