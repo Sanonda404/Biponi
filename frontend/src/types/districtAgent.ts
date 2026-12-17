@@ -1,9 +1,48 @@
 export type ListingModerationDecision = "active" | "rejected";
 export type MessageStatus = "open" | "in_progress" | "resolved";
+export type FarmerMessageStatus = "open" | "in_progress" | "resolved";
 
 export interface BilingualName {
   en?: string | null;
   bn?: string | null;
+}
+export interface DistrictAgentInfo {
+  agent_id: string;
+  user_id?: string | null;
+  name: string;
+  phone_number: string;
+  status: string;
+  is_active: boolean;
+  district_id: number;
+  district_name_en: string;
+  district_name_bn: string;
+  district: BilingualName;
+  created_at: string;
+}
+
+export interface FarmerMessageCreatePayload {
+  subject?: string | null;
+  message_text: string;
+}
+
+export interface FarmerMessageItem {
+  message_id: string;
+  farmer_id: string;
+  farmer_name: string;
+  farmer_phone: string;
+  agent_name?: string | null;
+  district_name_en?: string | null;
+  district_name_bn?: string | null;
+  district: BilingualName;
+  upazila_name_en?: string | null;
+  upazila_name_bn?: string | null;
+  upazila: BilingualName;
+  subject?: string | null;
+  message_text: string;
+  status: FarmerMessageStatus | string;
+  reply?: string | null;
+  replied_at?: string | null;
+  created_at: string;
 }
 
 export interface DistrictAgentProfile {

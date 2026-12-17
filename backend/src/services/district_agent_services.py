@@ -559,3 +559,19 @@ def reply_to_farmer_message(
     db.commit()
     db.refresh(msg)
     return _build_message_response(msg, farmer, upazila, district, agent)
+
+
+def get_farmer_district_agent(
+    db: Session,
+    farmer: User,
+) -> DistrictAgentResponse | None:
+    district = _get_user_district(db, farmer)
+    agent = db.execute(
+        select(DistrictAgent).where(
+            DistrictAgent.district_id == district.district_id,
+            DistrictAgent.is_active.is_(True),
+        )
+    ).scalar_one_or_none()
+    if agent is None:
+        return None
+    return _build_agent_response(db, agent)

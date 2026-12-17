@@ -77,6 +77,7 @@ const NAV: Record<NavRole, RoleNav> = {
               { to: "/wallet", label: "Wallet" },
               { to: "/baki", label: "Baki" },
               { to: "/reputation", label: "My Badge" },
+              { to: "/help", label: "Help"}
             ],
           },
           {
