@@ -17,8 +17,10 @@ import {
 } from "../lib/voice-menu";
 import type { Role } from "../lib/market";
 import farmerChatIcon from "../assets/farmer-chat-icon.png.asset.json";
+import { api } from "../api/api";
+import { farmerApi } from "../api/farmer_api";
+import type { Crop } from "../types/farmer";
 
-type Stage = "menu" | "district" | "id" | "done";
 
 type VoiceResultEvent = {
   results: {
@@ -33,6 +35,34 @@ type VoiceResultEvent = {
 type VoiceRecognitionErrorEvent = {
   error: string;
 };
+type Stage =
+  | "menu"
+  | "district"
+  | "id"
+  | "done"
+  | "listing-record"
+  | "listing-review"
+  | "listing-clarify"
+  | "listing-photo"
+  | "listing-confirm"
+  | "listing-publishing";
+
+type VoiceListingData = {
+  crop_id: number | null;
+  quantity: number | null;
+  selling_unit: "kg" | "piece" | null;
+  asking_price: number | null;
+  harvest_date: string | null;
+  available_from: string | null;
+  expires_at: string | null;
+};
+
+type VoiceExtractResponse = VoiceListingData;
+
+type ListingRecognition = VoiceRecognition & {
+  continuous?: boolean;
+};
+
 
 type VoiceRecognition = {
   lang: string;
@@ -72,7 +102,13 @@ function FarmerAvatar({ large = false }: { large?: boolean }) {
     />
   );
 }
-
+function listingDataPhotoLabel(file: File | null) {
+  return (
+    <p>
+      <b>ছবি:</b> {file ? "যোগ করা হবে" : "ছাড়া"}
+    </p>
+  );
+}
 export function VoiceAssistant({ role }: { role: Role }) {
   const { t, language } = useLanguage();
   const navigate = useNavigate();
@@ -105,6 +141,22 @@ export function VoiceAssistant({ role }: { role: Role }) {
   const spokenMenu = options
     .map((option) => t(option.label))
     .join(language === "bn" ? "। " : ". ");
+
+  const [listingTranscript, setListingTranscript] = useState("");
+const [listingData, setListingData] = useState<VoiceListingData | null>(null);
+const [cropOptions, setCropOptions] = useState<Crop[]>([]);
+const [listingBusy, setListingBusy] = useState(false);
+const [listingPhoto, setListingPhoto] = useState<File | null>(null);
+const [listingResult, setListingResult] = useState("");
+
+const [clarifyCrop, setClarifyCrop] = useState("");
+const [clarifyQuantity, setClarifyQuantity] = useState("");
+const [clarifyUnit, setClarifyUnit] = useState<"kg" | "piece">("kg");
+const [clarifyPrice, setClarifyPrice] = useState("");
+
+const keepListingListeningRef = useRef(false);
+const listingTranscriptRef = useRef("");
+const photoInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const speechWindow = window as SpeechWindow;
@@ -151,6 +203,7 @@ export function VoiceAssistant({ role }: { role: Role }) {
     recognitionRef.current?.stop();
     setListening(false);
     window.speechSynthesis?.cancel();
+    keepListingListeningRef.current = false;
   }
 
   function speak(text: string) {
@@ -214,6 +267,13 @@ export function VoiceAssistant({ role }: { role: Role }) {
     setTranscript("");
     setError("");
     setMessage(initialPrompt);
+    setListingTranscript("");
+setListingData(null);
+setListingPhoto(null);
+setListingResult("");
+setListingBusy(false);
+listingTranscriptRef.current = "";
+keepListingListeningRef.current = false;
 
     if (speakMenu) {
       speak(`${initialPrompt} ${spokenMenu}`);
@@ -249,6 +309,10 @@ export function VoiceAssistant({ role }: { role: Role }) {
       closeAssistant();
       navigate(target);
       return;
+    }
+    if (role === "farmer" && choice === 3) {
+  void beginCropListing();
+  return;
     }
 
     if (service.needsDistrict) {
@@ -321,6 +385,293 @@ export function VoiceAssistant({ role }: { role: Role }) {
       speak(reply);
     }
   }
+
+  async function beginCropListing() {
+  stopSpeechAndListening();
+
+  setError("");
+  setListingTranscript("");
+  setListingData(null);
+  setListingPhoto(null);
+  setListingResult("");
+  setListingBusy(false);
+  listingTranscriptRef.current = "";
+
+  try {
+    const crops = await farmerApi.listCrops();
+    setCropOptions(crops);
+
+    setStage("listing-record");
+
+    const prompt =
+      "আপনার ফসলের নাম, পরিমাণ, একক এবং প্রতি এককের দাম বলুন। সব তথ্য বলা শেষ হলে Done বলুন। আমি আপনার কথা শুনতে থাকব।";
+
+    setMessage(prompt);
+    speak(prompt);
+  } catch {
+    setError("ফসলের তালিকা লোড করা যায়নি। আবার চেষ্টা করুন।");
+  }
+}
+
+function finishListingRecording() {
+  keepListingListeningRef.current = false;
+  recognitionRef.current?.stop();
+  setListening(false);
+
+  const finalText = listingTranscriptRef.current.trim();
+
+  if (!finalText) {
+    setError("আপনার কথা শনাক্ত করা যায়নি। আবার চেষ্টা করুন।");
+    return;
+  }
+
+  setListingTranscript(finalText);
+  setStage("listing-review");
+  setMessage("আপনার কথাগুলো নিচে লেখা হয়েছে। প্রয়োজনে সম্পাদনা করে নিশ্চিত করুন।");
+  speak("আপনার কথাগুলো লেখা হয়েছে। দেখে নিশ্চিত করুন।");
+}
+
+function startListingListening() {
+  if (listening) {
+    keepListingListeningRef.current = false;
+    recognitionRef.current?.stop();
+    setListening(false);
+    return;
+  }
+
+  const speechWindow = window as SpeechWindow;
+  const Recognition =
+    speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
+
+  if (!Recognition) {
+    setError("এই ব্রাউজারে কণ্ঠস্বর শনাক্ত করা যায় না।");
+    return;
+  }
+
+  window.speechSynthesis?.cancel();
+
+  listingTranscriptRef.current = "";
+  setListingTranscript("");
+  setError("");
+  keepListingListeningRef.current = true;
+
+  const startSession = () => {
+    if (!keepListingListeningRef.current) return;
+
+    const recognition = new Recognition() as ListingRecognition;
+    recognitionRef.current = recognition;
+
+    recognition.lang = language === "bn" ? "bn-BD" : "en-GB";
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    recognition.continuous = true;
+
+    recognition.onresult = (event) => {
+      const results = event.results as unknown as ArrayLike<
+        ArrayLike<{ transcript: string }>
+      >;
+
+      for (let i = 0; i < results.length; i++) {
+        const recognized = results[i]?.[0]?.transcript?.trim();
+
+        if (!recognized) continue;
+
+        if (/\b(done|finished|that's all)\b/i.test(recognized) ||
+            /শেষ|হয়ে গেছে|এই পর্যন্ত/i.test(recognized)) {
+          const withoutDone = recognized
+            .replace(/\b(done|finished|that's all)\b/gi, "")
+            .replace(/শেষ|হয়ে গেছে|এই পর্যন্ত/g, "")
+            .trim();
+
+          if (withoutDone) {
+            listingTranscriptRef.current +=
+              (listingTranscriptRef.current ? " " : "") + withoutDone;
+          }
+
+          finishListingRecording();
+          return;
+        }
+
+        listingTranscriptRef.current +=
+          (listingTranscriptRef.current ? " " : "") + recognized;
+
+        setListingTranscript(listingTranscriptRef.current);
+      }
+    };
+
+    recognition.onerror = () => {
+      if (keepListingListeningRef.current) {
+        setError("শুনতে সমস্যা হয়েছে। আবার মাইক্রোফোন চাপুন।");
+      }
+    };
+
+    recognition.onend = () => {
+      if (keepListingListeningRef.current) {
+        startSession();
+      } else {
+        setListening(false);
+      }
+    };
+
+    try {
+      recognition.start();
+      setListening(true);
+    } catch {
+      keepListingListeningRef.current = false;
+      setListening(false);
+      setError("মাইক্রোফোন চালু করা যায়নি। আবার চেষ্টা করুন।");
+    }
+  };
+
+  startSession();
+}
+
+async function extractListingDetails() {
+  const cleanTranscript = listingTranscript.trim();
+
+  if (cleanTranscript.length < 3) {
+    setError("আরও কিছু তথ্য বলুন।");
+    return;
+  }
+
+  setListingBusy(true);
+  setError("");
+
+  try {
+    const response = await api.post<VoiceExtractResponse>(
+      "/api/farmer/listings/voice-extract",
+      { transcript: cleanTranscript },
+    );
+
+    const data = response.data;
+    setListingData(data);
+
+    setClarifyCrop(
+      data.crop_id
+        ? String(data.crop_id)
+        : "",
+    );
+
+    setClarifyQuantity(data.quantity ? String(data.quantity) : "");
+    setClarifyUnit(data.selling_unit ?? "kg");
+    setClarifyPrice(data.asking_price ? String(data.asking_price) : "");
+
+    const hasMissingRequired =
+      !data.crop_id ||
+      !data.quantity ||
+      !data.selling_unit ||
+      !data.asking_price;
+
+    if (hasMissingRequired) {
+      setStage("listing-clarify");
+      setMessage("কয়েকটি তথ্য নিশ্চিত করতে হবে। শুধু যে তথ্যগুলো অনুপস্থিত, সেগুলো পূরণ করুন।");
+      speak("কয়েকটি তথ্য নিশ্চিত করতে হবে।");
+    } else {
+      setStage("listing-photo");
+      setMessage("তথ্যগুলো বুঝতে পেরেছি। চাইলে ফসলের একটি ছবি যোগ করতে পারেন। এটি ঐচ্ছিক।");
+      speak("তথ্যগুলো বুঝতে পেরেছি। আপনি কি ফসলের একটি ছবি যোগ করতে চান?");
+    }
+  } catch {
+    setError("তথ্যগুলো বুঝতে সমস্যা হয়েছে। আবার চেষ্টা করুন।");
+  } finally {
+    setListingBusy(false);
+  }
+}
+
+function saveListingClarifications() {
+  if (!listingData) return;
+
+  const cropId = Number(clarifyCrop);
+  const quantity = Number(clarifyQuantity);
+  const price = Number(clarifyPrice);
+
+  if (
+    !cropOptions.some((crop) => crop.crop_id === cropId) ||
+    !Number.isFinite(quantity) ||
+    quantity <= 0 ||
+    !Number.isFinite(price) ||
+    price <= 0
+  ) {
+    setError("ফসল, পরিমাণ এবং দাম সঠিকভাবে পূরণ করুন।");
+    return;
+  }
+
+  setListingData({
+    ...listingData,
+    crop_id: cropId,
+    quantity,
+    selling_unit: clarifyUnit,
+    asking_price: price,
+  });
+
+  setError("");
+  setStage("listing-photo");
+  setMessage("চাইলে ফসলের একটি ছবি যোগ করতে পারেন। ছবি দেওয়া বাধ্যতামূলক নয়।");
+  speak("চাইলে ফসলের একটি ছবি যোগ করতে পারেন। না চাইলে Skip চাপুন।");
+}
+
+function continueWithoutPhoto() {
+  setListingPhoto(null);
+  setStage("listing-confirm");
+  setMessage("এবার বিজ্ঞাপনের তথ্যগুলো দেখে প্রকাশ করার আগে নিশ্চিত করুন।");
+}
+
+async function publishVoiceListing() {
+  if (
+    !listingData?.crop_id ||
+    !listingData.quantity ||
+    !listingData.selling_unit ||
+    !listingData.asking_price
+  ) {
+    setError("বিজ্ঞাপনের প্রয়োজনীয় তথ্য অসম্পূর্ণ।");
+    return;
+  }
+
+  setListingBusy(true);
+  setStage("listing-publishing");
+  setError("");
+
+  try {
+    const created = await farmerApi.createListing({
+      crop_id: listingData.crop_id,
+      quantity_kg: listingData.quantity,
+      available_qty_kg: listingData.quantity,
+      selling_unit: listingData.selling_unit,
+      asking_price_per_kg: listingData.asking_price,
+      harvest_date: listingData.harvest_date,
+      available_from: listingData.available_from,
+      expires_at: listingData.expires_at,
+    });
+
+    if (listingPhoto) {
+      try {
+        await farmerApi.uploadListingPhoto(
+          created.listing_id,
+          listingPhoto,
+        );
+
+        setListingResult(
+          "আপনার ফসলের বিজ্ঞাপন এবং ছবিটি সফলভাবে প্রকাশ করা হয়েছে।",
+        );
+      } catch {
+        setListingResult(
+          "আপনার ফসলের বিজ্ঞাপন প্রকাশ হয়েছে, তবে ছবিটি আপলোড করা যায়নি। পরে ছবিটি যোগ করতে পারবেন।",
+        );
+      }
+    } else {
+      setListingResult("আপনার ফসলের বিজ্ঞাপন সফলভাবে প্রকাশ করা হয়েছে।");
+    }
+
+    setStage("done");
+    setMessage("আপনার বিজ্ঞাপন তৈরি হয়েছে।");
+    speak("আপনার ফসলের বিজ্ঞাপন তৈরি হয়েছে।");
+  } catch {
+    setStage("listing-confirm");
+    setError("বিজ্ঞাপন প্রকাশ করা যায়নি। তথ্যগুলো ঠিক আছে কি না দেখে আবার চেষ্টা করুন।");
+  } finally {
+    setListingBusy(false);
+  }
+      }
 
   function handleTranscript(recognizedText: string) {
     const clean = recognizedText.trim();
@@ -542,6 +893,253 @@ export function VoiceAssistant({ role }: { role: Role }) {
           </div>
         )}
 
+        {stage === "listing-record" && (
+  <div className="space-y-3">
+    <p className="text-sm">
+      ফসলের নাম, পরিমাণ, একক এবং প্রতি এককের দাম বলুন। সব বলা শেষ হলে
+      <b> Done </b> বলুন।
+    </p>
+
+    {listingTranscript && (
+      <p className="rounded bg-secondary/50 p-3 text-sm">
+        {listingTranscript}
+      </p>
+    )}
+
+    <Button
+      className="w-full"
+      variant={listening ? "destructive" : "default"}
+      onClick={startListingListening}
+      disabled={!voiceSupported}
+    >
+      {listening ? <Square /> : <Mic />}
+      {listening ? "শোনা বন্ধ করুন" : "কথা বলা শুরু করুন"}
+    </Button>
+
+    <Button
+      className="w-full"
+      variant="outline"
+      onClick={finishListingRecording}
+      disabled={!listingTranscript.trim()}
+    >
+      Done — লেখা পর্যালোচনা করুন
+    </Button>
+  </div>
+)}
+
+{stage === "listing-review" && (
+  <div className="space-y-3">
+    <label className="text-sm font-medium">
+      আপনার বলা কথাগুলো — প্রয়োজনে সম্পাদনা করুন
+    </label>
+
+    <textarea
+      className={`${field} min-h-32 w-full`}
+      value={listingTranscript}
+      onChange={(event) => setListingTranscript(event.target.value)}
+    />
+
+    <Button
+      className="w-full"
+      onClick={extractListingDetails}
+      disabled={listingBusy || !listingTranscript.trim()}
+    >
+      {listingBusy ? "তথ্য বিশ্লেষণ হচ্ছে..." : "নিশ্চিত করুন"}
+    </Button>
+
+    <Button
+      variant="outline"
+      className="w-full"
+      onClick={() => setStage("listing-record")}
+    >
+      আবার কথা বলুন
+    </Button>
+  </div>
+)}
+
+{stage === "listing-clarify" && (
+  <div className="space-y-3">
+    <p className="text-sm font-medium">
+      বিজ্ঞাপন তৈরির জন্য অনুপস্থিত তথ্যগুলো পূরণ করুন।
+    </p>
+
+    {!listingData?.crop_id && (
+      <label className="block text-sm">
+        ফসল নির্বাচন করুন
+        <select
+          className="map-select mt-1"
+          value={clarifyCrop}
+          onChange={(event) => setClarifyCrop(event.target.value)}
+        >
+          <option value="">ফসল নির্বাচন করুন</option>
+          {cropOptions.map((crop) => (
+            <option key={crop.crop_id} value={crop.crop_id}>
+              {crop.name_bn} ({crop.name_en})
+            </option>
+          ))}
+        </select>
+      </label>
+    )}
+
+    {!listingData?.quantity && (
+      <label className="block text-sm">
+        পরিমাণ
+        <input
+          className={`${field} mt-1 w-full`}
+          type="number"
+          min="1"
+          step="0.01"
+          value={clarifyQuantity}
+          onChange={(event) => setClarifyQuantity(event.target.value)}
+          placeholder="যেমন: 100"
+        />
+      </label>
+    )}
+
+    {!listingData?.selling_unit && (
+      <label className="block text-sm">
+        বিক্রির একক
+        <select
+          className="map-select mt-1"
+          value={clarifyUnit}
+          onChange={(event) =>
+            setClarifyUnit(event.target.value as "kg" | "piece")
+          }
+        >
+          <option value="kg">কেজি</option>
+          <option value="piece">পিস</option>
+        </select>
+      </label>
+    )}
+
+    {!listingData?.asking_price && (
+      <label className="block text-sm">
+        প্রতি এককের দাম (টাকা)
+        <input
+          className={`${field} mt-1 w-full`}
+          type="number"
+          min="0.01"
+          step="0.01"
+          value={clarifyPrice}
+          onChange={(event) => setClarifyPrice(event.target.value)}
+          placeholder="যেমন: 50"
+        />
+      </label>
+    )}
+
+    <Button className="w-full" onClick={saveListingClarifications}>
+      তথ্য নিশ্চিত করুন
+    </Button>
+  </div>
+)}
+
+{stage === "listing-photo" && (
+  <div className="space-y-3">
+    <p className="text-sm">
+      আপনার ফসলের ছবি যোগ করতে চান? ছবি দেওয়া ঐচ্ছিক।
+    </p>
+
+    <input
+      ref={photoInputRef}
+      type="file"
+      accept="image/jpeg,image/png,image/webp"
+      className="block w-full text-sm"
+      onChange={(event) => {
+        const file = event.target.files?.[0] ?? null;
+
+        if (file && file.size > 5 * 1024 * 1024) {
+          setError("ছবির আকার ৫ MB-এর বেশি হতে পারবে না।");
+          event.target.value = "";
+          return;
+        }
+
+        setError("");
+        setListingPhoto(file);
+      }}
+    />
+
+    {listingPhoto && (
+      <p className="text-xs text-muted-foreground">
+        নির্বাচিত ছবি: {listingPhoto.name}
+      </p>
+    )}
+
+    <Button
+      className="w-full"
+      disabled={!listingPhoto}
+      onClick={() => {
+        setStage("listing-confirm");
+        setMessage("ছবি নির্বাচন করা হয়েছে। এবার বিজ্ঞাপনটি দেখে নিশ্চিত করুন।");
+      }}
+    >
+      ছবি ব্যবহার করুন
+    </Button>
+
+    <Button
+      className="w-full"
+      variant="outline"
+      onClick={continueWithoutPhoto}
+    >
+      Skip — ছবি ছাড়াই এগিয়ে যান
+    </Button>
+  </div>
+)}
+
+{stage === "listing-confirm" && listingData && (
+  <div className="space-y-3">
+    <h3 className="font-semibold">আপনার ফসলের বিজ্ঞাপন</h3>
+
+    <div className="space-y-2 rounded-lg border bg-background p-3 text-sm">
+      <p>
+        <b>ফসল:</b>{" "}
+        {cropOptions.find((crop) => crop.crop_id === listingData.crop_id)?.name_bn}
+      </p>
+      <p>
+        <b>পরিমাণ:</b> {listingData.quantity}{" "}
+        {listingData.selling_unit === "piece" ? "পিস" : "কেজি"}
+      </p>
+      <p>
+        <b>প্রতি এককের দাম:</b> ৳{listingData.asking_price}
+      </p>
+      {listingData.harvest_date && (
+        <p><b>ফসল কাটার তারিখ:</b> {listingData.harvest_date}</p>
+      )}
+      {listingDataPhotoLabel(listingPhoto)}
+    </div>
+
+    <p className="text-xs text-muted-foreground">
+      প্রকাশ করলে বিজ্ঞাপনটি আপনার Biponi অ্যাকাউন্টে তৈরি হবে।
+    </p>
+
+    <Button
+      className="w-full"
+      onClick={publishVoiceListing}
+      disabled={listingBusy}
+    >
+      বিজ্ঞাপন প্রকাশ করুন
+    </Button>
+
+    <Button
+      className="w-full"
+      variant="outline"
+      onClick={() => setStage("listing-review")}
+    >
+      ফিরে যান
+    </Button>
+  </div>
+)}
+
+{stage === "listing-publishing" && (
+  <p className="text-sm">আপনার বিজ্ঞাপন তৈরি হচ্ছে। অনুগ্রহ করে অপেক্ষা করুন...</p>
+)}
+
+{listingResult && stage === "done" && (
+  <p className="rounded-lg bg-secondary p-3 text-sm">
+    {listingResult}
+  </p>
+)}
+
+        
         {(stage === "district" || stage === "id") && (
           <form onSubmit={handleAnswerSubmit} className="space-y-2">
             <label className="block text-xs font-medium">
