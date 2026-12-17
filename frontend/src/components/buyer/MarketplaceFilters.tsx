@@ -1,9 +1,12 @@
 import { memo, useState } from "react";
-import { LocateFixed, Search, X } from "lucide-react";
+import { LocateFixed} from "lucide-react";
 import { useLanguage } from "../language-context";
 import { fieldClass as field } from "../../lib/buyer";
 import { Button } from "../ui/button";
 import type { Resource } from "../../hooks/use-api-resource";
+import type { CropCategory } from "../../types/farmer";
+import { CropSearchAutocomplete } from "./CropSearchAutomate";
+import type { ListCropsFn } from "../../hooks/useCropRecommendations";
 import {
   CATEGORIES,
   MAX_SEARCH_LENGTH,
@@ -19,48 +22,37 @@ type Change = (patch: Partial<MarketQuery>) => void;
 
 export const SearchForm = memo(function SearchForm({
   value,
+  category = null,
+  listCrops,
   onSearch,
 }: {
   value: string;
+  category?: CropCategory | null;
+  listCrops: ListCropsFn;
   onSearch: (q: string) => void;
 }) {
   const { t } = useLanguage();
   const [text, setText] = useState(value);
+
   return (
     <form
       role="search"
       className="flex w-full gap-2"
       onSubmit={(e) => {
         e.preventDefault();
-        onSearch(text);
+        onSearch(text.slice(0, MAX_SEARCH_LENGTH));
       }}
     >
-      <label className="relative min-w-0 flex-1">
-        <span className="sr-only">{t("Search crops")}</span>
-        <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted-foreground" />
-        <input
-          type="search"
-          name="q"
+      <div className="min-w-0 flex-1">
+        <CropSearchAutocomplete
+          listCrops={listCrops}
           value={text}
-          maxLength={MAX_SEARCH_LENGTH}
-          onChange={(e) => setText(e.target.value)}
-          placeholder={t("Search crops, e.g. potato")}
-          className={`${field} pl-9 pr-9`}
+          category={category}
+          onChangeText={(next) => setText(next.slice(0, MAX_SEARCH_LENGTH))}
+          onSubmitSearch={(q) => onSearch(q.slice(0, MAX_SEARCH_LENGTH))}
+          placeholder="Search crops, e.g. potato / আলু"
         />
-        {text && (
-          <button
-            type="button"
-            onClick={() => {
-              setText("");
-              if (value) onSearch("");
-            }}
-            className="absolute right-2 top-2 rounded p-0.5 text-muted-foreground hover:text-foreground"
-            aria-label={t("Clear search")}
-          >
-            <X className="size-4" />
-          </button>
-        )}
-      </label>
+      </div>
       <Button type="submit">{t("Search")}</Button>
     </form>
   );

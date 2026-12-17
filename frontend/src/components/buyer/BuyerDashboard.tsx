@@ -37,6 +37,7 @@ import { PaginationBar } from "./PaginationBar";
 import { Button } from "../ui/button";
 import { BottomSheet } from "../kit/BottomSheet";
 import { HScroller } from "../kit/HScroller";
+import { farmerApi } from "../../api/farmer_api";
 
 const HIGHLIGHT_COUNT = 4;
 
@@ -217,7 +218,13 @@ export function BuyerDashboard() {
           </h2>
           <div className="flex items-start gap-2">
             <div className="min-w-0 flex-1">
-              <SearchForm key={query.q} value={query.q} onSearch={(q) => apply({ q })} />
+              <SearchForm
+                key={query.q}
+                value={query.q}
+                category={query.category}
+                listCrops={farmerApi.listCrops}
+                onSearch={(q) => apply({ q })}
+              />
             </div>
             <Button
               type="button"
