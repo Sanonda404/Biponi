@@ -1,12 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   ArrowRight,
   Check,
   ChevronDown,
-  ImagePlus,
   Loader2,
   Plus,
-  Trash2,
   UserPlus,
   Users,
 } from "lucide-react";
@@ -27,6 +25,8 @@ import {
 import { getApiErrorMessage } from "../../../api/api";
 import { formatSeasonRange } from "../../../lib/months";
 import { PostMediaSection } from "../../media/PostMediaSection";
+import { ListingImageUploader } from "../../listing/ListingImageUploader";
+import type { FarmerPhoto } from "../../../lib/trade-types";
 import { groupDealsApi, type NearbyScope } from "../../../api/groupBuyApi";
 import type {
   CreateListingFormState,
@@ -127,13 +127,11 @@ export function CreateListingModal({
   const [submittingGroup, setSubmittingGroup] = useState(false);
   const [groupError, setGroupError] = useState("");
 
-  // Photos step state
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  // Photos step state (the uploader itself is the shared ListingImageUploader)
   const [policy, setPolicy] = useState<UploadPolicy | null>(null);
   const [photos, setPhotos] = useState<ListingPhoto[]>([]);
   const [loadingPhotos, setLoadingPhotos] = useState(false);
-  const [uploadingPhoto, setUploadingPhoto] = useState(false);
-  const [busyPhotoId, setBusyPhotoId] = useState<string | null>(null);
+  const [photoActivity, setPhotoActivity] = useState({ uploading: false, waiting: 0 });
   const [photoError, setPhotoError] = useState("");
 
   useEffect(() => {
@@ -153,6 +151,7 @@ export function CreateListingModal({
     setPhotoError("");
     setPhotos([]);
     setPolicy(null);
+    setPhotoActivity({ uploading: false, waiting: 0 });
     setForm(createInitialListingForm());
     setGroupForm(createInitialGroupForm());
     setSelectedFarmerIds([]);
@@ -484,145 +483,13 @@ export function CreateListingModal({
     }
   }
 
-  async function handleFileChange(files: FileList | null) {
-    if (!files || files.length === 0 || !createdListing) return;
-    setPhotoError("");
-
-    const remainingSlots = policy?.remaining ?? Math.max(0, 6 - photos.length);
-    const maxBytes = policy?.max_bytes ?? 5 * 1024 * 1024;
-    const acceptedTypes = policy?.accepted_types ?? [
-      "image/jpeg",
-      "image/png",
-      "image/webp",
-    ];
-
-    const selectedFiles = Array.from(files).slice(0, remainingSlots);
-    if (selectedFiles.length === 0) {
-      setPhotoError(t("Maximum photo limit reached for this listing."));
-      return;
-    }
-
-    setUploadingPhoto(true);
-    try {
-      let latestList = photos;
-      for (const file of selectedFiles) {
-        if (
-          acceptedTypes.length > 0 &&
-          file.type &&
-          !acceptedTypes.includes(file.type)
-        ) {
-          setPhotoError(
-            `${file.name}: ${t("unsupported file type.")}`,
-          );
-          continue;
-        }
-        if (file.size > maxBytes) {
-          setPhotoError(
-            `${file.name}: ${t("file exceeds maximum allowed size.")}`,
-          );
-          continue;
-        }
-
-        const res = await farmerApi.uploadListingPhoto(
-          createdListing.listing_id,
-          file,
-        );
-        latestList = res.items;
-        setPhotos(res.items);
-        setPolicy((prev) =>
-          prev
-            ? {
-                ...prev,
-                remaining: res.remaining,
-                can_upload: res.remaining > 0 && prev.enabled,
-              }
-            : prev,
-        );
-      }
-
-      setCreatedListing((prev) =>
-        prev
-          ? {
-              ...prev,
-              photos: latestList,
-              photo_url: latestList[0]?.url ?? null,
-            }
-          : prev,
-      );
-    } catch (err) {
-      setPhotoError(getApiErrorMessage(err, t("Failed to upload photo.")));
-    } finally {
-      setUploadingPhoto(false);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = "";
-      }
-    }
-  }
-
-  async function handleDeletePhoto(mediaId: string) {
-    if (!createdListing) return;
-    setPhotoError("");
-    setBusyPhotoId(mediaId);
-    try {
-      const res = await farmerApi.deleteListingPhoto(
-        createdListing.listing_id,
-        mediaId,
-      );
-      setPhotos(res.items);
-      setPolicy((prev) =>
-        prev
-          ? {
-              ...prev,
-              remaining: res.remaining,
-              can_upload: res.remaining > 0 && prev.enabled,
-            }
-          : prev,
-      );
-      setCreatedListing((prev) =>
-        prev
-          ? {
-              ...prev,
-              photos: res.items,
-              photo_url: res.items[0]?.url ?? null,
-            }
-          : prev,
-      );
-    } catch (err) {
-      setPhotoError(getApiErrorMessage(err, t("Failed to remove photo.")));
-    } finally {
-      setBusyPhotoId(null);
-    }
-  }
-
-  async function handleSetCover(index: number) {
-    if (!createdListing || index <= 0 || index >= photos.length) return;
-    setPhotoError("");
-    const reordered = [...photos];
-    const [picked] = reordered.splice(index, 1);
-    reordered.unshift(picked);
-
-    const mediaIds = reordered.map((p) => p.media_id);
-    setBusyPhotoId(picked.media_id);
-    try {
-      const res = await farmerApi.reorderListingPhotos(
-        createdListing.listing_id,
-        mediaIds,
-      );
-      setPhotos(res.items);
-      setCreatedListing((prev) =>
-        prev
-          ? {
-              ...prev,
-              photos: res.items,
-              photo_url: res.items[0]?.url ?? null,
-            }
-          : prev,
-      );
-    } catch (err) {
-      setPhotoError(getApiErrorMessage(err, t("Failed to reorder photos.")));
-    } finally {
-      setBusyPhotoId(null);
-    }
+  // The uploader reports every saved change: keep the listing (cover photo) and counts in step.
+  function handlePhotosChanged(next: FarmerPhoto[]) {
+    setPhotos(next);
+    setPolicy((prev) => (prev ? { ...prev, remaining: Math.max(0, prev.max_photos - next.length) } : prev));
+    setCreatedListing((prev) =>
+      prev ? { ...prev, photos: next, photo_url: next[0]?.url ?? null } : prev,
+    );
   }
 
   function finishAndClose() {
@@ -651,13 +518,6 @@ export function CreateListingModal({
     : null;
 
   const unitLabel = form.selling_unit === "piece" ? t("piece") : t("kg");
-  const canUploadMore =
-    Boolean(createdListing) &&
-    !loadingPhotos &&
-    !uploadingPhoto &&
-    (policy
-      ? policy.enabled && policy.can_upload && policy.remaining > 0
-      : photos.length < 6);
 
   return (
     <Dialog
@@ -1311,112 +1171,25 @@ export function CreateListingModal({
                 <Loader2 className="size-4 animate-spin" />
                 <span>{t("Checking upload policy...")}</span>
               </div>
-            ) : policy && !policy.enabled ? (
-              <p className="rounded-lg border p-3 text-xs text-muted-foreground">
-                {policy.reason || t("Photo upload is currently unavailable.")}
-              </p>
-            ) : (
-              <div className="space-y-3">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept={(
-                    policy?.accepted_types ?? [
-                      "image/jpeg",
-                      "image/png",
-                      "image/webp",
-                    ]
-                  ).join(",")}
-                  multiple
-                  onChange={(e) => void handleFileChange(e.target.files)}
-                  className="hidden"
-                />
-
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed p-4">
-                  <div className="space-y-0.5 text-xs">
-                    <p className="font-medium text-foreground">
-                      {t("Upload crop photos (JPEG, PNG, WebP)")}
-                    </p>
-                    <p className="text-muted-foreground">
-                      {t("Max size")}:{" "}
-                      {(
-                        (policy?.max_bytes ?? 5 * 1024 * 1024) /
-                        (1024 * 1024)
-                      ).toFixed(0)}{" "}
-                      MB · {t("First photo is used as the cover.")}
-                    </p>
-                    {policy && !policy.can_upload && policy.reason && (
-                      <p className="text-amber-600">{policy.reason}</p>
-                    )}
-                  </div>
-
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    disabled={!canUploadMore}
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    {uploadingPhoto ? (
-                      <Loader2 className="animate-spin" />
-                    ) : (
-                      <ImagePlus />
-                    )}
-                    {uploadingPhoto ? t("Uploading...") : t("Choose Photo")}
-                  </Button>
-                </div>
-
-                {photos.length > 0 && (
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                    {photos.map((photo, idx) => (
-                      <div
-                        key={photo.media_id}
-                        className="group relative overflow-hidden rounded-lg border bg-muted/30"
-                      >
-                        <img
-                          src={photo.url}
-                          alt={`${t("Listing photo")} ${idx + 1}`}
-                          className="h-28 w-full object-cover"
-                        />
-                        {idx === 0 && (
-                          <span className="absolute left-1.5 top-1.5 rounded bg-primary px-1.5 py-0.5 text-[10px] font-semibold text-primary-foreground">
-                            {t("Cover")}
-                          </span>
-                        )}
-                        <div className="flex items-center justify-between gap-1 p-1.5 text-[11px]">
-                          {idx > 0 ? (
-                            <button
-                              type="button"
-                              disabled={busyPhotoId === photo.media_id}
-                              onClick={() => void handleSetCover(idx)}
-                              className="text-primary hover:underline disabled:opacity-50"
-                            >
-                              {t("Make cover")}
-                            </button>
-                          ) : (
-                            <span className="text-muted-foreground">
-                              {t("Primary")}
-                            </span>
-                          )}
-                          <button
-                            type="button"
-                            aria-label={t("Delete photo")}
-                            disabled={busyPhotoId === photo.media_id}
-                            onClick={() => void handleDeletePhoto(photo.media_id)}
-                            className="text-destructive hover:opacity-80 disabled:opacity-50"
-                          >
-                            {busyPhotoId === photo.media_id ? (
-                              <Loader2 className="size-3.5 animate-spin" />
-                            ) : (
-                              <Trash2 className="size-3.5" />
-                            )}
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
+            ) : createdListing ? (
+              <ListingImageUploader
+                key={createdListing.listing_id}
+                listingId={createdListing.listing_id}
+                initialPhotos={
+                  policy
+                    ? photos.map((photo) => ({
+                        ...photo,
+                        content_type: photo.content_type ?? null,
+                        byte_size: photo.byte_size ?? null,
+                        created_at: photo.created_at ?? null,
+                      }))
+                    : undefined
+                }
+                initialPolicy={policy ? { ...policy, reason: policy.reason ?? null } : undefined}
+                onChange={handlePhotosChanged}
+                onActivityChange={setPhotoActivity}
+              />
+            ) : null}
 
             {/* Integration (Lamia, 17 Dec): optional listing videos (migration 013); photos above are unchanged. */}
             {createdListing && (
@@ -1437,7 +1210,7 @@ export function CreateListingModal({
                 type="button"
                 variant="outline"
                 onClick={finishAndClose}
-                disabled={uploadingPhoto || Boolean(busyPhotoId)}
+                disabled={photoActivity.uploading}
               >
                 {t("Skip")}
                 <ArrowRight className="size-4" />
@@ -1445,7 +1218,8 @@ export function CreateListingModal({
               <Button
                 type="button"
                 onClick={finishAndClose}
-                disabled={uploadingPhoto || Boolean(busyPhotoId)}
+                disabled={photoActivity.uploading || photoActivity.waiting > 0}
+                title={photoActivity.waiting > 0 ? t("Check the photos, remove any you do not want, then upload.") : undefined}
               >
                 <Check className="size-4" />
                 {t("Done")}

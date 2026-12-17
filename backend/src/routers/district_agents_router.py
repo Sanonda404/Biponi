@@ -18,6 +18,8 @@ from src.schemas.district_agent import (
     ListingReviewRequest,
     ListingReviewResponse,
     MessageStatus,
+    AgentActivityItem,
+    AgentOverview,
 )
 from src.schemas.district_agent import PendingListingResponse
 from src.services import district_agent_services as service
@@ -74,12 +76,41 @@ def verify_farmer_endpoint(
     return service.verify_farmer(db, current_agent, farmer_id)
 
 
+@router.get("/overview", response_model=AgentOverview)
+def agent_overview_endpoint(
+    agent: DistrictAgent = Depends(get_current_agent),
+    db: Session = Depends(get_db),
+):
+    """The agent's dashboard: their district's farmers, posts and help requests (counted)."""
+    return service.agent_overview(db, agent)
+
+
+@router.get("/activity", response_model=list[AgentActivityItem])
+def agent_activity_endpoint(
+    limit: int = Query(default=50, ge=1, le=200),
+    agent: DistrictAgent = Depends(get_current_agent),
+    db: Session = Depends(get_db),
+):
+    """This agent's own listing decisions and replies to farmers, newest first."""
+    return service.agent_activity(db, agent, limit=limit)
+
+
 @router.get("/listings/pending", response_model=list[PendingListingResponse])
 def get_pending_listings_endpoint(
     current_user: DistrictAgent = Depends(get_current_agent),
     db: Session = Depends(get_db),
 ):
     return service.list_pending_listings_for_agent(db, current_user)
+
+
+@router.get("/listings/{listing_id}", response_model=PendingListingResponse)
+def agent_listing_endpoint(
+    listing_id: UUID,
+    agent: DistrictAgent = Depends(get_current_agent),
+    db: Session = Depends(get_db),
+):
+    """One post of a farmer in the agent's district (any state), with its photos."""
+    return service.agent_listing(db, agent, listing_id)
 
 
 @router.post("/listings/{listing_id}/review", response_model=ListingReviewResponse)

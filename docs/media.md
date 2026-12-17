@@ -54,6 +54,31 @@ reads anything. Every response carries `X-Content-Type-Options: nosniff`, a sand
 `Content-Security-Policy` and a fixed `Content-Type` from the stored metadata. Videos
 and voice messages support byte ranges for seeking.
 
+### Listing (and review) photos
+
+Listing photos keep their own table (`listing_media`, migration 003) and API
+(`/api/farmer/listings/{id}/photos`: upload policy, upload, list, reorder, delete), so
+marketplace cards and galleries read them as before. Where they are stored:
+
+* **Supabase Storage** (the public `LISTING_PHOTOS_BUCKET`) when `SUPABASE_URL` and the
+  service-role key are set, as deployed. Unchanged.
+* **The local media folder** otherwise, while `MEDIA_STORAGE` is `local` (the default
+  without Supabase): `MEDIA_LOCAL_DIR/listing-photos/listings/{listing_id}/{uuid}.{ext}`.
+  The files are served by `GET /api/listing-photos/...` without a login, like the public
+  bucket (these photos are shown to every buyer), with the same `nosniff` and sandboxing
+  headers; only paths the photo service makes are served. The stored URL is absolute and
+  points at this API (`http://127.0.0.1:8000/...`, or the address the upload came in on
+  when that is this machine or a private network address). For development and demos only:
+  most hosts lose local files on redeploy.
+* `MEDIA_STORAGE=off` turns photo uploads off too (the upload policy explains why).
+
+The checks are the same in both modes: the farmer must own the listing, the real file type
+is read from the bytes (JPEG, PNG or WebP), at most 5 MB after metadata removal, location
+and camera metadata are removed, the same picture is never stored twice on a listing, and a
+listing has at most 6 photos. In the browser, the farmer chooses or drags in several photos,
+checks the previews and removes any before uploading; large phone photos are shrunk to
+1600 px first, and each upload shows its progress and can be retried.
+
 ## Security checks (server)
 
 * **Type from the bytes, not the name.** Photos go through the existing `clean_image`
@@ -89,8 +114,9 @@ best the browser offers (WebM/Opus, Ogg/Opus or MP4/AAC on Safari).
 nullable columns on `chat_messages` (`media_asset_id`, `client_message_id`,
 `deleted_at`) and their indexes. Existing rows and text messages are untouched, and it
 can be rolled back with `013_media_and_chat_attachments_rollback.sql`. Run
-`013_preflight_checks.sql` first. **It has not been applied to biponi_dev or to any
-shared database.**
+`013_preflight_checks.sql` first. It was applied to the local biponi_dev database on
+17 Dec 2026 (after a backup and the preflight checks); it has not been applied to any
+shared database.
 
 ## Not verified yet
 
@@ -102,5 +128,8 @@ shared database.**
 * Photos are re-encoded on the device (`preparePhoto`: rotation, 1600 px, JPEG) and
   cleaned on the server. There are no server-side video thumbnails or transcoding.
 * Durations come from the device. The server enforces the limit on the reported value.
+* Listing photos in local mode were tested through the API on PostgreSQL (upload, serve,
+  persist, duplicate, delete, six-photo limit, ownership) and with server-rendered
+  component tests; choosing, dragging and removing photos in a real browser was not.
 
 Tests: `backend/tests/test_media_postgres.py`, `frontend/tests/media.test.ts`.

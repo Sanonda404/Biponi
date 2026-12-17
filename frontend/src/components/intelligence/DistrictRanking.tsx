@@ -1,11 +1,10 @@
-import { Trophy } from "lucide-react";
+import { ChevronDown, Trophy } from "lucide-react";
 import { useLanguage } from "../language-context";
 import { Button } from "../ui/button";
 import { Skeleton } from "../ui/skeleton";
 import { formatDateTime } from "../../lib/trade-format";
 import { barWidth, bilingual, formatAmount, RANKING_METRICS, toNumber, UNIT_LABEL } from "../../lib/intelligence-format";
 import type { Ranking, RankingMetric } from "../../lib/intelligence-types";
-import { Segmented } from "./MapParts";
 
 /** Top 5 districts by the chosen measure, ranked by the backend; bars compare with the leader. */
 export function DistrictRanking({
@@ -33,12 +32,27 @@ export function DistrictRanking({
 
   return (
     <section aria-labelledby="ranking-title" className="space-y-3 rounded-lg border bg-card p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="ranking-title" className="flex items-center gap-2 font-display text-xl font-semibold">
-          <Trophy className="size-5 text-primary" />
-          {t("Top 5 districts")}
+      {/* One row at every width: the title and a compact measure picker (it never wraps). */}
+      <div className="flex items-center justify-between gap-2">
+        <h2 id="ranking-title" className="flex min-w-0 items-center gap-2 font-display text-xl font-semibold">
+          <Trophy className="size-5 shrink-0 text-primary" />
+          <span className="truncate">{t("Top 5 districts")}</span>
         </h2>
-        <Segmented label="Ranking measure" value={metric} options={RANKING_METRICS} onChange={onMetric} size="sm" />
+        <label className="relative shrink-0">
+          <span className="sr-only">{t("Ranking measure")}</span>
+          <select
+            value={metric}
+            onChange={(event) => onMetric(event.target.value as RankingMetric)}
+            className="h-9 max-w-[11.5rem] appearance-none truncate rounded-lg border bg-background py-1 pl-3 pr-8 text-sm font-medium transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11"
+          >
+            {RANKING_METRICS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {t(option.label)}
+              </option>
+            ))}
+          </select>
+          <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+        </label>
       </div>
       <p className="text-xs text-muted-foreground">
         {t(info.hint)}

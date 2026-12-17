@@ -15,6 +15,11 @@ interface ImportMetaEnv {
   readonly VITE_SATELLITE_TILE_URL?: string;
   /** Milestone 6: attribution the satellite provider requires. */
   readonly VITE_SATELLITE_ATTRIBUTION?: string;
+  /** Partner services (docs/external-services.md): public https addresses; unset = "coming soon". */
+  readonly VITE_BRAC_MICROFINANCE_URL?: string;
+  readonly VITE_BRAC_SAVINGS_URL?: string;
+  readonly VITE_BRAC_SEEDS_AGRO_URL?: string;
+  readonly VITE_BRAC_INSURANCE_URL?: string;
 }
 
 interface ImportMeta {

@@ -1,5 +1,7 @@
 import { api } from "./api";
 import type {
+  AgentActivityItem,
+  AgentOverview,
   DistrictAgentProfile,
   DistrictFarmerSummary,
   FarmerMessageItem,
@@ -15,6 +17,25 @@ const BASE = "/api/district-agents";
 export const districtAgentApi = {
   async getMe(): Promise<DistrictAgentProfile> {
     const { data } = await api.get<DistrictAgentProfile>(`${BASE}/me`);
+    return data;
+  },
+
+  async overview(signal?: AbortSignal): Promise<AgentOverview> {
+    const { data } = await api.get<AgentOverview>(`${BASE}/overview`, { signal });
+    return data;
+  },
+
+  async activity(limit = 50, signal?: AbortSignal): Promise<AgentActivityItem[]> {
+    const { data } = await api.get<AgentActivityItem[]>(`${BASE}/activity`, {
+      params: { limit },
+      signal,
+    });
+    return Array.isArray(data) ? data : [];
+  },
+
+  /** One post in the agent's district, in any status (404 outside it). */
+  async getListing(listingId: string): Promise<PendingListingItem> {
+    const { data } = await api.get<PendingListingItem>(`${BASE}/listings/${listingId}`);
     return data;
   },
 

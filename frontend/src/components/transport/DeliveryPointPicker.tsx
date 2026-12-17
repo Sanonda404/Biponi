@@ -6,6 +6,7 @@ import { useLanguage } from "../language-context";
 import { Button } from "../ui/button";
 import { Skeleton } from "../ui/skeleton";
 import { useApiResource } from "../../hooks/use-api-resource";
+import { useMapResize } from "../../hooks/use-map-resize";
 import { trackingApi } from "../../lib/tracking-api";
 import { ADDRESS_MAX, deliveryPointProblem, geolocationMessage } from "../../lib/tracking-format";
 import type { DeliveryLocation } from "../../lib/tracking-types";
@@ -23,6 +24,7 @@ function PointMap({ point, editable, onPick }: { point: LatLng | null; editable:
   useEffect(() => {
     pick.current = onPick;
   });
+  useMapResize(el, map);
 
   useEffect(() => {
     let dead = false;
@@ -63,7 +65,7 @@ function PointMap({ point, editable, onPick }: { point: LatLng | null; editable:
       ref={el}
       role="region"
       aria-label={t(editable ? "Click the map to choose the delivery point" : "Delivery point map")}
-      className="geo-map h-64 w-full overflow-hidden rounded-lg border"
+      className="geo-map h-[min(48dvh,18rem)] min-h-56 w-full overflow-hidden rounded-xl border sm:h-72"
     />
   );
 }

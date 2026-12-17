@@ -2,7 +2,9 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal, Optional
 from uuid import UUID
-from pydantic import BaseModel, ConfigDict, PlainSerializer
+from pydantic import BaseModel, ConfigDict, Field, PlainSerializer
+
+from src.schemas.marketplace import ListingPhoto
 
 # The dashboard's TypeScript types read these as numbers (it formats them with toFixed and
 # toLocaleString), so they are JSON numbers here, not the two-place strings of the trade API.
@@ -52,6 +54,10 @@ class ActiveListingItem(BaseModel):
     status: Optional[str] = None
     harvest_date: Optional[date] = None
     expires_at: Optional[datetime] = None
+    # The post's media, exactly as buyers get it (listing_services._media_for): the first photo
+    # is the cover. Older clients ignore these.
+    photo_url: Optional[str] = None
+    photos: list[ListingPhoto] = Field(default_factory=list)
 
 
 class RecentOrderItem(BaseModel):

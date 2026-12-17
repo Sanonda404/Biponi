@@ -33,7 +33,7 @@ from src.models.models import User as UserModel
 from src.schemas.enums import UserRole
 from src.schemas.media import MediaOrderIn, PostMediaOut
 from src.schemas.trade import MAX_MESSAGE, MessageOut
-from src.services import media_services, media_storage, negotiation_services
+from src.services import media_services, media_storage, negotiation_services, photo_storage
 from src.services.media_files import CheckedFile, MediaRejected, check_duration, check_file
 from src.services.media_storage import MediaStorage, MediaStorageError, get_media_storage
 
@@ -181,6 +181,20 @@ async def serve_media(asset_id: UUID, variant: str, request: Request, exp: int =
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="The file could not be read.") from None
     headers.update(remote.headers)
     return StreamingResponse(remote.chunks(), status_code=remote.status, media_type=content_type, headers=headers)
+
+
+@router.get(photo_storage.LOCAL_ROUTE + "/{folder}/{owner_id}/{name}", include_in_schema=True)
+def serve_local_photo(folder: str, owner_id: str, name: str) -> FileResponse:
+    """A listing or review photo kept on this server (development, when Supabase Storage is not
+    configured). Public, like the Supabase photo bucket: these photos are shown to every buyer.
+    Only paths the photo services make are served (photo_storage.LOCAL_PATH)."""
+    path = f"{folder}/{owner_id}/{name}"
+    file = photo_storage.local_photo_file(path)
+    if file is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="This photo is no longer available.")
+    headers = dict(_FILE_HEADERS)
+    headers["Cache-Control"] = "public, max-age=31536000, immutable"  # a new name per upload
+    return FileResponse(file, media_type=photo_storage.CONTENT_TYPES[name.rsplit(".", 1)[-1]], headers=headers)
 
 
 # ---------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Loader2, Send } from "lucide-react";
-import { AgentNavbar } from "../../components/agent/AgentNavbar";
+import { PageHeader } from "../../components/kit/PageHeader";
 import { Button } from "../../components/ui/button";
 import { useLanguage } from "../../components/language-context";
 import { districtAgentApi } from "../../api/districtAgentApi";
@@ -63,12 +63,14 @@ export function AgentMessagesPage() {
   }
 
   return (
-    <div className="min-h-dvh bg-background">
-      <AgentNavbar />
-      <main className="mx-auto max-w-4xl space-y-5 px-4 py-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="font-display text-2xl font-bold">{t("Help Farmers")}</h1>
-          <div className="flex flex-wrap gap-2">
+    <div className="mx-auto max-w-4xl space-y-5 px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
+        <PageHeader
+          eyebrow={t("District agent")}
+          title={t("Help Farmers")}
+          description={t("Questions farmers in your district sent you. They are notified when you reply.")}
+        />
+        <div className="no-scrollbar flex gap-2 overflow-x-auto">
+          <div className="flex shrink-0 gap-2">
             {(["all", "open", "in_progress", "resolved"] as const).map((st) => (
               <Button
                 key={st}
@@ -113,14 +115,14 @@ export function AgentMessagesPage() {
                   : msg.upazila_name_en || msg.upazila?.en || msg.upazila_name_bn;
 
               return (
-                <article key={msg.message_id} className="space-y-3 rounded-lg border bg-card p-5">
+                <article key={msg.message_id} className="space-y-3 rounded-xl border bg-card p-4 shadow-xs sm:p-5">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <h2 className="text-base font-bold">
                         {msg.subject || msg.farmer_name}
                       </h2>
                       <p className="text-xs text-muted-foreground">
-                        {msg.farmer_name} ({msg.farmer_phone})
+                        {msg.farmer_name} (<a href={`tel:${msg.farmer_phone}`} className="tabular hover:underline">{msg.farmer_phone}</a>)
                         {upazila ? ` · ${upazila}` : ""}
                       </p>
                     </div>
@@ -141,7 +143,11 @@ export function AgentMessagesPage() {
                   )}
 
                   <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:items-center">
+                    <label htmlFor={`reply-${msg.message_id}`} className="sr-only">
+                      {t("Write your reply to help the farmer")}
+                    </label>
                     <input
+                      id={`reply-${msg.message_id}`}
                       type="text"
                       value={replies[msg.message_id] ?? ""}
                       onChange={(e) =>
@@ -183,7 +189,6 @@ export function AgentMessagesPage() {
             })}
           </div>
         )}
-      </main>
     </div>
   );
 }

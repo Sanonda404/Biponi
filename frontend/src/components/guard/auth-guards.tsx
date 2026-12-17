@@ -6,7 +6,7 @@ import { useLanguage } from "../language-context";
 import { MarketProvider } from "./market-context";
 import { useAuth } from "../../hooks/use-auth";
 import { isMarketRole, personFromAccount } from "../../lib/account";
-import { decideRoute, safeReturnPath, LOGIN_PATH, type RouteArea } from "../../lib/auth-routing";
+import { decideRoute, homeFor, returnPathFor, routeAccount, LOGIN_PATH, type RouteArea } from "../../lib/auth-routing";
 import { useMarket } from "./market-context";
 
 function StatusShell({ children }: { children: ReactNode }) {
@@ -78,7 +78,11 @@ export function AuthErrorScreen({ message }: { message: string }) {
   );
 }
 
-/** Renders the route only when the auth status belongs to `area`; otherwise redirects. */
+/**
+ * Renders the route only when the auth status belongs to `area`; otherwise redirects.
+ * Nothing protected renders while the session is still being resolved ("wait"), so a signed-in
+ * account is never shown a "not allowed" page just because its role has not loaded yet.
+ */
 function AreaGuard({ area, children }: { area: RouteArea; children: ReactNode }) {
   const { state } = useAuth();
   const location = useLocation();
@@ -88,12 +92,18 @@ function AreaGuard({ area, children }: { area: RouteArea; children: ReactNode })
   if (decision.kind === "error" && state.status === "error") return <AuthErrorScreen message={state.message} />;
   if (decision.kind === "redirect") {
     if (decision.to === LOGIN_PATH) {
-      // Remember where the person was going, to return there after sign-in.
-      return <Navigate to={LOGIN_PATH} replace state={{ from: `${location.pathname}${location.search}` }} />;
+      // A session that ended (expired, signed out elsewhere) returns here after sign-in. After
+      // pressing "Logout" nothing is remembered: the next person starts at their own home.
+      const signedOut = state.status === "unauthenticated" && state.signedOut;
+      return signedOut ? (
+        <Navigate to={LOGIN_PATH} replace />
+      ) : (
+        <Navigate to={LOGIN_PATH} replace state={{ from: `${location.pathname}${location.search}` }} />
+      );
     }
     if (state.status === "authenticated") {
       const from = (location.state as { from?: unknown } | null)?.from;
-      return <Navigate to={safeReturnPath(from)} replace />;
+      return <Navigate to={returnPathFor(from, routeAccount(state))} replace />;
     }
     return <Navigate to={decision.to} replace />;
   }
@@ -173,6 +183,8 @@ function MarketplaceShell() {
   }
 
   if (!user) return null;
+  // A paused district agent keeps their sign-in but has no workspace until an admin resumes them.
+  if (user.role === "agent") return <AgentPausedScreen />;
   // Migration 012: administrators work in the admin workspace.
   if (!account && user.role === "admin") return <Navigate to="/admin" replace />;
   if (!account) {
@@ -227,6 +239,8 @@ function AdminOnly() {
   const { state } = useAuth();
   const user = state.status === "authenticated" ? state.user : null;
   if (!user) return null;
+  // Reached only by a settled, signed-in account that is genuinely not an administrator (the
+  // guard above waits for the role). The backend refuses every admin API to them as well.
   if (user.role !== "admin") {
     return (
       <StatusShell>
@@ -234,13 +248,50 @@ function AdminOnly() {
         <p className="mt-2 text-sm text-muted-foreground">{t("This page is only available to Biponi moderators.")}</p>
         <div className="mt-6 flex justify-center">
           <Button asChild>
-            <Link to="/">{t("Go to your dashboard")}</Link>
+            <Link to={homeFor(routeAccount(state))}>{t("Go to your dashboard")}</Link>
           </Button>
         </div>
       </StatusShell>
     );
   }
   return <Outlet />;
+}
+
+/** A district agent whose access an administrator has paused. */
+export function AgentPausedScreen() {
+  const { t } = useLanguage();
+  return (
+    <StatusShell>
+      <h1 className="font-display text-2xl font-semibold">{t("Your agent account is paused")}</h1>
+      <p className="mt-2 text-sm text-muted-foreground">
+        {t("An administrator has paused your district agent access. Please contact Biponi support.")}
+      </p>
+      <div className="mt-6 flex justify-center">
+        <SignOutButton />
+      </div>
+    </StatusShell>
+  );
+}
+
+/**
+ * District agent workspace (/agent/...): signed in AND an active district agent. Waits for the
+ * session like every other area; other accounts go to their own home. The backend checks the
+ * agent again on every request (get_current_agent).
+ */
+export function AgentAccess() {
+  return (
+    <AreaGuard area="app">
+      <AgentOnlyInner />
+    </AreaGuard>
+  );
+}
+
+function AgentOnlyInner() {
+  const { state } = useAuth();
+  if (state.status !== "authenticated") return null;
+  if (state.agent?.is_active) return <Outlet />;
+  if (state.user.role === "agent") return <AgentPausedScreen />;
+  return <Navigate to={homeFor(routeAccount(state))} replace />;
 }
 
 /**

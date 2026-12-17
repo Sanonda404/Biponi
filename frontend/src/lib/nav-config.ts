@@ -1,4 +1,5 @@
 import {
+  Activity,
   ClipboardCheck,
   ClipboardList,
   Gavel,
@@ -7,6 +8,7 @@ import {
   History,
   Landmark,
   LayoutDashboard,
+  LifeBuoy,
   MapPinned,
   MessagesSquare,
   Package,
@@ -21,7 +23,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-export type NavRole = "farmer" | "buyer" | "driver" | "admin";
+export type NavRole = "farmer" | "buyer" | "driver" | "admin" | "agent";
 
 export interface SubNavItem {
   to: string;
@@ -39,13 +41,16 @@ export interface NavItem {
   icon: LucideIcon;
   /** Shows the count of offers and messages waiting (buyers and farmers). */
   badge?: "trade";
-  /** Admin: the sum of these counts from GET /api/admin/attention (work waiting there). */
+  /** Admins and agents: the sum of these counts of work waiting there (see AttentionKey). */
   attention?: readonly AttentionKey[];
   /** Sub-options rendered in the top bar when this section is active. */
   subItems?: SubNavItem[];
 }
 
-/** Admin work counts the menu can show (see Attention in admin-api). */
+/**
+ * Work counts the menu can show: an admin's (see Attention in admin-api) and a district
+ * agent's (from GET /api/district-agents/overview, see agentAttention).
+ */
 export type AttentionKey =
   | "listings_pending"
   | "drivers_pending"
@@ -53,7 +58,17 @@ export type AttentionKey =
   | "reviews_reported"
   | "withdrawals_pending"
   | "refunds_pending"
-  | "deliveries_need_help";
+  | "deliveries_need_help"
+  | "agent_listings_pending"
+  | "agent_help_open";
+
+/** A district agent's menu counts from their overview (posts to review, open help requests). */
+export function agentAttention(overview: {
+  listings_pending: number;
+  help_open: number;
+}): Partial<Record<AttentionKey, number>> {
+  return { agent_listings_pending: overview.listings_pending, agent_help_open: overview.help_open };
+}
 
 export interface NavGroup {
   label: string;
@@ -305,6 +320,28 @@ const NAV: Record<NavRole, RoleNav> = {
       },
     ],
     bottom: [],
+  },
+
+  // District agents: the farmers of their district, the posts waiting for their review and the
+  // farmers' help requests (badges: GET /api/district-agents/overview).
+  agent: {
+    role: "agent",
+    menuLabel: "Agent menu",
+    groups: [
+      {
+        label: "My District",
+        items: [
+          { id: "dashboard", to: "/agent", label: "Dashboard", short: "Home", icon: LayoutDashboard },
+          { id: "farmers", to: "/agent/farmers", label: "Farmers", short: "Farmers", icon: Users },
+          { id: "listings", to: "/agent/listings", label: "Review Listings", short: "Review", icon: ClipboardCheck,
+            attention: ["agent_listings_pending"] },
+          { id: "help", to: "/agent/messages", label: "Help Farmers", short: "Help", icon: LifeBuoy,
+            attention: ["agent_help_open"] },
+          { id: "activity", to: "/agent/activity", label: "My Activity", short: "Activity", icon: Activity },
+        ],
+      },
+    ],
+    bottom: ["dashboard", "farmers", "listings", "help"],
   },
 };
 

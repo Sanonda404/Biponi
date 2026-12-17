@@ -49,6 +49,7 @@ import { AgentDashboardPage } from "./pages/agent/AgentDashboardPage";
 import { AgentFarmersPage } from "./pages/agent/AgentFarmersPage";
 import { AgentMessagesPage } from "./pages/agent/AgentMessagesPage";
 import { AgentReviewListingsPage } from "./pages/agent/AgentReviewListingPage";
+import { AgentActivityPage } from "./pages/agent/AgentActivityPage";
 import { FarmerHelpPage } from "./pages/FarmerHelpPage";
 
 // Milestone 7: the moderation dashboard is only for moderators; load it on demand.
@@ -148,12 +149,15 @@ export default function App() {
               <Route path="/login" element={<LoginPage />} />
             </Route>
 
-            {/* District Agent portal (uses its own AgentNavbar) */}
-            <Route  element={<AgentOnly />}>
-              <Route path="/agent" element={<AgentDashboardPage />} />
-              <Route path="/agent/farmers" element={<AgentFarmersPage />} />
-              <Route path="/agent/listings" element={<AgentReviewListingsPage />} />
-              <Route path="/agent/messages" element={<AgentMessagesPage />} />
+            {/* District Agent workspace: the same app shell as every other role (agent menu) */}
+            <Route element={<AgentOnly />}>
+              <Route element={<AppLayout />}>
+                <Route path="/agent" element={<AgentDashboardPage />} />
+                <Route path="/agent/farmers" element={<AgentFarmersPage />} />
+                <Route path="/agent/listings" element={<AgentReviewListingsPage />} />
+                <Route path="/agent/messages" element={<AgentMessagesPage />} />
+                <Route path="/agent/activity" element={<AgentActivityPage />} />
+              </Route>
               {/* No catch-all here: it would outrank the not-found page below for everyone.
                   Signed-in agents who open a marketplace page are sent to /agent by MarketplaceAccess. */}
             </Route>

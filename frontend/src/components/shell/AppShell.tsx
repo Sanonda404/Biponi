@@ -32,10 +32,12 @@ import { DESKTOP_QUERY, useMediaQuery } from "../../hooks/use-media-query";
 import { useOptionalMarket } from "../guard/market-context";
 import { tradeApi } from "../../lib/trade-api";
 import { adminApi } from "../../lib/admin-api";
+import { districtAgentApi } from "../../api/districtAgentApi";
 import { badgeCount } from "../../lib/trade-format";
 import { THEME_CHOICES, type ThemeChoice } from "../../lib/theme";
 import {
   activeItem,
+  agentAttention,
   bottomItems,
   matchesRoute,
   menuBadge,
@@ -50,6 +52,7 @@ import { Button } from "../ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "../ui/sheet";
 import { NotificationBell } from "../transport/NotificationBell";
+import { FloatingChat } from "../chat/FloatingChat";
 import { CreateListingModal } from "../farmer/listings/CreateListingModal";
 import { BottomSheet } from "../kit/BottomSheet";
 import { SegmentedControl } from "../kit/SegmentedControl";
@@ -86,10 +89,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const active = currentSection?.id ?? null;
 
   const trades = nav?.role === "farmer" || nav?.role === "buyer";
+  // One small request every 30 s: the menu badge and the floating chat's unread count and
+  // new-message toasts all read it (no second poll).
   const summary = useLiveResource(
     trades ? "trade-summary" : null,
     (signal) => tradeApi.summary(signal),
-    { pollMs: 60_000 },
+    { pollMs: 30_000 },
   );
   const waiting =
     summary.state.status === "success"
@@ -101,7 +106,18 @@ export function AppShell({ children }: { children: ReactNode }) {
     (signal) => adminApi.attention(signal),
     { pollMs: 60_000 },
   );
-  const counts = attention.state.status === "success" ? attention.state.data : null;
+  // District agents: posts waiting for their review and open help requests, the same way.
+  const agentOverview = useLiveResource(
+    nav?.role === "agent" ? "agent-attention" : null,
+    (signal) => districtAgentApi.overview(signal),
+    { pollMs: 60_000 },
+  );
+  const counts =
+    attention.state.status === "success"
+      ? attention.state.data
+      : agentOverview.state.status === "success"
+        ? agentAttention(agentOverview.state.data)
+        : null;
   const badgeFor = useCallback((item: NavItem) => menuBadge(item, waiting, counts), [waiting, counts]);
 
   const market = useOptionalMarket();
@@ -177,8 +193,23 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Mobile bottom bar: 4 clean text-only tabs, no icons, no "More" button */}
       {nav && nav.bottom.length > 0 && (
-        <BottomNav nav={nav} active={active} waiting={waiting} />
+        <BottomNav nav={nav} active={active} badgeFor={badgeFor} />
       )}
+
+      {/* Floating chat: negotiation messages (farmers, buyers) or help requests (agents). */}
+      {trades ? (
+        <FloatingChat
+          mode="trade"
+          unread={summary.state.status === "success" ? summary.state.data.unread_messages : null}
+          onSeen={summary.refresh}
+        />
+      ) : nav?.role === "agent" ? (
+        <FloatingChat
+          mode="help"
+          unread={agentOverview.state.status === "success" ? agentOverview.state.data.help_open : null}
+          onSeen={agentOverview.refresh}
+        />
+      ) : null}
 
       {nav?.role === "farmer" && user && (
         <CreateListingModal
@@ -569,11 +600,11 @@ function TopSearch() {
 function BottomNav({
   nav,
   active,
-  waiting,
+  badgeFor,
 }: {
   nav: RoleNav;
   active: string | null;
-  waiting: string | null;
+  badgeFor: BadgeFor;
 }) {
   const { t } = useLanguage();
   const items = bottomItems(nav);
@@ -589,6 +620,7 @@ function BottomNav({
       >
         {items.map((item) => {
           const current = item.id === active;
+          const badge = badgeFor(item);
           return (
             <Link
               key={item.id}
@@ -602,9 +634,9 @@ function BottomNav({
               )}
             >
               <span className="truncate">{t(item.short)}</span>
-              {item.badge === "trade" && waiting && (
+              {badge && (
                 <CountBadge
-                  value={waiting}
+                  value={badge}
                   active={current}
                   className="min-w-5 px-1.5 text-[11px]"
                 />

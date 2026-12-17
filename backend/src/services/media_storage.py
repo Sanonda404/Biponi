@@ -89,6 +89,21 @@ class MediaStorage(Protocol):
 # ---------------------------------------------------------------------------
 # local folder
 # ---------------------------------------------------------------------------
+def write_file(path: Path, data: bytes) -> None:
+    """Write a new file in one step: never a half-written file under the real name, and
+    never over an existing file. Raises OSError (FileExistsError when the name is taken)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_name(path.name + f".{secrets.token_hex(4)}.part")
+    with open(temp, "xb") as handle:
+        handle.write(data)
+    try:
+        if path.exists():
+            raise FileExistsError(path.name)
+        os.replace(temp, path)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
 class LocalMediaStorage:
     def __init__(self, root: str):
         self._root = Path(root).resolve()
@@ -105,11 +120,7 @@ class LocalMediaStorage:
     def put(self, key: str, data: bytes, content_type: str) -> None:
         path = self._path(key)
         try:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            temp = path.with_name(path.name + f".{secrets.token_hex(4)}.part")
-            with open(temp, "xb") as handle:
-                handle.write(data)
-            os.replace(temp, path)  # never a half-written file under the real name
+            write_file(path, data)
         except OSError as exc:
             logger.warning("Local media storage write failed: %s", type(exc).__name__)
             raise MediaStorageError("The file could not be stored.") from None
