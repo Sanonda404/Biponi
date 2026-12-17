@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Loader2, Truck } from "lucide-react";
 import { useLanguage } from "../language-context";
 import { Button } from "../ui/button";
@@ -121,10 +121,33 @@ export function OrderTransportSection({ order }: { order: Order }) {
     );
   else {
     const list = jobs.state.data;
-    const canRequest = order.status === "confirmed" && !list.some((job) => ACTIVE.has(job.status));
+    // Transport is the buyer's to arrange and pay for, once the confirmation fee is paid.
+    // The server enforces both; this only hides what would be refused.
+    const isBuyer = order.my_role === "buyer";
+    const open = order.status === "confirmed" && !list.some((job) => ACTIVE.has(job.status));
+    const feeLeft = order.confirmation_fee_left ?? "0";
+    const feeOwed = Number(feeLeft) > 0;
+    const canRequest = isBuyer && open && !feeOwed;
     body = (
       <div className="space-y-3">
-        {list.length === 0 && !canRequest && <p className="text-sm text-muted-foreground">{t("No transport for this order.")}</p>}
+        {!isBuyer && (
+          <p className="rounded-md bg-secondary/60 p-3 text-sm text-muted-foreground">
+            {t("The buyer arranges and pays for transport. You can follow the delivery here.")}
+          </p>
+        )}
+        {list.length === 0 && !canRequest && !(isBuyer && open && feeOwed) && (
+          <p className="text-sm text-muted-foreground">{t("No transport for this order.")}</p>
+        )}
+        {isBuyer && open && feeOwed && (
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed p-4 text-sm">
+            <span className="text-muted-foreground">
+              {t("Pay the Biponi confirmation fee to confirm this order. You can request transport once it is paid.")}
+            </span>
+            <Button size="sm" asChild>
+              <Link to={`/orders/${encodeURIComponent(order.order_id)}/checkout`}>{t("Pay confirmation fee")}</Link>
+            </Button>
+          </div>
+        )}
         {canRequest &&
           (asking ? (
             <TransportRequestForm order={order} onCreated={(jobId) => navigate(jobPath(jobId))} />

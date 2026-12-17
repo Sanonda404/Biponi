@@ -16,6 +16,7 @@ from sqlalchemy import func, insert, or_, select
 from sqlalchemy.orm import Session
 
 from src.core.config import get_config
+from src.services.payment_provider import bkash_status_reason
 from src.models.models import (
     CodCollection,
     FinanceAuditLog,
@@ -89,7 +90,7 @@ def overview(db: Session) -> FinanceOverviewOut:
         wallets_pending=-_sum(db, "wallet_pending"), wallets_available=-_sum(db, "wallet_available"),
         payouts_on_hold=-_sum(db, "payout_hold"), cash_with_collectors=_sum(db, "cash_held"),
         payments_today=paid_today[0], paid_today=money(paid_today[1]), counts=counts, ledger=ledger_check(db),
-        bkash_configured=config.bkash_configured, bkash_unavailable_reason=config.bkash_unavailable_reason,
+        bkash_configured=config.bkash_configured, bkash_unavailable_reason=bkash_status_reason(),
     )
 
 
@@ -155,7 +156,7 @@ def _settings_out(row: FinanceSettings) -> FinanceSettingsOut:
         buyer_platform_fee_fixed=row.buyer_platform_fee_fixed, cod_fee=row.cod_fee, cod_max_amount=row.cod_max_amount,
         min_withdrawal=row.min_withdrawal, withdrawal_fee=row.withdrawal_fee, bkash_enabled=row.bkash_enabled,
         cod_enabled=row.cod_enabled, note=row.note, created_at=row.created_at,
-        bkash_configured=config.bkash_configured, bkash_unavailable_reason=config.bkash_unavailable_reason,
+        bkash_configured=config.bkash_configured, bkash_unavailable_reason=bkash_status_reason(),
         bkash_mode=config.BKASH_MODE,
     )
 

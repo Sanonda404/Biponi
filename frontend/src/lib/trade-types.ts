@@ -1,3 +1,4 @@
+import type { MediaItem } from "./media-api";
 // Milestone 3 trade API contract: TypeScript copies of backend/src/schemas/trade.py.
 // Shared by the buyer and farmer screens. Change only together with the backend schema.
 //
@@ -121,13 +122,20 @@ export interface MessageEvent {
 export interface Message {
   message_id: string;
   sender: "me" | "counterparty" | "system";
-  message_type: "text" | "offer_event" | "system";
-  /** Text messages only. */
+  /** image / video / voice: migration 013 (body is then an optional caption). */
+  message_type: "text" | "image" | "video" | "voice" | "offer_event" | "system";
+  /** Text messages (and captions). */
   body: string | null;
   event: MessageEvent | null;
   offer_id: string | null;
   sent_at: string;
   read_at: string | null;
+  /** The photo, video or voice recording (signed links that expire; see media-api). */
+  media?: MediaItem | null;
+  /** The sender removed it. */
+  deleted?: boolean;
+  client_message_id?: string | null;
+  can_delete?: boolean;
 }
 
 export interface MessagePage {
@@ -162,6 +170,8 @@ export interface Order {
   payment_terms?: PaymentTermsName | null;
   advance_amount?: Decimal | null;
   balance_due_date?: string | null;
+  /** The Biponi confirmation fee still to pay (order detail only). Transport waits for it. */
+  confirmation_fee_left?: Decimal | null;
 }
 
 export interface AcceptOfferResult {

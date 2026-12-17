@@ -68,8 +68,9 @@ class StartPaymentIn(_In):
     # Migration 012: which part to pay. The amount itself is never sent: the server works it
     # out from the order's agreed arrangement. due_now = what the arrangement asks for now
     # (the advance, or the balance once it is payable); all = everything still owed (paying a
-    # balance early is always allowed).
-    pay: Literal["due_now", "all"] = "due_now"
+    # balance early is always allowed); fee = only the Biponi confirmation fee (so the buyer can
+    # confirm the order and request transport, then pay the rest as agreed, e.g. in cash).
+    pay: Literal["due_now", "all", "fee"] = "due_now"
 
 
 class BkashCallbackIn(_In):
@@ -304,6 +305,11 @@ class PaymentOptions(_Out):
     balance_due_date: date | None = None
     overdue: bool = False
     partial_allowed: bool = False
+    # The Biponi confirmation fee (the buyer's platform fee): what it is, what is left of it, and
+    # whether it is paid (transport can only be requested once it is).
+    confirmation_fee: Dec = Decimal("0")
+    confirmation_fee_left: Dec = Decimal("0")
+    confirmation_fee_paid: bool = True
 
 
 class OrderPaymentOut(_Out):

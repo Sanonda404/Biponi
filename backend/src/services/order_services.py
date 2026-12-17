@@ -41,6 +41,7 @@ from src.services.trade_common import (
     write_transaction,
 )
 from src.services import payment_hooks
+from src.services.finance_common import confirmation_fee_left
 from src.services.transport_services import cancel_for_order
 
 # Statuses from which either party may still cancel (no delivery under way).
@@ -130,7 +131,7 @@ def get_order(db: Session, me: UUID, order_id: UUID) -> OrderOut:
     views = order_views(db, me, [order_id])
     if not views:
         raise not_found(E_ORDER)
-    return views[0]
+    return views[0].model_copy(update={"confirmation_fee_left": confirmation_fee_left(db, order_id)})
 
 
 def list_orders(db: Session, me: UUID, *, status: OrderStatus | None, page: int, page_size: int) -> Page[OrderOut]:

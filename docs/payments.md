@@ -116,7 +116,10 @@ cannot post twice: `payment:<id>`, `cod:<collection>`, `alloc:<order>`, `codrec:
 6. Timeouts leave it `verifying`. The return page polls, the order page refreshes, and
    `POST /api/admin/finance/payments/reconcile` asks bKash about every payment left
    unfinished for more than two minutes. Checkout sessions that pass their 60-minute expiry
-   without being paid are marked expired.
+   without being paid are marked expired. Execute is sent **once** per payment (bKash runs a
+   payment id only once): a `verifying` payment is settled by Query Payment alone. If bKash
+   still reports it `Initiated` 15 minutes after that execute, it did not go through and the
+   payment is marked `failed`, so the buyer can pay again.
 
 A payment that succeeds for an order that was cancelled meanwhile is refunded
 automatically.
@@ -169,27 +172,62 @@ All settings are backend environment variables (`backend/.env`; see `backend/.en
 
 | Variable | Notes |
 | --- | --- |
-| `BKASH_ENABLED` | `true` to offer bKash. Default `false`. |
-| `BKASH_MODE` | `sandbox` (default) or `production`. |
+| `BKASH_ENVIRONMENT` | `sandbox` or `production`. Setting it turns bKash on (with the credentials below). Empty: bKash stays off. `BKASH_MODE` is the older name and still works; the two must not disagree. |
+| `BKASH_ENABLED` | Optional override: `false` keeps bKash off even when `BKASH_ENVIRONMENT` is set. |
 | `BKASH_BASE_URL` | Optional in sandbox (defaults to `https://tokenized.sandbox.bka.sh/v2/tokenized-checkout`); **required** in production, from the merchant onboarding documents. |
 | `BKASH_USERNAME`, `BKASH_PASSWORD`, `BKASH_APP_KEY`, `BKASH_APP_SECRET` | Merchant credentials from bKash. Never commit them. |
 | `BKASH_ALLOW_PRODUCTION` | Must be `true` as well before production mode is used. |
 | `BKASH_TIMEOUT_SECONDS` | 5 to 60, default 30. |
-| `PAYMENT_RETURN_BASE_URL` | The frontend origin bKash sends buyers back to. Must be https, or localhost in development. |
+| `BKASH_AUTH_SCHEME` | `raw` (default, as in bKash's samples) or `bearer`. The client switches by itself, once, if bKash refuses one form. |
+| `BKASH_TOKEN_CACHE_FILE` | Optional, for local development, e.g. `.bkash_token_cache.json` (git-ignored). Keeps the access token across restarts of a reloading dev server. |
+| `PAYMENT_RETURN_BASE_URL` | The frontend origin bKash sends buyers back to. Must be https, or localhost in development. In the sandbox it defaults to the first `CORS_ORIGINS` entry (`http://localhost:5173`); required in production. |
 
 If anything is missing, bKash is reported as unavailable: the admin overview shows the
 reason, buyers see that bKash is not available, and COD keeps working. Admins can also
 switch bKash and COD off in **Finance → Fees**.
 
-Grant tokens are cached in memory (bKash allows only a few grants per hour). Run a single
-backend worker, or move the token cache to shared storage, before running several.
+**Credentials alone do not turn bKash on.** Before checkout offers bKash, the backend asks
+bKash for an access token (`BkashProvider.ready`). If bKash refuses (wrong credentials, wrong
+environment, bKash down), bKash stays off, the admin overview shows why, and the check is not
+repeated for ten minutes. A success is trusted for five minutes, and the token itself is
+reused for about 55 minutes.
+
+Tokens: bKash blocks an app for an hour after more than **two Grant/Refresh calls in an
+hour**. The client therefore renews with the refresh token (`/auth/refresh-token`) about five
+minutes before expiry, and never makes a third token request within an hour itself: it
+reports bKash as unavailable instead. If bKash refuses a token in the middle of a call (HTTP
+401/403 or code 2079), the same call is repeated once with the other Authorization form, then
+once with a new token. A refused token means bKash did nothing, so the repeat cannot pay
+twice. The token lives in memory (and in `BKASH_TOKEN_CACHE_FILE` when set). Run a single
+backend worker, or share the cache, before running several.
+
+Why bKash showed "bKash payment is not available right now" (17 Dec 2026): none of the
+`BKASH_*` variables, and no `PAYMENT_RETURN_BASE_URL`, were set in the backend environment, so
+`BKASH_ENABLED` was false and no provider was created. The code was complete; the
+configuration was missing.
 
 ### Sandbox checklist (when credentials arrive)
 
-1. Put the sandbox credentials in `backend/.env` with `BKASH_ENABLED=true`, `BKASH_MODE=sandbox`
-   and `PAYMENT_RETURN_BASE_URL=http://localhost:5173`.
+1. Put the sandbox credentials issued for Biponi in `backend/.env` (never in the frontend, never
+   in git):
+   ```
+   BKASH_ENVIRONMENT=sandbox
+   BKASH_USERNAME=...
+   BKASH_PASSWORD=...
+   BKASH_APP_KEY=...
+   BKASH_APP_SECRET=...
+   BKASH_TOKEN_CACHE_FILE=.bkash_token_cache.json
+   ```
+   Start the backend from `backend/` and the frontend on `http://localhost:5173`. Open
+   **Admin → Finance**: it should say "bKash sandbox (test) account connected". If it shows a
+   reason instead, fix that first. Avoid restarting the backend repeatedly while testing,
+   because of the two-tokens-an-hour limit.
 2. Apply migration 009 to a **disposable or staging** database (see below), never production first.
-3. Pay a test order with bKash's published sandbox wallet numbers, OTP and PIN.
+3. Pay a test order with the sandbox wallet numbers, OTP and PIN that bKash issued with the
+   sandbox credentials. bKash's public documentation does not list test wallets. Use the
+   wallets bKash provides for the insufficient-balance and debit-block cases to check that the
+   payment ends as `failed` with the matching message, and that the order stays unpaid with
+   transport locked.
 4. Check: the payment becomes `paid` with a transaction id; the admin overview shows the
    ledger balanced; a cancel on bKash's page shows "Payment cancelled"; closing the tab
    during payment and then running **Check unfinished bKash payments** settles it.
@@ -210,8 +248,13 @@ client follows and the sandbox must confirm:
 * **Refund status:** the response lists every refund of the payment in `refundTransactions[]`.
   The client reports the newest one. bKash allows at most 10 refunds per payment within
   60 days, and refuses a duplicate refund within 10 minutes.
-* **Tokens:** grant and refresh are each limited to two calls an hour. The client caches one
-  token for about 55 minutes, so it needs about one grant an hour and does not use refresh.
+* **Tokens:** grant and refresh together are limited to two calls an hour, and a breach blocks
+  the app for an hour. The client caches one token for about 55 minutes, renews it with the
+  refresh token, and never makes a third request in an hour.
+* **Declines:** execute errors 2023 (insufficient balance), 2037/2038/2080/2081 (account blocked
+  for payments), 2010–2017 (OTP/PIN) and 2018/2019 (time ran out) end the payment as `failed`
+  with a clear reason. When bKash refuses an execute outright (HTTP 4xx) and its query shows
+  nothing captured, the payment is failed too, because a payment id can be executed only once.
 * **`mode`** is not a v2 create field and is never sent.
 * **Callback signature:** the callback URL carries `paymentID`, `status` and `signature`.
   The signature is not verified, because the documentation does not say how. The callback
@@ -319,6 +362,39 @@ liability), never as the driver's earnings. The driver's earnings are the fare o
 * Overdue balances are only marked as overdue.
 * The farmer or an admin can send the buyer an in-app reminder: at most one per order every 24 hours, and only when something is payable.
 
+## 11. Biponi confirmation fee and buyer-arranged transport (17 Dec 2026)
+
+The **Biponi confirmation fee** is the existing buyer platform fee
+(`buyer_platform_fee_pct × crop price + buyer_platform_fee_fixed`, Decimal on the server,
+from `finance_settings`). There is no new setting and no new table. Only the buyer pays it.
+The farmer never does.
+
+* Every bKash payment now covers the fee first (`INSTALMENT_ORDER` puts `platform_fee`
+  before the crop price). The buyer can also pay **only the fee**: `POST
+  /api/orders/{id}/payments/bkash` with `pay: "fee"`. The server works out the amount, and
+  the browser never sends one. If nothing is left to pay, the server answers 409.
+* **The fee unlocks transport.** `POST /api/orders/{id}/transport` refuses (409) until
+  the order's settled `platform_fee` parts cover the fee. A failed, cancelled or pending
+  bKash payment settles nothing, so it never unlocks transport. A repeated callback is
+  credited once (the existing idempotent ledger). Choosing cash on delivery does not unlock
+  transport either, because the cash has not been collected yet.
+* **Orders from before this change:** the fee is whatever their settled parts already
+  cover. An order with no fee (fee settings of 0) has nothing to wait for. A database
+  before migration 009 has no payments, so it is never blocked.
+* Checkout shows the crop subtotal, the Biponi confirmation fee, the driver delivery fee
+  (once a driver is agreed), any COD fee, the total payable and whether the fee is paid.
+* **Transport is the buyer's.** Only the order's buyer can request, negotiate, accept,
+  reject, withdraw or cancel transport, and the buyer pays the fare. The farmer can see
+  the job, its map and live tracking, read-only: the server answers 403 to any farmer
+  write, and the UI shows a note instead of the buttons. Jobs a farmer requested before
+  this change keep their history.
+* `/admin` shows the orders still waiting for the fee (with the amount), the Biponi fees
+  collected, open transport requests, completed deliveries, driver fees collected and
+  agreed, and agent reviews in the last 30 days.
+
+Tests: `backend/tests/test_confirmation_fee_postgres.py`; amounts adjusted in
+`test_payments_postgres.py::test_cod_with_a_biponi_driver` (the fee is paid by bKash first).
+
 ## What is not verified yet
 
 * **Real bKash:** no sandbox or production call has been made, because no merchant
@@ -331,5 +407,13 @@ liability), never as the driver's earnings. The driver's earnings are the fare o
 * **Webhooks/IPN:** not implemented. The browser return plus server-side query and
   reconciliation cover delayed or missed returns.
 * **Payouts:** manual by design. Nothing sends money automatically.
+* **Confirmation fee screens:** checked by server-side rendering tests only, the same as
+  the rest of checkout.
+* **bKash sandbox (17 Dec 2026):** the integration was tested against an HTTP-level double of
+  the v2 sandbox API (`backend/tests/bkash_sandbox_double.py`), driving the real client, the
+  real services and a real PostgreSQL: success, failure, insufficient balance, debit block,
+  cancel, expiry, duplicate callbacks, query settlement, refund, no-token-granted, and COD.
+  **No request was made to bKash's real sandbox**, because no sandbox credentials were
+  available to this work. The endpoints were reachable from the development machine.
 * **Browser:** the payment pages were checked by type checking, server-side rendering tests
   and a production build, not by clicking through them in a signed-in browser session.

@@ -1,13 +1,14 @@
 // /admin/agents — district coverage. District agents are their own feature (created on the
-// district-agent screens); here an admin sees which districts have an active agent, each
+// district-agent screens or with "Create agent" here: admin only, checked again by the server); here an admin sees which districts have an active agent, each
 // district's waiting listings and farmer messages, and can pause or resume an agent (audited).
 // Agents never see this page or any other district's data.
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { MapPinned, Pause, Play } from "lucide-react";
+import { MapPinned, Pause, Play, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "../components/language-context";
 import { AdminFrame, Pill } from "../components/admin/AdminKit";
+import { CreateAgentDialog } from "../components/admin/CreateAgentDialog";
 import { ActionDialog } from "../components/finance/ActionDialog";
 import { Filters } from "../components/finance/FinanceKit";
 import { StatTile } from "../components/kit/StatTile";
@@ -20,6 +21,7 @@ export function AdminAgentsPage() {
   const { t, language } = useLanguage();
   const [show, setShow] = useState<Show>("uncovered");
   const [pending, setPending] = useState<DistrictCoverage | null>(null);
+  const [creating, setCreating] = useState(false);
   const data = useLiveResource("admin-coverage", (signal) => adminApi.coverage(signal), { pollMs: 60_000 });
   const rows = useMemo(
     () => (data.state.status === "success" ? coverageFilter(data.state.data.districts, show) : []),
@@ -35,7 +37,16 @@ export function AdminAgentsPage() {
   }
 
   return (
-    <AdminFrame title="Agents and districts" description="Which districts an active agent covers. Listings from the others wait for an admin.">
+    <AdminFrame
+      title="Agents and districts"
+      description="Which districts an active agent covers. Listings from the others wait for an admin."
+      actions={
+        <Button type="button" onClick={() => setCreating(true)} disabled={data.state.status !== "success"}>
+          <UserPlus aria-hidden />
+          {t("Create agent")}
+        </Button>
+      }
+    >
       {data.state.status === "loading" ? (
         <SkeletonRows rows={5} />
       ) : data.state.status === "error" ? (
@@ -112,6 +123,16 @@ export function AdminAgentsPage() {
           )}
         </>
       )}
+      <CreateAgentDialog
+        open={creating}
+        districts={data.state.status === "success" ? data.state.data.districts : []}
+        onClose={() => setCreating(false)}
+        onCreated={(agent) => {
+          setCreating(false);
+          data.reload();
+          toast.success(`${t("Agent created")}: ${agent.name} · ${pickName(language, agent.district_name_en, agent.district_name_bn)}`);
+        }}
+      />
       <ActionDialog
         open={pending !== null}
         title={pending?.agent_active ? "Pause this agent?" : "Resume this agent?"}

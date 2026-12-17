@@ -20,7 +20,9 @@ bKash flow:
      duplicate callback finds nothing to claim), executes it with bKash, verifies, and
      records it: payment "paid", ledger journal "payment:<id>", notifications.
   4. Anything left unfinished (timeouts, a closed browser) is settled later by asking bKash
-     (refresh_payment), lazily when the buyer looks at the payment, or by an admin.
+     (refresh_payment), lazily when the buyer looks at the payment, or by an admin. Execute is
+     sent at most once per payment (only by the callback that claimed it): bKash runs a payment
+     id once, so after a lost answer only Query Payment decides.
 """
 
 from __future__ import annotations
@@ -59,6 +61,7 @@ from src.services.payment_terms import FULL_ADVANCE
 from src.services.finance_common import (
     BKASH_LIVE,
     BKASH_SESSION_MINUTES,
+    BKASH_VERIFY_GIVE_UP_MINUTES,
     COD_ORDER,
     LIVE,
     MAX_CODE_ATTEMPTS,
@@ -83,7 +86,13 @@ from src.services.finance_common import (
     value_of,
 )
 from src.services.notification_services import notify
-from src.services.payment_provider import ALREADY_EXECUTED, PaymentProvider, ProviderError, ProviderPayment
+from src.services.payment_provider import (
+    ALREADY_EXECUTED,
+    PaymentProvider,
+    ProviderError,
+    ProviderPayment,
+    failure_reason,
+)
 from src.services.refund_services import OPEN as OPEN_REFUNDS
 from src.services.refund_services import auto_refund_payment, refunds_for_order
 from src.services.trade_common import conflict, db_clock, dhaka_today, invalid, not_found, page_count, write_transaction
@@ -108,6 +117,8 @@ E_RECEIPT_COD = "Pay the cash at handover: the farmer records it with your deliv
 E_CANNOT_CANCEL = "This payment can no longer be cancelled."
 E_NOTHING_YET = "Nothing is payable yet under the agreed payment terms. You can still pay everything now."
 E_COD_TERMS = "This order was agreed as full payment in advance: please pay with bKash before delivery."
+E_NO_FEE = "There is no confirmation fee left to pay on this order."
+
 REF_TYPE = "order"
 
 
@@ -161,6 +172,11 @@ def bkash_available(db: Session, provider: PaymentProvider | None) -> tuple[bool
         return False, E_BKASH_OFF
     if not current_settings(db).bkash_enabled:
         return False, E_BKASH_OFF
+    # Credentials being set is not enough: bKash must actually grant this app a token
+    # (cached; see BkashProvider.ready). Test fakes have no ready() and count as ready.
+    ready = getattr(provider, "ready", None)
+    if callable(ready) and not ready()[0]:
+        return False, E_BKASH_OFF
     return True, None
 
 
@@ -201,13 +217,16 @@ def _options(db: Session, order: Any, charges: Charges, provider: PaymentProvide
         cod_ok, cod_reason = False, E_COD_TERMS
     # What the buyer would pay now with each method (the COD fee only applies to cash).
     bkash_charges = order_charges(db, order, with_cod=False)
+    fee_left = bkash_charges.confirmation_fee_left
     bkash_due = bkash_charges.due
     plan = payment_terms.schedule(terms, bkash_charges, dhaka_today(db))
     return PaymentOptions(bkash=bkash_ok, bkash_reason=bkash_reason, cod=cod_ok, cod_reason=cod_reason,
                           bkash_amount=max(bkash_due, ZERO), cod_amount=max(cod_due, ZERO),
                           payment_terms=terms.payment_terms, advance_amount=terms.advance_amount,
                           due_now=plan.due_now, due_later=plan.due_later, balance_due_date=terms.balance_due_date,
-                          overdue=plan.overdue, partial_allowed=bkash_ok)
+                          overdue=plan.overdue, partial_allowed=bkash_ok,
+                          confirmation_fee=bkash_charges.platform_fee, confirmation_fee_left=fee_left,
+                          confirmation_fee_paid=fee_left <= ZERO)
 
 
 def _state(order: Any, charges: Charges, payments: list[Any]) -> str:
@@ -360,7 +379,7 @@ def _live(db: Session, order_id: UUID) -> OrderPayment | None:
 
 def start_bkash(db: Session, me: UserModel, order_id: UUID, body: StartPaymentIn,
                 provider: PaymentProvider | None) -> StartPaymentOut:
-    if provider is None:
+    if not bkash_available(db, provider)[0]:
         raise unavailable(E_BKASH_OFF)
     with write_transaction(db):
         order = _payable_order(db, me, order_id)
@@ -388,7 +407,13 @@ def start_bkash(db: Session, me: UserModel, order_id: UUID, body: StartPaymentIn
         amount = money(sum(parts.values(), ZERO))
         if amount <= ZERO:
             raise conflict(E_PAID)
-        if body.pay == "due_now":
+        if body.pay == "fee":
+            # Only the confirmation fee: it confirms the order and unlocks transport.
+            fee = charges.confirmation_fee_left
+            if fee <= ZERO:
+                raise conflict(E_NO_FEE)
+            parts, amount = split_amount(parts, fee), money(fee)
+        elif body.pay == "due_now":
             # Migration 012: only what the agreed arrangement asks for now (the advance before
             # delivery). Never more than is due: the order row is locked and only one payment can
             # be live, so nothing can be paid twice meanwhile.
@@ -527,9 +552,10 @@ def finalize(db: Session, payment_id: UUID, result: ProviderPayment | None, *, a
                 return
             db.execute(update(OrderPayment).where(OrderPayment.payment_id == payment_id)
                        .values(status="failed", provider_status=str(result.raw.get("transactionStatus") or "Failed")[:40],
-                               failure_reason="bKash did not complete the payment.", updated_at=func.clock_timestamp())
+                               failure_reason=failure_reason(result.error_code), updated_at=func.clock_timestamp())
                        .execution_options(synchronize_session=False))
-            payment_event(db, payment_id, "failed", from_status=p.status, to_status="failed", detail=result.raw)
+            payment_event(db, payment_id, "failed", from_status=p.status, to_status="failed",
+                          detail={**result.raw, **({"code": result.error_code} if result.error_code else {})})
             notify(db, [p.buyer_id], type=NotificationType.ORDER_UPDATE, title="Payment failed",
                    body=f"{settlement_services.crop_of(db, order_id)}: the bKash payment did not go through.",
                    ref_type=REF_TYPE, ref_id=order_id)
@@ -602,6 +628,13 @@ def _execute_and_verify(db: Session, payment_id: UUID, provider_payment_id: str,
             result = provider.query_payment(provider_payment_id)
         except ProviderError:
             result = None  # still unknown: stays "verifying" until bKash can be asked again
+        if (result is not None and result.status == "pending" and exc.kind == "rejected" and exc.code
+                and exc.code not in ALREADY_EXECUTED and not exc.token_refused):
+            # bKash refused the execution itself (e.g. 2023 insufficient balance) and its query
+            # confirms nothing was captured. A payment id can be executed only once (bKash), so
+            # it can no longer complete: the payment failed and the buyer may start a new one.
+            result = ProviderPayment(status="failed", provider_payment_id=provider_payment_id,
+                                     error_code=exc.code, raw=exc.raw)
     finalize(db, payment_id, result, actor_id=actor_id)
 
 
@@ -686,8 +719,14 @@ def refresh_payment(db: Session, payment_id: UUID, provider: PaymentProvider | N
     except ProviderError:
         return p.status
     if state.status == "pending" and p.status == "verifying":
-        # The buyer approved on bKash but our execute never finished: finish it now.
-        _execute_and_verify(db, payment_id, p.provider_payment_id, provider, None)
+        # The one Execute (sent by the callback that claimed this payment) was not answered and
+        # bKash still says "Initiated". Never execute again: bKash runs a payment id only once,
+        # and a second execute refused while the first is still running would mark a payment
+        # failed that bKash then completes. Wait for Query; still "Initiated" long after means
+        # the execute did not go through (bKash: retry from Create), so the buyer may pay again.
+        if p.updated_at < now - timedelta(minutes=BKASH_VERIFY_GIVE_UP_MINUTES):
+            finalize(db, payment_id, ProviderPayment(status="failed", provider_payment_id=p.provider_payment_id,
+                                                     raw=state.raw), actor_id=None)
         return _fresh(db, payment_id).status
     if state.status == "pending" and p.expires_at is not None and p.expires_at < now:
         with write_transaction(db):

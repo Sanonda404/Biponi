@@ -133,15 +133,20 @@ Farmer transcript:
 """
 
     try:
-        client = genai.Client(api_key=api_key)
+        client = genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(timeout=15000),  # milliseconds
+        )
 
         response = client.models.generate_content(
-            model=os.getenv("GEMINI_MODEL", "gemini-4-hydrogen"),
+            model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"),
             contents=prompt,
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
                 response_schema=VoiceListingExtraction,
-                temperature=0.1,
+                thinking_config=types.ThinkingConfig(
+                    thinking_level=types.ThinkingLevel.LOW
+                ),
             ),
         )
 

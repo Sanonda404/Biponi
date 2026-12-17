@@ -12,6 +12,10 @@ when the farmer offers it, the farmer proposed it.
     partial_due_date     an advance before delivery, the rest by an agreed date (baki)
     deferred             nothing before delivery, everything by an agreed date (baki)
 
+Whatever the arrangement, the Biponi confirmation fee (the buyer's platform fee, if any) is due
+when the order is confirmed: it is part of "due now" before delivery, and transport can only be
+requested once it is paid.
+
 No interest, no fees for paying later, no lending: Biponi only records what the two sides
 agreed and shows who owes what. Every amount here is computed on the server from the order,
 its delivery and the settled payments (finance_common.Charges), never taken from the app.
@@ -107,12 +111,15 @@ def schedule(order: Any, charges: Charges, today: date) -> Schedule:
     if terms is None or terms == FULL_ADVANCE:
         # No arrangement (orders before 012, bids, group deals): pay any time, as before.
         return Schedule(terms, advance, due, ZERO, None, False, terms is None and not delivered)
-    advance_left = min(due, max(ZERO, money(advance - charges.paid)))
+    # Before delivery: the confirmation fee plus whatever is left of the advance (payments cover
+    # the fee first, then the goods: finance_common.INSTALMENT_ORDER).
+    advance_left = max(ZERO, money(advance - charges.paid_parts.get("subtotal", ZERO)))
+    before = min(due, money(charges.confirmation_fee_left + advance_left))
     if terms in (ON_DELIVERY, PARTIAL_ON_DELIVERY):
-        now = due if delivered else advance_left
+        now = due if delivered else before
         return Schedule(terms, advance, now, money(due - now), None, False, not delivered)
     # partial_due_date / deferred: the balance is payable from delivery until its date.
-    now = due if delivered else advance_left
+    now = due if delivered else before
     overdue = due > ZERO and due_date is not None and today > due_date
     return Schedule(terms, advance, now, money(due - now), due_date, overdue, False)
 
@@ -133,7 +140,7 @@ def payment_state(order: Any, charges: Charges, payments: list[Any], today: date
     plan = schedule(order, charges, today)
     if plan.overdue:
         return "overdue"
-    if plan.terms in WITH_ADVANCE and charges.paid < plan.advance and status not in DELIVERED:
+    if plan.terms in WITH_ADVANCE and charges.paid_parts.get("subtotal", ZERO) < plan.advance and status not in DELIVERED:
         return "advance_due"
     if charges.paid > ZERO:
         return "balance_due" if plan.terms in WITH_DUE_DATE or status in DELIVERED else "partially_paid"

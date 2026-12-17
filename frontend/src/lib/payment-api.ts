@@ -74,8 +74,9 @@ export const paymentApi = {
 
   order: (orderId: string, signal?: AbortSignal) =>
     apiRequest<OrderPayment>(`/api/orders/${id(orderId)}/payment`, { signal }),
-  /** pay: "due_now" = what the agreed terms ask for now; "all" = everything still owed. The server sets the amount. */
-  startBkash: (orderId: string, idempotencyKey: string, pay: "due_now" | "all" = "due_now") =>
+  /** pay: "due_now" = what the agreed terms ask for now; "all" = everything still owed; "fee" = only the
+   * Biponi confirmation fee. The server sets the amount. */
+  startBkash: (orderId: string, idempotencyKey: string, pay: "due_now" | "all" | "fee" = "due_now") =>
     post<StartPaymentResult>(`/api/orders/${id(orderId)}/payments/bkash`, { idempotency_key: idempotencyKey, pay }),
   baki: (signal?: AbortSignal) => apiRequest<BakiSummary>("/api/payments/baki", { signal }),
   adminBaki: (signal?: AbortSignal) => apiRequest<BakiSummary>("/api/admin/baki", { signal }),

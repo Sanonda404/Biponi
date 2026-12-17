@@ -15,6 +15,7 @@ import { RouteSummary } from "./TransportJobCard";
 import { OrderReviewsSection } from "../reviews/OrderReviewsSection";
 import { ReputationDialog } from "../reviews/ReputationPanel";
 import { CodCollectPanel } from "../payments/CodCollectPanel";
+import { TRACKING_TITLE } from "../../lib/tracking-format";
 
 /** One transport job for whoever may see it: route, status, map, actions and negotiation. */
 export function TransportJobView({ job, onChange }: { job: TransportJobDetail; onChange: (job: TransportJobDetail) => void }) {
@@ -87,7 +88,8 @@ export function TransportJobView({ job, onChange }: { job: TransportJobDetail; o
 
       {/* Phones: the map and live status come first; desktop keeps them beside the details. */}
       <aside className="order-first space-y-3 lg:order-none">
-        <h2 className="font-display text-xl font-semibold">{t("Delivery map")}</h2>
+        {/* The buyer and the farmer follow their produce ("Apnar ponno kothay"); the driver sees the job's map. */}
+        <h2 className="font-display text-xl font-semibold">{t(party ? TRACKING_TITLE : "Delivery map")}</h2>
         {/* Milestone 6: live tracking while the delivery is assigned or under way; otherwise the stored points */}
         {job.status === "assigned" || job.status === "in_progress" ? (
           <LiveTracking jobId={job.job_id} />

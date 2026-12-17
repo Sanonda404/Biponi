@@ -96,7 +96,9 @@ E_OFFER_EXISTS = "You already have an open offer on this request."
 E_TRANSPORT_OFFER_ANSWERED = "This offer has already been answered."
 E_OWN_TRANSPORT_OFFER = "You cannot answer your own offer."
 E_NOT_PROPOSER = "Only the person who made this offer can withdraw it."
-E_NOT_REQUESTER = "Only the person who requested transport can do this."
+E_NOT_REQUESTER = "Only the buyer arranges transport for this order."
+E_FARMER_READ_ONLY = "Transport is arranged and paid for by the buyer. You can follow the delivery here."
+E_FEE_FIRST = "Pay the Biponi confirmation fee for this order before requesting transport."
 E_NOT_ASSIGNED = "Only the assigned driver can do this."
 E_NOT_STARTABLE = "This delivery cannot be started now."
 E_NOT_IN_PROGRESS = "Start the delivery before reporting progress."
@@ -538,7 +540,9 @@ def _negotiations(db: Session, row: Any, me: UUID, relation: str) -> list[Transp
         by_driver.setdefault(offer.driver_id, []).append(offer)
     states = driver_states(db, by_driver)
     is_open = value(row.status) == TransportJobStatus.OPEN.value
-    is_requester = me == row.requested_by
+    # Only the buyer answers drivers (a farmer follows the delivery read-only), also on jobs a
+    # farmer requested before transport became buyer-only.
+    is_requester = relation == "buyer"
 
     negotiations = []
     for driver_id, chain in by_driver.items():
@@ -650,7 +654,7 @@ def job_detail(db: Session, me: UserModel, job_id: UUID) -> TransportJobDetail:
     is_driver = relation == "driver"
     permissions = JobPermissions(
         can_offer=can_offer,
-        can_cancel=(me.user_id == row.requested_by and status in ("open", "assigned"))
+        can_cancel=(relation == "buyer" and status in ("open", "assigned"))
         or (is_driver and status == "assigned"),
         can_start=is_driver and status == "assigned",
         can_update_progress=is_driver and status == "in_progress",
