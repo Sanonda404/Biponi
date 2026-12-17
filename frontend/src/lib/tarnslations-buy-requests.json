@@ -70,5 +70,93 @@
   ["Accepted", "গৃহীত"],
   ["Rejected", "প্রত্যাখ্যাত"],
   ["Withdrawn", "প্রত্যাহারকৃত"],
-  ["No matching open wholesale requests right now.", "এই মুহূর্তে কোনো উপযুক্ত পাইকারি ক্রয়ের অনুরোধ নেই।"]
+  ["No matching open wholesale requests right now.", "এই মুহূর্তে কোনো উপযুক্ত পাইকারি ক্রয়ের অনুরোধ নেই।"],
+  ["Kilogram (kg)", "কিলোগ্রাম (কেজি)"],
+  ["Maund (মণ)", "মণ"],
+  ["Piece (পিস)", "পিস"],
+  ["maund", "মণ"],
+  ["piece", "পিস"],
+  ["Post a bulk crop demand", "পাইকারি ফসলের চাহিদা পোস্ট করুন"],
+  [
+    "Tell farmers what crop you want to buy, how much you need, your price range, and where to deliver. Several farmers can supply parts of your order.",
+    "আপনি কোন ফসল কিনতে চান, কতটুকু লাগবে, দামের সীমা এবং কোথায় পৌঁছে দিতে হবে তা কৃষকদের জানান। একাধিক কৃষক মিলে আপনার অর্ডারের অংশ সরবরাহ করতে পারবেন।"
+  ],
+  ["Company / Business", "প্রতিষ্ঠান / ব্যবসা"],
+  ["Buyer type", "ক্রেতার ধরন"],
+  ["1. Crop, unit, amount & price", "১. ফসল, একক, পরিমাণ ও দাম"],
+  ["Which crop do you want to buy?", "আপনি কোন ফসল কিনতে চান?"],
+  ["How is it counted? (Unit)", "কী এককে হিসাব হবে? (একক)"],
+  [
+    "Choose kg, maund, or piece for amounts and prices below.",
+    "নিচের পরিমাণ ও দামের জন্য কেজি, মণ বা পিস বেছে নিন।"
+  ],
+  ["Total amount needed", "মোট প্রয়োজনীয় পরিমাণ"],
+  [
+    "Total quantity you want to buy across all farmer offers.",
+    "সব কৃষকের প্রস্তাব মিলিয়ে আপনি মোট যতটুকু কিনতে চান।"
+  ],
+  ["Lowest price you can pay (BDT per", "আপনি সর্বনিম্ন কত টাকা দিতে পারবেন (প্রতি"],
+  ["Highest price you can pay (BDT per", "আপনি সর্বোচ্চ কত টাকা দিতে পারবেন (প্রতি"],
+  [
+    "Leave blank if you only want to set a maximum price.",
+    "শুধু সর্বোচ্চ দাম ঠিক করতে চাইলে এটি ফাঁকা রাখুন।"
+  ],
+  [
+    "The most Taka you are willing to pay for one unit.",
+    "প্রতি এককের জন্য আপনি সর্বোচ্চ যত টাকা দিতে রাজি আছেন।"
+  ],
+  ["Last time farmers can send offers", "কৃষকরা প্রস্তাব পাঠানোর শেষ সময়"],
+  ["After this time, new farmer offers stop.", "এই সময়ের পর নতুন কোনো প্রস্তাব নেওয়া হবে না।"],
+  ["Latest date you need the crop", "সবচেয়ে দেরিতে কবে ফসল লাগবে"],
+  [
+    "Must be on or after the offer closing date.",
+    "প্রস্তাব বন্ধ হওয়ার তারিখ বা তার পরের তারিখ হতে হবে।"
+  ],
+  ["2. Which area can farmers offer from?", "২. কোন এলাকার কৃষকরা প্রস্তাব দিতে পারবেন?"],
+  ["Allowed area level", "অনুমোদিত এলাকার স্তর"],
+  ["Any farmer across Bangladesh can send an offer.", "সারা বাংলাদেশের যেকোনো কৃষক প্রস্তাব পাঠাতে পারবেন।"],
+  [
+    "Only farmers in the chosen division can send an offer.",
+    "শুধুমাত্র নির্বাচিত বিভাগের কৃষকরা প্রস্তাব পাঠাতে পারবেন।"
+  ],
+  [
+    "Only farmers in the chosen district can send an offer.",
+    "শুধুমাত্র নির্বাচিত জেলার কৃষকরা প্রস্তাব পাঠাতে পারবেন।"
+  ],
+  [
+    "Only farmers in the chosen upazila can send an offer.",
+    "শুধুমাত্র নির্বাচিত উপজেলার কৃষকরা প্রস্তাব পাঠাতে পারবেন।"
+  ],
+  [
+    "Only farmers in the chosen union can send an offer.",
+    "শুধুমাত্র নির্বাচিত ইউনিয়নের কৃষকরা প্রস্তাব পাঠাতে পারবেন।"
+  ],
+  ["3. Where to deliver & crop quality", "৩. কোথায় পৌঁছে দিতে হবে ও ফসলের মান"],
+  ["Market, warehouse, road, or landmark", "বাজার, গুদাম, রাস্তা বা পরিচিত স্থান"],
+  [
+    "Exact drop-off spot so farmers and drivers know where to send the crop.",
+    "সঠিক নামানোর জায়গা লিখুন যাতে কৃষক ও চালক ফসল কোথায় পাঠাবেন তা বুঝতে পারেন।"
+  ],
+  ["Example: Dry, fresh, clean bags, no rot", "উদাহরণ: শুকনো, টাটকা, পরিষ্কার বস্তা, পচা নয়"],
+  [
+    "Tell farmers what condition or size you expect.",
+    "ফসলের মান বা আকার কেমন চান তা কৃষকদের জানান।"
+  ],
+  ["Already agreed", "ইতোমধ্যে রাজি হয়েছে"],
+  ["Still needed", "এখনো বাকি আছে"],
+  ["Allowed area", "অনুমোদিত এলাকা"],
+  ["Where to deliver", "ডেলিভারির ঠিকানা"],
+  ["Offers close on", "প্রস্তাব শেষ হবে"],
+  ["Offers from farmers", "কৃষকদের পাঠানো প্রস্তাব"],
+  ["Total offers", "মোট প্রস্তাব"],
+  ["No offers received yet.", "এখনো কোনো প্রস্তাব আসেনি।"],
+  ["Offered amount", "প্রস্তাবিত পরিমাণ"],
+  ["Accepted amount", "গৃহীত পরিমাণ"],
+  ["Send a supply offer", "সরবরাহের প্রস্তাব পাঠান"],
+  ["How much can you supply?", "আপনি কতটুকু দিতে পারবেন?"],
+  ["Your price per", "আপনার দাম (প্রতি"],
+  ["When is your crop ready?", "আপনার ফসল কবে তৈরি হবে?"],
+  ["Where can the buyer pick it up?", "ক্রেতা কোথা থেকে নিতে পারবেন?"],
+  ["Send offer", "প্রস্তাব পাঠান"],
+  ["Your offer was sent.", "আপনার প্রস্তাব পাঠানো হয়েছে।"]
 ]

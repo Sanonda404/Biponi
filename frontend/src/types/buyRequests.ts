@@ -1,3 +1,4 @@
+export type WholesaleSellingUnit = "kg" | "piece" | "maund";
 export type CatchmentLevel =
   | "country"
   | "division"
@@ -49,6 +50,9 @@ export interface BuyRequestItem {
   request_id: string;
   buyer_id: string;
   buyer_name?: string | null;
+  buyer_company?:string | null;
+  buyer_type?: string | null;
+  selling_unit:WholesaleSellingUnit;
   crop_id: number;
   crop_name_en?: string | null;
   crop_name_bn?: string | null;
@@ -101,10 +105,11 @@ export interface BuyRequestDetail extends BuyRequestItem {
 export interface BuyRequestCreatePayload {
   crop_id: number;
   quantity_kg: number;
-  price_low: number;
+  price_low?: number;
   price_high: number;
   delivery_union_id: number;
   delivery_address: string;
+  selling_unit: WholesaleSellingUnit;
   needed_by: string;
   bids_close_at: string;
   quality_notes?: string | null;

@@ -18,9 +18,9 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
-
-from src.core.database import Base  # adjust to your declarative Base import
-
+from src.models.models import pg_enum
+from src.core.database import Base
+from src.schemas.enums import SellingUnit
 
 class FarmerCrop(Base):
     __tablename__ = "farmer_crops"
@@ -72,6 +72,7 @@ class BuyRequest(Base):
         nullable=False,
     )
     quantity_kg: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    selling_unit: Mapped[SellingUnit] = mapped_column(pg_enum(SellingUnit), server_default=text("'kg'"), default=SellingUnit.KG)
     filled_qty_kg: Mapped[Decimal] = mapped_column(
         Numeric(12, 2), nullable=False, server_default="0"
     )

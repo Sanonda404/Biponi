@@ -10,7 +10,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from src.models.buy_requests import Bid, BuyRequest, FarmerCrop
-from src.models.models import Crop, District, Division, Union, Upazila, User
+from src.models.models import Crop, District, Division, Union, Upazila, User, BuyerProfile
 from src.schemas.buy_requests import (
     BidCreate,
     BidDecision,
@@ -123,6 +123,9 @@ def _serialize_farmer_crop(db: Session, row: FarmerCrop) -> FarmerCropOut:
 def _serialize_request(db: Session, req: BuyRequest) -> BuyRequestOut:
     crop = db.get(Crop, req.crop_id)
     buyer = db.get(User, req.buyer_id)
+    buyer_profile = db.get(BuyerProfile, req.buyer_id)
+    if buyer_profile is None:
+        pass
     delivery_union = db.get(Union, req.delivery_union_id)
     cat_en, cat_bn = _catchment_labels(db, req)
     remaining = max(Decimal("0.00"), Decimal(req.quantity_kg) - Decimal(req.filled_qty_kg))
@@ -131,9 +134,12 @@ def _serialize_request(db: Session, req: BuyRequest) -> BuyRequestOut:
         request_id=req.request_id,
         buyer_id=req.buyer_id,
         buyer_name=buyer.full_name if buyer else None,
+        buyer_company=buyer_profile.business_name if buyer_profile else None,
+        buyer_type=buyer_profile.buyer_type if buyer_profile else None,
         crop_id=req.crop_id,
         crop_name_en=crop.name_en if crop else None,
         crop_name_bn=crop.name_bn if crop else None,
+        selling_unit=req.selling_unit,
         quantity_kg=req.quantity_kg,
         filled_qty_kg=req.filled_qty_kg,
         remaining_qty_kg=remaining,

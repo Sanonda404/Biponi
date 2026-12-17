@@ -4,7 +4,7 @@
 export type CropCategory = "vegetable" | "fruit" | "grain" | "pulse" | "spice" | "other";
 export type CropUnit = "kg" | "maund" | "piece";
 /** How a listing is sold (Milestone 4). Quantities and prices of the listing use this unit. */
-export type SellingUnit = "kg" | "piece";
+export type SellingUnit = "kg" | "piece" | "maund";
 export type ListingGrade = "A" | "B" | "C" | "ungraded";
 export type ListingStatus = "active" | "reserved" | "sold" | "expired" | "cancelled";
 export type ListingSort = "all" | "newest" | "price_asc" | "price_desc" | "expires_soon";

@@ -3,7 +3,7 @@ from decimal import Decimal
 from enum import Enum
 from typing import Literal, Optional
 from uuid import UUID
-
+from src.schemas.enums import SellingUnit
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
@@ -60,6 +60,7 @@ class BuyRequestCreate(BaseModel):
     needed_by: date
     bids_close_at: datetime
     quality_notes: Optional[str] = None
+    selling_unit : SellingUnit
 
     catchment_level: CatchmentLevel
     catchment_division_id: Optional[int] = None
@@ -109,9 +110,12 @@ class BuyRequestOut(BaseModel):
     request_id: UUID
     buyer_id: UUID
     buyer_name: Optional[str] = None
+    buyer_company : Optional[str] = None
+    buyer_type : Optional[str] = None
     crop_id: int
     crop_name_en: Optional[str] = None
     crop_name_bn: Optional[str] = None
+    selling_unit : SellingUnit
     quantity_kg: Decimal
     filled_qty_kg: Decimal
     remaining_qty_kg: Decimal

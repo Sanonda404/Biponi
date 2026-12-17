@@ -1,12 +1,19 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, CheckCircle2, Loader2 } from "lucide-react";
+import { ArrowLeft, Building2, CheckCircle2, Loader2 } from "lucide-react";
 import { BuyerShell } from "../components/buyer/BuyerShell";
 import { Button } from "../components/ui/button";
 import { useLanguage } from "../components/language-context";
 import { useAuth } from "../hooks/use-auth";
 import { buyRequestsApi } from "../api/buyRequestsApi";
+import { formatLongDate } from "../lib/farmer-listings";
 import type { BuyRequestDetail } from "../types/buyRequests";
+
+function unitLabel(unit: string | null | undefined, t: (k: string) => string): string {
+  if (unit === "maund") return t("maund");
+  if (unit === "piece") return t("piece");
+  return t("kg");
+}
 
 export function BuyRequestDetailPage() {
   const { requestId } = useParams<{ requestId: string }>();
@@ -56,24 +63,26 @@ export function BuyRequestDetailPage() {
     isAuthenticated && detail && detail.buyer_id === state.user.user_id;
   const isFarmer = isAuthenticated && state.user.role === "farmer";
 
+  const unit = unitLabel(detail?.selling_unit, t);
+  const low = detail ? Number(detail.price_low?detail.price_low:0) : 0;
+  const high = detail ? Number(detail.price_high) : 0;
+
   async function handleCreateBid(e: FormEvent) {
     e.preventDefault();
     if (!detail || busy) return;
     const qty = Number(offeredQty);
     const price = Number(pricePerKg);
-    const low = Number(detail.price_low);
-    const high = Number(detail.price_high);
 
     if (!Number.isFinite(qty) || qty <= 0) {
-      setError("Enter a valid offered quantity in kg.");
+      setError(`Enter a valid offered amount in ${unit}.`);
       return;
     }
     if (!Number.isFinite(price) || price < low || price > high) {
-      setError(`Price must be between ${low} and ${high}.`);
+      setError(`Price must be between ৳${low} and ৳${high} per ${unit}.`);
       return;
     }
     if (!readyBy || !pickupAddress.trim()) {
-      setError("Enter ready-by date and pickup address.");
+      setError("Enter when your crop is ready and your pickup address.");
       return;
     }
 
@@ -93,7 +102,7 @@ export function BuyRequestDetailPage() {
       setReadyBy("");
       setPickupAddress("");
       setNote("");
-      setStatusMsg("Bid submitted successfully.");
+      setStatusMsg("Your offer was sent.");
       await reload();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not submit bid.");
@@ -165,7 +174,7 @@ export function BuyRequestDetailPage() {
         {error && (
           <p
             role="alert"
-            className="rounded-md bg-destructive/10 px-4 py-2.5 text-sm text-destructive"
+            className="rounded-xl bg-destructive/10 px-4 py-3 text-sm font-semibold text-destructive"
           >
             {t(error)}
           </p>
@@ -174,7 +183,7 @@ export function BuyRequestDetailPage() {
         {statusMsg && (
           <p
             role="status"
-            className="flex items-center gap-2 rounded-md bg-primary/10 px-4 py-2.5 text-sm text-primary"
+            className="flex items-center gap-2 rounded-xl bg-primary/10 px-4 py-3 text-sm font-semibold text-primary"
           >
             <CheckCircle2 className="size-4" />
             {t(statusMsg)}
@@ -188,21 +197,43 @@ export function BuyRequestDetailPage() {
           </div>
         ) : (
           <>
-            <section className="space-y-4 rounded-lg border bg-card p-6 shadow-sm">
+            <section className="space-y-4 rounded-2xl border bg-card p-6 shadow-xs">
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
+                <div className="space-y-1">
                   <h1 className="font-display text-2xl font-bold">
                     {language === "bn"
                       ? detail.crop_name_bn || detail.crop_name_en
                       : detail.crop_name_en || detail.crop_name_bn}
                   </h1>
-                  {detail.buyer_name && (
-                    <p className="text-sm text-muted-foreground">
-                      {detail.buyer_name}
-                    </p>
+
+                  {(detail.buyer_name ||
+                    detail.buyer_company ||
+                    detail.buyer_type) && (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                      {detail.buyer_name && (
+                        <span>
+                          {t("Buyer")}:{" "}
+                          <strong className="text-foreground">
+                            {detail.buyer_name}
+                          </strong>
+                        </span>
+                      )}
+                      {detail.buyer_company && (
+                        <span className="inline-flex items-center gap-1 font-medium text-foreground">
+                          <Building2 className="size-3.5 text-primary" aria-hidden />
+                          {detail.buyer_company}
+                        </span>
+                      )}
+                      {detail.buyer_type && (
+                        <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-foreground">
+                          {t(detail.buyer_type)}
+                        </span>
+                      )}
+                    </div>
                   )}
                 </div>
-                <span className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold uppercase">
+
+                <span className="rounded-full bg-secondary px-3 py-1 text-xs font-bold uppercase text-secondary-foreground">
                   {t(detail.status)}
                 </span>
               </div>
@@ -210,26 +241,26 @@ export function BuyRequestDetailPage() {
               <dl className="grid gap-4 border-t pt-4 sm:grid-cols-3">
                 <div>
                   <dt className="text-xs text-muted-foreground">
-                    {t("Total target")}
+                    {t("Total amount needed")}
                   </dt>
                   <dd className="text-base font-bold">
-                    {detail.quantity_kg} {t("kg")}
+                    {detail.quantity_kg} {unit}
                   </dd>
                 </div>
                 <div>
                   <dt className="text-xs text-muted-foreground">
-                    {t("Filled")}
+                    {t("Already agreed")}
                   </dt>
                   <dd className="text-base font-bold text-primary">
-                    {detail.filled_qty_kg} {t("kg")}
+                    {detail.filled_qty_kg} {unit}
                   </dd>
                 </div>
                 <div>
                   <dt className="text-xs text-muted-foreground">
-                    {t("Remaining")}
+                    {t("Still needed")}
                   </dt>
                   <dd className="text-base font-bold">
-                    {detail.remaining_qty_kg} {t("kg")}
+                    {detail.remaining_qty_kg} {unit}
                   </dd>
                 </div>
                 <div>
@@ -237,12 +268,12 @@ export function BuyRequestDetailPage() {
                     {t("Price range")}
                   </dt>
                   <dd className="font-semibold">
-                    ৳{detail.price_low} – ৳{detail.price_high} / {t("kg")}
+                    ৳{detail.price_low} – ৳{detail.price_high} / {unit}
                   </dd>
                 </div>
                 <div>
                   <dt className="text-xs text-muted-foreground">
-                    {t("Catchment")}
+                    {t("Allowed area")}
                   </dt>
                   <dd className="font-semibold">
                     {language === "bn"
@@ -252,13 +283,15 @@ export function BuyRequestDetailPage() {
                 </div>
                 <div>
                   <dt className="text-xs text-muted-foreground">
-                    {t("Needed by date")}
+                    {t("Latest date you need the crop")}
                   </dt>
-                  <dd className="font-semibold">{detail.needed_by}</dd>
+                  <dd className="font-semibold">
+                    {formatLongDate(detail.needed_by, language) ?? detail.needed_by}
+                  </dd>
                 </div>
                 <div className="sm:col-span-2">
                   <dt className="text-xs text-muted-foreground">
-                    {t("Delivery point")}
+                    {t("Where to deliver")}
                   </dt>
                   <dd className="font-medium">
                     {(language === "bn"
@@ -269,16 +302,17 @@ export function BuyRequestDetailPage() {
                 </div>
                 <div>
                   <dt className="text-xs text-muted-foreground">
-                    {t("Closes at")}
+                    {t("Offers close on")}
                   </dt>
                   <dd className="font-medium">
-                    {new Date(detail.bids_close_at).toLocaleString()}
+                    {formatLongDate(detail.bids_close_at, language) ??
+                      new Date(detail.bids_close_at).toLocaleString()}
                   </dd>
                 </div>
               </dl>
 
               {detail.quality_notes && (
-                <div className="rounded-md bg-muted/40 p-3 text-sm">
+                <div className="rounded-xl bg-muted/40 p-3.5 text-sm">
                   <span className="block text-xs font-semibold text-muted-foreground">
                     {t("Quality requirements & notes")}
                   </span>
@@ -320,20 +354,20 @@ export function BuyRequestDetailPage() {
             </section>
 
             {isOwnerBuyer ? (
-              <section className="space-y-4 rounded-lg border bg-card p-6 shadow-sm">
+              <section className="space-y-4 rounded-2xl border bg-card p-6 shadow-xs">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-lg font-bold">{t("Farmer bids")}</h2>
+                  <h2 className="text-lg font-bold">{t("Offers from farmers")}</h2>
                   <span className="text-xs font-medium text-muted-foreground">
-                    {t("Total bids")}: {detail.bids.length}
+                    {t("Total offers")}: {detail.bids.length}
                   </span>
                 </div>
 
                 {detail.bids.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
-                    {t("No bids received yet.")}
+                    {t("No offers received yet.")}
                   </p>
                 ) : (
-                  <ul className="divide-y rounded-md border">
+                  <ul className="divide-y rounded-xl border">
                     {detail.bids.map((bid) => (
                       <li
                         key={bid.bid_id}
@@ -349,11 +383,19 @@ export function BuyRequestDetailPage() {
                             </span>
                           </div>
                           <p className="text-xs text-muted-foreground">
-                            {t("Offered quantity (kg)")}:{" "}
-                            <strong>{bid.offered_qty_kg}</strong> ·{" "}
-                            {t("Your price per kg (BDT)")}:{" "}
-                            <strong>৳{bid.price_per_kg}</strong> ·{" "}
-                            {t("Ready by date")}: <strong>{bid.ready_by}</strong>
+                            {t("Offered amount")}:{" "}
+                            <strong>
+                              {bid.offered_qty_kg} {unit}
+                            </strong>{" "}
+                            · {t("Price")}:{" "}
+                            <strong>
+                              ৳{bid.price_per_kg} / {unit}
+                            </strong>{" "}
+                            · {t("Ready by")}:{" "}
+                            <strong>
+                              {formatLongDate(bid.ready_by, language) ??
+                                bid.ready_by}
+                            </strong>
                           </p>
                           <p className="text-xs text-muted-foreground">
                             {(language === "bn"
@@ -364,8 +406,8 @@ export function BuyRequestDetailPage() {
                           {bid.accepted_qty_kg !== null &&
                             bid.accepted_qty_kg !== undefined && (
                               <p className="text-xs font-semibold text-primary">
-                                {t("Accepted quantity")}: {bid.accepted_qty_kg}{" "}
-                                {t("kg")}
+                                {t("Accepted amount")}: {bid.accepted_qty_kg}{" "}
+                                {unit}
                               </p>
                             )}
                           {bid.note && (
@@ -381,7 +423,7 @@ export function BuyRequestDetailPage() {
                               type="number"
                               min="0.01"
                               step="0.01"
-                              placeholder={`${t("Accept quantity (kg)")} (${bid.offered_qty_kg})`}
+                              placeholder={`${t("Amount to accept")} (${bid.offered_qty_kg} ${unit})`}
                               value={acceptQtyMap[bid.bid_id] ?? ""}
                               onChange={(e) =>
                                 setAcceptQtyMap((prev) => ({
@@ -389,7 +431,7 @@ export function BuyRequestDetailPage() {
                                   [bid.bid_id]: e.target.value,
                                 }))
                               }
-                              className="w-40 rounded-md border bg-background px-2.5 py-1.5 text-xs"
+                              className="w-44 rounded-lg border bg-background px-2.5 py-1.5 text-xs"
                             />
                             <Button
                               type="button"
@@ -420,11 +462,11 @@ export function BuyRequestDetailPage() {
                 )}
               </section>
             ) : isFarmer ? (
-              <section className="space-y-4 rounded-lg border bg-card p-6 shadow-sm">
-                <h2 className="text-lg font-bold">{t("Submit supply bid")}</h2>
+              <section className="space-y-4 rounded-2xl border bg-card p-6 shadow-xs">
+                <h2 className="text-lg font-bold">{t("Send a supply offer")}</h2>
 
                 {detail.bids.length > 0 ? (
-                  <div className="space-y-3 rounded-md border bg-muted/20 p-4 text-sm">
+                  <div className="space-y-3 rounded-xl border bg-muted/20 p-4 text-sm">
                     {detail.bids.map((myBid) => (
                       <div
                         key={myBid.bid_id}
@@ -435,15 +477,16 @@ export function BuyRequestDetailPage() {
                             {t("Status")}: {t(myBid.status)}
                           </p>
                           <p className="text-xs text-muted-foreground">
-                            {myBid.offered_qty_kg} {t("kg")} @ ৳
-                            {myBid.price_per_kg} / {t("kg")} ·{" "}
-                            {t("Ready by date")}: {myBid.ready_by}
+                            {myBid.offered_qty_kg} {unit} @ ৳{myBid.price_per_kg}{" "}
+                            / {unit} · {t("Ready by")}:{" "}
+                            {formatLongDate(myBid.ready_by, language) ??
+                              myBid.ready_by}
                           </p>
                           {myBid.accepted_qty_kg !== null &&
                             myBid.accepted_qty_kg !== undefined && (
                               <p className="text-xs font-semibold text-primary">
-                                {t("Accepted quantity")}:{" "}
-                                {myBid.accepted_qty_kg} {t("kg")}
+                                {t("Accepted amount")}: {myBid.accepted_qty_kg}{" "}
+                                {unit}
                               </p>
                             )}
                         </div>
@@ -482,62 +525,70 @@ export function BuyRequestDetailPage() {
                     onSubmit={handleCreateBid}
                     className="grid gap-4 sm:grid-cols-2"
                   >
-                    <label className="block text-xs font-medium">
-                      {t("Offered quantity (kg)")}
+                    <label className="block space-y-1 text-xs font-semibold">
+                      <span>
+                        {t("How much can you supply?")} ({unit})
+                      </span>
                       <input
                         type="number"
                         min="0.01"
                         step="0.01"
                         value={offeredQty}
                         onChange={(e) => setOfferedQty(e.target.value)}
-                        className="mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm"
+                        className="w-full rounded-xl border bg-background px-3.5 py-2.5 text-sm font-normal"
                       />
                     </label>
-                    <label className="block text-xs font-medium">
-                      {t("Your price per kg (BDT)")}
+                    <label className="block space-y-1 text-xs font-semibold">
+                      <span>
+                        {t("Your price per")} {unit} (BDT)
+                      </span>
                       <input
                         type="number"
                         min="0"
                         step="0.01"
                         value={pricePerKg}
                         onChange={(e) => setPricePerKg(e.target.value)}
-                        placeholder={`${detail.price_low} - ${detail.price_high}`}
-                        className="mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm"
+                        placeholder={`৳${detail.price_low} – ৳${detail.price_high}`}
+                        className="w-full rounded-xl border bg-background px-3.5 py-2.5 text-sm font-normal"
                       />
                     </label>
-                    <label className="block text-xs font-medium">
-                      {t("Ready by date")}
+                    <label className="block space-y-1 text-xs font-semibold">
+                      <span>{t("When is your crop ready?")}</span>
                       <input
                         type="date"
                         value={readyBy}
                         onChange={(e) => setReadyBy(e.target.value)}
-                        className="mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm"
+                        className="w-full rounded-xl border bg-background px-3.5 py-2.5 text-sm font-normal"
                       />
                     </label>
-                    <label className="block text-xs font-medium">
-                      {t("Pickup address")}
+                    <label className="block space-y-1 text-xs font-semibold">
+                      <span>{t("Where can the buyer pick it up?")}</span>
                       <input
                         type="text"
                         value={pickupAddress}
                         onChange={(e) => setPickupAddress(e.target.value)}
-                        className="mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm"
+                        className="w-full rounded-xl border bg-background px-3.5 py-2.5 text-sm font-normal"
                       />
                     </label>
-                    <label className="block text-xs font-medium sm:col-span-2">
-                      {t("Note (optional)")}
+                    <label className="block space-y-1 text-xs font-semibold sm:col-span-2">
+                      <span>{t("Note (optional)")}</span>
                       <input
                         type="text"
                         value={note}
                         onChange={(e) => setNote(e.target.value)}
-                        className="mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm"
+                        className="w-full rounded-xl border bg-background px-3.5 py-2.5 text-sm font-normal"
                       />
                     </label>
                     <div className="flex justify-end sm:col-span-2">
-                      <Button type="submit" disabled={busy}>
+                      <Button
+                        type="submit"
+                        disabled={busy}
+                        className="min-h-11 rounded-xl px-5 font-bold"
+                      >
                         {busy ? (
                           <Loader2 className="size-4 animate-spin" />
                         ) : null}
-                        {t(busy ? "Submitting…" : "Submit bid")}
+                        {t(busy ? "Submitting…" : "Send offer")}
                       </Button>
                     </div>
                   </form>
