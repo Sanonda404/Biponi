@@ -107,6 +107,14 @@ export interface PaymentOptions {
   /** What is due now with each method (the COD fee applies to cash only). */
   bkash_amount: Money;
   cod_amount: Money;
+  /** The agreed arrangement (migration 012) and what it asks for now and later (server-computed). */
+  payment_terms?: string | null;
+  advance_amount?: Money | null;
+  due_now?: Money;
+  due_later?: Money;
+  balance_due_date?: string | null;
+  overdue?: boolean;
+  partial_allowed?: boolean;
 }
 
 export interface OrderPayment {
@@ -130,6 +138,39 @@ export interface OrderPayment {
   can_request_refund: boolean;
   crop_name: string | null;
   counterparty_name: string | null;
+  /** advance_due, balance_due, overdue, partially_paid, ... (see lib/payment-terms STATE_LABELS). */
+  terms_state?: string;
+}
+
+/** One order that still owes money (বাকি), from GET /api/payments/baki or /api/admin/baki. */
+export interface BakiRow {
+  order_id: string;
+  crop_name: string | null;
+  buyer_name: string | null;
+  farmer_name: string | null;
+  order_status: string;
+  payment_terms: string | null;
+  advance_amount: Money | null;
+  balance_due_date: string | null;
+  total: Money;
+  paid: Money;
+  outstanding: Money;
+  product_outstanding: Money;
+  delivery_outstanding: Money;
+  due_now: Money;
+  due_later: Money;
+  overdue: boolean;
+  state: string;
+  last_reminded_at: string | null;
+  can_remind: boolean;
+}
+
+export interface BakiSummary {
+  role: "buyer" | "farmer" | "admin";
+  items: BakiRow[];
+  total_outstanding: Money;
+  total_overdue: Money;
+  overdue_count: number;
 }
 
 export interface PaymentDetail extends Payment {

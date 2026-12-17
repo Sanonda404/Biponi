@@ -207,8 +207,10 @@ test("payment requests never carry an amount, a status, a user id or a balance",
     .split(/\r?\n/)
     .filter((line) => !line.trim().startsWith("//"))
     .join("\n");
-  // Starting a payment or choosing COD sends only the idempotency key.
-  assert.match(src, /startBkash: \(orderId: string, idempotencyKey: string\) =>\s*post<StartPaymentResult>\(`\/api\/orders\/\$\{id\(orderId\)\}\/payments\/bkash`, \{ idempotency_key: idempotencyKey \}\)/);
+  // Starting a payment sends only the idempotency key and, since migration 012, which part to
+  // pay ("due_now" or "all"): never an amount, which the server works out from the order.
+  assert.match(src, /startBkash: \(orderId: string, idempotencyKey: string, pay: "due_now" \| "all" = "due_now"\) =>\s*post<StartPaymentResult>\(`\/api\/orders\/\$\{id\(orderId\)\}\/payments\/bkash`, \{ idempotency_key: idempotencyKey, pay \}\)/);
+  // Choosing COD sends only the idempotency key.
   assert.match(src, /chooseCod: \(orderId: string, idempotencyKey: string\) =>\s*post<OrderPayment>\(`\/api\/orders\/\$\{id\(orderId\)\}\/payments\/cod`, \{ idempotency_key: idempotencyKey \}\)/);
   // The bKash return only names the payment; the server verifies it with bKash.
   assert.match(src, /\{ payment_id: paymentId, status \}/);

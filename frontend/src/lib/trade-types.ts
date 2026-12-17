@@ -72,6 +72,10 @@ export interface Offer {
   total_amount: Decimal;
   delivery_date: string | null;
   delivery_terms: string | null;
+  /** Payment arrangement proposed with this offer (migration 012); accepting it agrees to it. */
+  payment_terms?: PaymentTermsName | null;
+  advance_amount?: Decimal | null;
+  balance_due_date?: string | null;
   /** Effective status: a pending offer past its expiry reads "expired". */
   status: OfferStatus;
   created_at: string;
@@ -154,6 +158,10 @@ export interface Order {
   completed_at: string | null;
   cancellation: Cancellation | null;
   permissions: { can_cancel: boolean };
+  /** The payment arrangement both sides agreed (migration 012); null = pay any time before delivery. */
+  payment_terms?: PaymentTermsName | null;
+  advance_amount?: Decimal | null;
+  balance_due_date?: string | null;
 }
 
 export interface AcceptOfferResult {
@@ -254,7 +262,12 @@ export interface OfferTermsBody {
   quantity_kg: Decimal;
   delivery_date?: string | null;
   delivery_terms?: string | null;
+  payment_terms?: PaymentTermsName | null;
+  advance_amount?: Decimal | null;
+  balance_due_date?: string | null;
 }
+
+export type PaymentTermsName = "full_advance" | "on_delivery" | "partial_on_delivery" | "partial_due_date" | "deferred";
 
 export interface StartNegotiationBody extends OfferTermsBody {
   message?: string | null;

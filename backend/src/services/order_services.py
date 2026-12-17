@@ -74,6 +74,7 @@ def order_views(db: Session, me: UUID, order_ids: list[UUID]) -> list[OrderOut]:
             Order.quantity_kg.label("order_qty"), Order.price_per_kg, Order.total_amount, Order.delivery_address,
             Order.accepted_offer_id, Order.confirmed_at, Order.completed_at, Order.cancelled_at,
             Order.cancelled_by, Order.cancellation_reason, Offer.thread_id,
+            Order.payment_terms, Order.advance_amount, Order.balance_due_date,
             *LISTING_REF_COLUMNS,
         )
         .select_from(Order)
@@ -118,6 +119,9 @@ def order_views(db: Session, me: UUID, order_ids: list[UUID]) -> list[OrderOut]:
             completed_at=row.completed_at,
             cancellation=cancellation,
             permissions=OrderPermissions(can_cancel=status in cancellable and row.order_id not in delivering),
+            payment_terms=row.payment_terms,
+            advance_amount=row.advance_amount,
+            balance_due_date=row.balance_due_date,
         ))
     return views
 

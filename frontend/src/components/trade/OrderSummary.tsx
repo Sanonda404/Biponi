@@ -9,6 +9,7 @@ import { formatDateTime, roleLabel } from "../../lib/trade-format";
 import type { Order } from "../../lib/trade-types";
 import { CancelOrderDialog } from "./CancelOrderDialog";
 import { Detail, ListingRefSummary, PartyLine, SuccessNote, TradeStatusBadge } from "./TradeBits";
+import { PaymentTermsLine } from "./PaymentTermsLine";
 import { ReputationDialog } from "../reviews/ReputationPanel";
 
 /** Status steps a Milestone 3 order can show; later steps arrive with Milestone 4. */
@@ -89,6 +90,11 @@ export function OrderSummary({
         </dl>
         <dl className="grid gap-4 sm:grid-cols-2">
           <Detail label="Delivery address">{order.delivery_address || t("Not specified")}</Detail>
+          {order.payment_terms && (
+            <Detail label="Payment terms">
+              <PaymentTermsLine terms={order.payment_terms} advance={order.advance_amount} dueDate={order.balance_due_date} />
+            </Detail>
+          )}
           {order.completed_at && <Detail label="Completed on">{t(formatDateTime(order.completed_at))}</Detail>}
         </dl>
         <div className="flex flex-wrap gap-2">

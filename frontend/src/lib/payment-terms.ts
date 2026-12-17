@@ -103,3 +103,22 @@ export const STATE_LABELS: Record<string, string> = {
 export function stateLabel(state: string | null | undefined): string {
   return (state && STATE_LABELS[state]) || "Not paid";
 }
+
+const STATE_TONES: Record<string, "neutral" | "active" | "success" | "warning" | "danger"> = {
+  overdue: "danger",
+  advance_due: "warning",
+  balance_due: "warning",
+  partially_paid: "active",
+  unpaid: "neutral",
+  paid: "success",
+  pending: "active",
+  cod: "warning",
+  refunded: "neutral",
+  refund_due: "warning",
+  not_applicable: "neutral",
+};
+
+/** A payment-state word as a label and a pill tone. */
+export function stateInfo(state: string | null | undefined): { label: string; tone: "neutral" | "active" | "success" | "warning" | "danger" } {
+  return { label: stateLabel(state), tone: (state && STATE_TONES[state]) || "neutral" };
+}

@@ -375,6 +375,32 @@ def earnings_account(db: Session, order_id: UUID) -> str:
     return "wallet_pending" if has_unreconciled_cash(db, order_id) else "wallet_available"
 
 
+# Migration 012: an instalment pays the goods first, then the buyer fee, the delivery fee and
+# the COD fee, so an advance always goes to the farmer's goods first.
+INSTALMENT_ORDER = ("subtotal", "platform_fee", "delivery_fee", "cod_fee")
+
+
+def split_amount(parts: dict[str, Decimal], amount: Decimal) -> dict[str, Decimal]:
+    """Share `amount` (at most the sum of `parts`) out over the parts in INSTALMENT_ORDER."""
+    left = money(amount)
+    out = {name: ZERO for name in parts}
+    for name in INSTALMENT_ORDER:
+        take = min(left, money(parts.get(name, ZERO)))
+        out[name] = take
+        left = money(left - take)
+    if left > ZERO:
+        raise ValueError("The amount is more than what is due.")
+    return out
+
+
+def order_terms(db: Session, order_id: UUID) -> Any:
+    """The order's agreed payment arrangement (migration 012) with its status."""
+    return db.execute(
+        select(Order.order_id, Order.status, Order.payment_terms, Order.advance_amount, Order.balance_due_date)
+        .where(Order.order_id == order_id)
+    ).one()
+
+
 def refunded_parts(db: Session, order_id: UUID) -> dict[str, Decimal]:
     row = db.execute(
         select(func.coalesce(func.sum(Refund.product_amount), 0), func.coalesce(func.sum(Refund.delivery_amount), 0),

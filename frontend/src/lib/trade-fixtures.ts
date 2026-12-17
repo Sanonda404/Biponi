@@ -57,6 +57,9 @@ export const fixtureBuyerOffer: Offer = {
   total_amount: "12000.00",
   delivery_date: "2027-01-10",
   delivery_terms: "Pickup from Sherpur hub",
+  payment_terms: null,
+  advance_amount: null,
+  balance_due_date: null,
   status: "countered",
   created_at: "2026-12-12T09:30:00+06:00",
   expires_at: "2026-12-14T09:30:00+06:00",
@@ -71,6 +74,9 @@ export const fixtureFarmerCounter: Offer = {
   total_amount: "12250.00",
   delivery_date: "2027-01-10",
   delivery_terms: "Pickup from Sherpur hub",
+  payment_terms: null,
+  advance_amount: null,
+  balance_due_date: null,
   status: "pending",
   created_at: "2026-12-12T11:05:00+06:00",
   expires_at: "2026-12-14T11:05:00+06:00",
@@ -132,6 +138,9 @@ export const fixtureOrder: Order = {
   completed_at: null,
   cancellation: null,
   permissions: { can_cancel: true },
+  payment_terms: null,
+  advance_amount: null,
+  balance_due_date: null,
 };
 
 /** After the agreement: the thread is agreed and points at the order. */
@@ -162,6 +171,9 @@ export const fixtureOrderCancelled: Order = {
     reason: "Crop damaged by rain",
   },
   permissions: { can_cancel: false },
+  payment_terms: null,
+  advance_amount: null,
+  balance_due_date: null,
 };
 
 export const fixtureMessages: Message[] = [

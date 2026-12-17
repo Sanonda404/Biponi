@@ -86,11 +86,20 @@ class _In(BaseModel):
     model_config = ConfigDict(extra="forbid", str_max_length=5000)
 
 
+PaymentTermsName = Literal["full_advance", "on_delivery", "partial_on_delivery", "partial_due_date", "deferred"]
+
+
 class OfferTermsIn(_In):
     price_per_kg: DecIn = Field(ge=MIN_PRICE, le=MAX_PRICE)
     quantity_kg: DecIn = Field(ge=MIN_OFFER_QTY, le=MAX_QTY)
     delivery_date: date | None = None
     delivery_terms: str | None = Field(default=None, max_length=MAX_TERMS)
+    # Migration 012: an optional payment arrangement (advance / part payment / baki). The
+    # server checks it against the offer's total and today's date (payment_terms.py) and the
+    # other side agrees to it by accepting the offer.
+    payment_terms: PaymentTermsName | None = None
+    advance_amount: DecIn | None = Field(default=None, ge=0, le=MAX_TOTAL)
+    balance_due_date: date | None = None
 
     @field_validator("delivery_terms")
     @classmethod
@@ -306,6 +315,9 @@ class OfferOut(_Out):
     status: EffectiveOfferStatus
     created_at: datetime
     expires_at: datetime | None = None
+    payment_terms: str | None = None
+    advance_amount: Dec | None = None
+    balance_due_date: date | None = None
 
 
 class ThreadPermissions(_Out):
@@ -385,6 +397,10 @@ class OrderOut(_Out):
     completed_at: datetime | None = None
     cancellation: Cancellation | None = None
     permissions: OrderPermissions
+    # Migration 012: the payment arrangement agreed in the negotiation (fixed once confirmed).
+    payment_terms: str | None = None
+    advance_amount: Dec | None = None
+    balance_due_date: date | None = None
 
 
 class AcceptOfferOut(_Out):

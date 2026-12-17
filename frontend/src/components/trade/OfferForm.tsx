@@ -21,6 +21,8 @@ import { groupDealsApi } from "../../api/groupDealsApi";
 import type { PickupMode } from "../../types/groupDeals";
 import { cn } from "../../lib/utils";
 import { ActionError } from "./TradeBits";
+import { PaymentTermsFields } from "./PaymentTermsFields";
+import { checkTerms, type TermsDraft } from "../../lib/payment-terms";
 
 export interface NearMember {
   user_id: string;
@@ -59,8 +61,11 @@ export function OfferForm({
   submitLabel,
   onSubmit,
   onCancel,
+  role = "buyer",
 }: {
   mode: "start" | "counter";
+  /** Who is making the offer (the payment-terms note depends on it). */
+  role?: "buyer" | "farmer";
   listingId?: string;
   availableKg: string;
   unit?: SellingUnit;
@@ -76,6 +81,9 @@ export function OfferForm({
   const [fieldError, setFieldError] = useState<FieldError | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Migration 012: an optional payment arrangement (advance / part payment / baki).
+  const [termsDraft, setTermsDraft] = useState<TermsDraft | null>(null);
+  const [termsError, setTermsError] = useState<string | null>(null);
 
   // Group Buy & nearby member invitation state
   const [nearScope, setNearScope] = useState<NearScope>("upazila");
@@ -189,6 +197,17 @@ export function OfferForm({
     }
 
     const isGroupStart = mode === "start" && offerTab === "group";
+    let body: StartNegotiationBody = result.value;
+    if (!isGroupStart && termsDraft) {
+      const goods = Number(totalPreview(result.value.price_per_kg, result.value.quantity_kg) ?? 0);
+      const checked = checkTerms(termsDraft, goods, today, result.value.delivery_date);
+      if (!checked.ok) {
+        setTermsError(checked.message);
+        return;
+      }
+      body = { ...body, ...checked.body };
+    }
+    setTermsError(null);
     if (isGroupStart) {
       if (!listingId) {
         setError(t("Missing listing reference to start a Group Buy."));
@@ -252,7 +271,7 @@ export function OfferForm({
       }
 
       // Pass creator's initial_qty_kg (validated offer quantity) to start negotiation
-      await onSubmit(result.value);
+      await onSubmit(body);
     } catch (err) {
       setError(
         getApiErrorMessage(err, "Something went wrong. Please try again."),
@@ -677,6 +696,20 @@ export function OfferForm({
         />
         {hint("terms")}
       </div>
+
+      {!(mode === "start" && offerTab === "group") && (
+        <PaymentTermsFields
+          draft={termsDraft}
+          onChange={(next) => {
+            setTermsDraft(next);
+            setTermsError(null);
+          }}
+          goodsTotal={Number(total ?? 0)}
+          today={today}
+          role={role}
+          error={termsError}
+        />
+      )}
 
       {mode === "start" && (
         <div>

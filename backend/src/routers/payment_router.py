@@ -17,6 +17,8 @@ from src.core.security import require_roles
 from src.models.models import User as UserModel
 from src.schemas.enums import UserRole
 from src.schemas.finance import (
+    BakiOut,
+    BakiRow,
     BkashCallbackIn,
     CodCollectIn,
     CodTaskOut,
@@ -33,7 +35,7 @@ from src.schemas.finance import (
     StartPaymentOut,
 )
 from src.schemas.marketplace import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
-from src.services import payment_services, refund_services, settlement_services
+from src.services import baki_services, payment_services, refund_services, settlement_services
 from src.services.payment_provider import PaymentProvider, get_payment_provider
 
 router = APIRouter(prefix="/api", tags=["payments"])
@@ -52,6 +54,19 @@ Provider = Annotated[PaymentProvider | None, Depends(get_payment_provider)]
 def payments_config(provider: Provider, user: UserModel = Depends(anyone), db: Session = Depends(get_db)) -> PaymentConfigOut:
     """Which payment methods are switched on (never any credential)."""
     return payment_services.payment_config(db, provider)
+
+
+@router.get("/payments/baki", response_model=BakiOut)
+def my_baki(user: UserModel = Depends(trader), db: Session = Depends(get_db)) -> BakiOut:
+    """Outstanding balances (বাকি): what a buyer still owes, or what a farmer is still owed."""
+    return baki_services.my_baki(db, user)
+
+
+@router.post("/payments/baki/{order_id}/remind", response_model=BakiRow)
+def remind_baki(order_id: UUID, user: UserModel = Depends(require_roles(UserRole.FARMER, UserRole.ADMIN)),
+                db: Session = Depends(get_db)) -> BakiRow:
+    """Remind the buyer of a balance payable now (once per order every 24 hours, in-app)."""
+    return baki_services.remind(db, user, order_id)
 
 
 @router.get("/payments/me", response_model=Page[PaymentListItem])

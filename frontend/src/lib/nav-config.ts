@@ -2,6 +2,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   Gavel,
+  HandCoins,
   Handshake,
   History,
   Landmark,
@@ -74,6 +75,7 @@ const NAV: Record<NavRole, RoleNav> = {
             subItems: [
               { to: "/", label: "Overview" },
               { to: "/wallet", label: "Wallet" },
+              { to: "/baki", label: "Baki" },
               { to: "/reputation", label: "My Badge" },
             ],
           },
@@ -166,6 +168,7 @@ const NAV: Record<NavRole, RoleNav> = {
               { to: "/orders", label: "My Orders" },
               { to: "/deliveries", label: "Deliveries" },
               { to: "/payments", label: "Payments" },
+              { to: "/baki", label: "Baki" },
             ],
           },
           {
@@ -264,6 +267,7 @@ const NAV: Record<NavRole, RoleNav> = {
         items: [
           { id: "orders", to: "/admin/orders", label: "Orders", short: "Orders", icon: Package },
           { id: "finance", to: "/admin/finance", label: "Finance", short: "Finance", icon: Landmark },
+          { id: "baki", to: "/admin/baki", label: "Baki", short: "Baki", icon: HandCoins },
           { id: "audit", to: "/admin/audit", label: "Audit trail", short: "Audit", icon: ScrollText },
         ],
       },

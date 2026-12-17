@@ -103,13 +103,22 @@ export function ThreadView({
     }
   }
 
-  async function submitOffer({ price_per_kg, quantity_kg, delivery_date, delivery_terms }: StartNegotiationBody) {
+  async function submitOffer({
+    price_per_kg,
+    quantity_kg,
+    delivery_date,
+    delivery_terms,
+    payment_terms,
+    advance_amount,
+    balance_due_date,
+  }: StartNegotiationBody) {
     try {
       const next = await tradeApi.makeOffer(thread.thread_id, {
         price_per_kg,
         quantity_kg,
         delivery_date,
         delivery_terms,
+        ...(payment_terms ? { payment_terms, advance_amount, balance_due_date } : {}),
         parent_offer_id: thread.latest_offer?.offer_id ?? null,
       });
       onChange(next);
@@ -124,7 +133,11 @@ export function ThreadView({
   const confirmText: Record<Exclude<Confirm, null>, { title: string; body: string; action: string }> = {
     accept: {
       title: "Accept this offer?",
-      body: "An order is created at once and the quantity is reserved from the listing.",
+      body: !pending?.payment_terms
+        ? "An order is created at once and the quantity is reserved from the listing."
+        : myRole === "farmer" && (pending.payment_terms === "deferred" || pending.payment_terms === "partial_due_date")
+          ? "An order is created at once. You agree to be paid the rest later, by the date in this offer. No interest is charged."
+          : "An order is created at once, with the payment terms in this offer.",
       action: "Accept and create order",
     },
     reject: { title: "Reject this offer?", body: "The negotiation stays open, so either of you can make a new offer.", action: "Reject offer" },
@@ -255,6 +268,7 @@ export function ThreadView({
               unit={unitOf(thread.listing)}
               initial={offerFormFrom(thread.latest_offer, thread.listing.asking_price_per_kg)}
               submitLabel={pending ? "Send counteroffer" : "Send offer"}
+              role={myRole}
               onSubmit={submitOffer}
               onCancel={() => setComposing(false)}
             />

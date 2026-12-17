@@ -34,7 +34,8 @@ from src.schemas.admin import (
     VerifyUserIn,
 )
 from src.schemas.marketplace import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
-from src.services import admin_services
+from src.schemas.finance import BakiOut
+from src.services import admin_services, baki_services
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 disputes_router = APIRouter(prefix="/api/orders", tags=["disputes"])
@@ -155,6 +156,13 @@ def disputes(admin: Admin, db: Db,
 @router.post("/disputes/{dispute_id}", response_model=DisputeOut)
 def decide_dispute(dispute_id: UUID, body: DisputeDecisionIn, admin: Admin, db: Db) -> DisputeOut:
     return admin_services.decide_dispute(db, admin, dispute_id, body.status, body.note)
+
+
+# --- outstanding balances (baki) ---------------------------------------------
+@router.get("/baki", response_model=BakiOut)
+def all_baki(admin: Admin, db: Db) -> BakiOut:
+    """Every order that still owes money under its payment terms, overdue first."""
+    return baki_services.all_baki(db)
 
 
 # --- audit -------------------------------------------------------------------

@@ -100,6 +100,10 @@ const AdminDisputesPage = lazy(() =>
 const AdminAuditPage = lazy(() =>
   import("./pages/AdminAuditPage").then((m) => ({ default: m.AdminAuditPage })),
 );
+const BakiPage = lazy(() => import("./pages/BakiPage").then((m) => ({ default: m.BakiPage })));
+const AdminBakiPage = lazy(() =>
+  import("./pages/BakiPage").then((m) => ({ default: m.AdminBakiPage })),
+);
 const AdminFinancePage = lazy(() =>
   import("./pages/AdminFinancePage").then((m) => ({
     default: m.AdminFinancePage,
@@ -217,6 +221,15 @@ export default function App() {
                     element={
                       <Suspense fallback={<PageLoading />}>
                         <PaymentsPage />
+                      </Suspense>
+                    }
+                  />
+                  {/* Outstanding balances (বাকি) under agreed payment terms: buyers and farmers */}
+                  <Route
+                    path="/baki"
+                    element={
+                      <Suspense fallback={<PageLoading />}>
+                        <BakiPage />
                       </Suspense>
                     }
                   />
@@ -375,6 +388,14 @@ export default function App() {
                   element={
                     <Suspense fallback={<PageLoading />}>
                       <AdminAuditPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/admin/baki"
+                  element={
+                    <Suspense fallback={<PageLoading />}>
+                      <AdminBakiPage />
                     </Suspense>
                   }
                 />
