@@ -13,3 +13,4 @@ geoalchemy2[shapely]
 psycopg[binary]
 firebase-admin
 geoalchemy2
+google-genai>=2.34.0
