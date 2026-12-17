@@ -20,7 +20,11 @@ export const voiceMenus: Record<Role, VoiceService[]> = {
       id: 2,
       label: "ফসলের বাজারদর পূর্বাভাস",
       spoken: "ফসলের বাজারদরের পূর্বাভাস",
-    },
+    },{
+  id: 3,
+  label: "কণ্ঠে নতুন ফসলের বিজ্ঞাপন তৈরি",
+  spoken: "কথা বলে নতুন ফসল বিক্রির বিজ্ঞাপন তৈরি করুন",
+},
   ],
 
   buyer: [
