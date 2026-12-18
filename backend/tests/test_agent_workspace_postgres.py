@@ -9,6 +9,8 @@ AG2 and farmer FARMER_2, Rangpur (30) has no agent.
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from sqlalchemy import text
 
 from tests.pg_support import requires_postgres
@@ -187,3 +189,28 @@ def test_the_farmer_dashboard_recent_posts_carry_their_media(api):
     assert recent[listing]["photo_url"] == PHOTO
     assert [(m["url"], m["media_type"]) for m in recent[listing]["photos"]] == [(VIDEO, "video"), (PHOTO, "photo")]
     assert recent[plain]["photo_url"] is None and recent[plain]["photos"] == []
+
+
+def test_review_queues_accept_a_post_available_from_a_time_of_day(api):
+    """Regression: listings.available_from is a timestamp, and a post starting at 14:30 made
+    every review endpoint fail with a 500 while the response field was typed as a plain date."""
+    client, engine = api
+    waiting = create(client)["listing_id"]
+    with engine.begin() as conn:
+        conn.execute(
+            text("UPDATE listings SET available_from = '2026-12-20 14:30:00+06' WHERE listing_id = :l"),
+            {"l": waiting},
+        )
+
+    for path, token in (
+        ("/api/district-agents/admin/listings/pending", A),
+        ("/api/district-agents/listings/pending", AG),
+        (f"/api/district-agents/listings/{waiting}", AG),
+        ("/api/district-agents/overview", AG),
+    ):
+        res = call(client, "GET", path, token)
+        assert res.status_code == 200, (path, res.text)
+
+    one = call(client, "GET", f"/api/district-agents/listings/{waiting}", AG).json()
+    started = datetime.fromisoformat(one["available_from"])
+    assert started == datetime(2026, 12, 20, 8, 30, tzinfo=timezone.utc)

@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from src.models.models import Crop
 from src.schemas.enums import CropCategory
-from src.services.listing_services import _escape_like, normalize_search
+from src.services.listing_services import _escape_like, in_group, normalize_search
 
 
 def list_all_crops(
@@ -13,6 +13,7 @@ def list_all_crops(
     *,
     search: Optional[str] = None,
     category: Optional[CropCategory] = None,
+    group: Optional[str] = None,
 ) -> list[Crop]:
     """Return the crops exactly as stored (read only), ordered alphabetically by English name.
 
@@ -24,6 +25,8 @@ def list_all_crops(
 
     if category is not None:
         stmt = stmt.where(Crop.category == category)
+    if group is not None:
+        stmt = stmt.where(in_group(group))
 
     term = normalize_search(search)
     if term:

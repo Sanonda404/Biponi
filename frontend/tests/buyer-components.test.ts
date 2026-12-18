@@ -68,13 +68,13 @@ test("results: loading, error and both empty states", () => {
   assert.ok(render(h(ListingResults, { ...props, state: { status: "loading" } })).includes('aria-busy="true"'));
 
   const error = render(h(ListingResults, { ...props, state: { status: "error", error: new Error("Cannot reach the Biponi server.") } }));
-  assert.ok(error.includes("Could not load crops") && error.includes("Cannot reach the Biponi server.") && error.includes("Try again"));
+  assert.ok(error.includes("Could not load products") && error.includes("Cannot reach the Biponi server.") && error.includes("Try again"));
 
   const empty = render(h(ListingResults, { ...props, state: { status: "success", data: page([]) } }));
-  assert.ok(empty.includes("No crops are listed yet"));
+  assert.ok(empty.includes("No products are listed yet"));
 
   const noMatch = render(h(ListingResults, { ...props, filtered: true, state: { status: "success", data: page([]) } }));
-  assert.ok(noMatch.includes("No crops match your search") && noMatch.includes("Clear search and filters"));
+  assert.ok(noMatch.includes("No products match your search") && noMatch.includes("Clear search and filters"));
 });
 
 test("results: renders one card per listing", () => {
@@ -96,7 +96,7 @@ test("detail: full information, safe map links, no private farmer data", () => {
     coordinates: { lat: 24.61, lng: 89.41 },
   };
   const html = render(h(ListingDetailView, { listing: detail }));
-  for (const text of ["Potato", "৳25", "Karim Mia", "Verified farmer", "3 active listings", "Sherpur Hub", "Upcoming harvest", "5 Jan 2099", "Open in map"]) {
+  for (const text of ["Potato", "৳25", "Karim Mia", "Verified Farmer", "3 active listings", "Sherpur Hub", "Upcoming harvest", "5 Jan 2099", "Open in map"]) {
     assert.ok(html.includes(text), `missing ${text}`);
   }
   assert.ok(html.includes('rel="noopener noreferrer"'));

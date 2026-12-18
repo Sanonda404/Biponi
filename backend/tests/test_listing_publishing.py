@@ -410,7 +410,7 @@ def test_buyer_sees_unit_description_and_ordered_photos(api, storage):
     assert card["selling_unit"] == "piece" and card["description"].startswith("তাজা ফুলকপি")
     # Identity verification and community reputation (Milestone 7) are separate fields.
     assert card["farmer"] == {"full_name": "Rahima Khatun", "is_verified": True, "avg_rating": None,
-                              "review_count": 0, "community_badges": []}
+                              "review_count": 0, "community_badges": [], "seller_type": "individual", "farm_name": None, "farm_type": None}
     detail = call(client, "GET", f"/api/listings/{listing_id}", B).json()
     assert [p["media_id"] for p in detail["photos"]] == ids[::-1]
     assert card["photo_url"] == detail["photos"][0]["url"]  # the cover is the first photo

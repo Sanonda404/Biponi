@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Apple, Bean, Carrot, Flame, Sprout, Wheat, type LucideIcon } from "lucide-react";
+import { Apple, Bean, Carrot, Drumstick, Egg, Fish, Flame, Sprout, Wheat, type LucideIcon } from "lucide-react";
 import { cn } from "../../lib/utils";
 import type { CropCategory } from "../../lib/marketplace-types";
 
@@ -10,6 +10,9 @@ const CATEGORY_ICONS: Record<CropCategory, LucideIcon> = {
   pulse: Bean,
   spice: Flame,
   other: Sprout,
+  fish: Fish,
+  meat: Drumstick,
+  egg: Egg,
 };
 
 export function CategoryIcon({ category, className }: { category: CropCategory | null | undefined; className?: string }) {

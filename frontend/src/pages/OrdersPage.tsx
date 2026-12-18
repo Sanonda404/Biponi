@@ -53,7 +53,7 @@ export function OrdersPage() {
     </Button>
   ) : (
     <Button asChild>
-      <Link to="/">{t("Browse crops")}</Link>
+      <Link to="/">{t("Browse products")}</Link>
     </Button>
   );
 

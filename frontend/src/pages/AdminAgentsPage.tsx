@@ -134,7 +134,7 @@ export function AdminAgentsPage() {
                 {rows.length === 0 ? (
                   <EmptyState icon={<MapPinned />} title={t("No district in this view.")} />
                 ) : (
-                  <div className="overflow-x-auto rounded-xl border bg-card">
+                  <div className="relative overflow-x-auto rounded-xl border bg-card">
                     <table className="w-full min-w-[680px] text-sm">
                       <thead className="border-b bg-muted/50 text-left text-xs text-muted-foreground">
                         <tr>
@@ -184,7 +184,7 @@ export function AdminAgentsPage() {
             ) : agents.length === 0 ? (
               <EmptyState icon={<Users />} title={t("No district agent yet.")} body={t("Create the first agent for a district.")} />
             ) : (
-              <div className="overflow-x-auto rounded-xl border bg-card">
+              <div className="relative overflow-x-auto rounded-xl border bg-card">
                 <table className="w-full min-w-[680px] text-sm">
                   <thead className="border-b bg-muted/50 text-left text-xs text-muted-foreground">
                     <tr>

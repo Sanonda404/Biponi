@@ -66,8 +66,8 @@ export function ListingItemCard({
   const status: ListingStatus = listing.status ?? "active";
   const friendlyStatus = getFriendlyListingStatus(status);
 
-  const cropBn = listing.crop?.name_bn ?? cropMeta?.name_bn ?? t("Crop");
-  const cropEn = listing.crop?.name_en ?? cropMeta?.name_en ?? t("Crop");
+  const cropBn = listing.crop?.name_bn ?? cropMeta?.name_bn ?? t("Product");
+  const cropEn = listing.crop?.name_en ?? cropMeta?.name_en ?? t("Product");
   const primaryCrop = language === "bn" ? cropBn : cropEn;
   const secondaryCrop = language === "bn" ? cropEn : cropBn;
 

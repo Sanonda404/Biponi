@@ -102,7 +102,7 @@ export function getFriendlyListingStatus(
     case "active":
       return {
         label: "Live for buyers",
-        explanation: "Buyers can see this crop post and send you offers.",
+        explanation: "Buyers can see this post and send you offers.",
         badgeClass:
           "border-emerald-600/40 bg-emerald-500/15 text-emerald-900 dark:text-emerald-200",
         panelClass:

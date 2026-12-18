@@ -195,7 +195,7 @@ function OverviewBody({ data, onOpen }: { data: AgentOverview; onOpen: (id: stri
             )}
           </div>
           {data.recent_pending.length === 0 ? (
-            <EmptyState icon={<BadgeCheck />} title="Nothing is waiting for review" body="New crop posts from your district appear here." />
+            <EmptyState icon={<BadgeCheck />} title="Nothing is waiting for review" body="New product posts from your district appear here." />
           ) : (
             <ul className="divide-y rounded-xl border bg-card">
               {data.recent_pending.map((item) => (
@@ -225,7 +225,7 @@ function OverviewBody({ data, onOpen }: { data: AgentOverview; onOpen: (id: stri
 
 function RecentPostRow({ item, onOpen }: { item: PendingListingItem; onOpen: () => void }) {
   const { t, language } = useLanguage();
-  const crop = reviewCropName(item, language) ?? t("Crop");
+  const crop = reviewCropName(item, language) ?? t("Product");
   return (
     <li>
       <button

@@ -74,7 +74,7 @@ from src.schemas.intelligence import (
     UnitQuantity,
 )
 from src.schemas.marketplace import CropSummary
-from src.services.listing_services import available_condition
+from src.services.listing_services import available_condition, in_group
 from src.services.trade_common import E_CROP, invalid
 
 E_LEVEL_PARENT = "Choose an upazila or district to see union-level figures."
@@ -169,6 +169,16 @@ def _parent_filter(stmt: Select, level: Level, parent_id: int | None) -> Select:
     parent = {"division": None, "district": District.division_id, "upazila": District.district_id,
               "union": Upazila.upazila_id}[level]
     return stmt.where(parent == parent_id) if parent is not None else stmt
+
+
+def _scope(crop_id: int | None, group: str | None) -> list[Any]:
+    """Listing conditions for one product, one product group (migration 016) or everything."""
+    where: list[Any] = []
+    if crop_id is not None:
+        where.append(Listing.crop_id == crop_id)
+    if group is not None:
+        where.append(Listing.crop_id.in_(select(Crop.crop_id).where(in_group(group))))
+    return where
 
 
 def _window_start(window: TradeWindow) -> datetime | None:
@@ -266,14 +276,14 @@ def _area_names(db: Session, level: Level, ids: set[int]) -> dict[int, tuple[str
 # public API
 # ---------------------------------------------------------------------------
 def area_stats(db: Session, *, crop_id: int | None, level: Level, parent_id: int | None,
-               window: TradeWindow) -> AreaStatsOut:
+               window: TradeWindow, group: str | None = None) -> AreaStatsOut:
     if level == "union" and parent_id is None:
         raise invalid(E_LEVEL_PARENT)
     crop = crop_summary_or_422(db, crop_id)
 
     def build() -> AreaStatsOut:
         area = _AREA_COLUMN[level].label("area_id")
-        crop_where = [Listing.crop_id == crop_id] if crop_id is not None else []
+        crop_where = _scope(crop_id, group)
         availability = list(db.execute(
             _parent_filter(_located(
                 select(area, Listing.selling_unit.label("unit"),
@@ -322,16 +332,16 @@ def area_stats(db: Session, *, crop_id: int | None, level: Level, parent_id: int
         return AreaStatsOut(crop=crop, level=level, parent_id=parent_id, window=window, areas=areas,
                             generated_at=_now())
 
-    return _cached(("areas", crop_id, level, parent_id, window), build)
+    return _cached(("areas", crop_id, group, level, parent_id, window), build)
 
 
-def overview(db: Session, *, crop_id: int | None, window: TradeWindow) -> OverviewOut:
+def overview(db: Session, *, crop_id: int | None, window: TradeWindow, group: str | None = None) -> OverviewOut:
     crop = crop_summary_or_422(db, crop_id)
 
     def build() -> OverviewOut:
-        crop_where = [Listing.crop_id == crop_id] if crop_id is not None else []
-        availability = _availability_rows(db, crop_id, [], [])
-        trades = _trade_rows(db, crop_id, window, [], [], include_cancelled=True)
+        crop_where = _scope(crop_id, group)
+        availability = _availability_rows(db, None, [], crop_where)
+        trades = _trade_rows(db, None, window, [], crop_where, include_cancelled=True)
         stat = _new_trade()
         cancelled = 0
         for row in trades:
@@ -349,13 +359,15 @@ def overview(db: Session, *, crop_id: int | None, window: TradeWindow) -> Overvi
         hist = select(func.count(HistoricalCropProduction.record_id))
         if crop_id is not None:
             hist = hist.where(HistoricalCropProduction.crop_id == crop_id)
+        if group is not None:
+            hist = hist.where(HistoricalCropProduction.crop_id.in_(select(Crop.crop_id).where(in_group(group))))
         return OverviewOut(
             crop=crop, window=window, availability=_availability_out(availability), trades=_trade_out(stat),
             cancelled_orders=cancelled, unlocated_listings=unlocated, districts_with_stock=districts,
             historical_available=(db.scalar(hist) or 0) > 0, generated_at=_now(),
         )
 
-    return _cached(("overview", crop_id, window), build)
+    return _cached(("overview", crop_id, group, window), build)
 
 
 def _historical_rows(db: Session, crop_id: int | None, period: str | None) -> tuple[list[str], str | None, str | None, list[Any]]:
@@ -423,15 +435,18 @@ def historical(db: Session, *, crop_id: int | None, period: str | None) -> Histo
 
 
 def rankings(db: Session, *, crop_id: int | None, metric: RankingMetric, unit: UnitName, window: TradeWindow,
-             period: str | None) -> RankingOut:
+             period: str | None, group: str | None = None) -> RankingOut:
     crop = crop_summary_or_422(db, crop_id)
 
     def build() -> RankingOut:
-        crop_where = [Listing.crop_id == crop_id] if crop_id is not None else []
+        crop_where = _scope(crop_id, group)
         district = (District.district_id, District.name_en, District.name_bn)
         chosen_period: str | None = None
         out_unit: str
-        if metric == "historical":
+        if metric == "historical" and group not in (None, "crops"):
+            values = []  # official production data covers crops only
+            out_unit = "tonnes"
+        elif metric == "historical":
             _, chosen_period, _, hist = _historical_rows(db, crop_id, period)
             values = [(r.district_id, r.name_en, r.name_bn, Decimal(r.tonnes)) for r, _ in hist]
             out_unit = "tonnes"
@@ -465,7 +480,7 @@ def rankings(db: Session, *, crop_id: int | None, metric: RankingMetric, unit: U
         return RankingOut(crop=crop, metric=metric, unit=out_unit, window=window, period=chosen_period,
                           rows=rows, available=bool(rows), generated_at=_now())
 
-    return _cached(("rankings", crop_id, metric, unit, window, period), build)
+    return _cached(("rankings", crop_id, group, metric, unit, window, period), build)
 
 
 def normalize_place_query(q: str) -> str:

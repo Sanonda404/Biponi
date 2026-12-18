@@ -29,18 +29,24 @@ test("each role gets its own menu; unknown roles get none", () => {
   assert.equal(nav.navFor(null), null);
   assert.equal(nav.navFor("superuser"), null);
   const farmer = nav.navFor("farmer")!;
-  // origin/main regrouped the farmer menu into four sections, each with sub-tabs.
-  assert.deepEqual(nav.bottomItems(farmer).map((i) => i.id), ["home", "sell", "orders", "crops"]);
+  // The farmer menu: Main, Account & Finance, Support (Part 6); the phone bar keeps the daily four.
+  assert.deepEqual(farmer.groups.map((g) => g.label), ["Main", "Account & Finance", "Support"]);
+  assert.deepEqual(nav.allItems(farmer).map((i) => i.label), ["Dashboard", "My Products", "Orders & Offers", "Market Intelligence", "My Wallet", "Review & Reputation", "My Verification", "Supplies & Finance", "Get Help"]);
+  assert.deepEqual(nav.bottomItems(farmer).map((i) => i.id), ["home", "sell", "orders", "wallet"]);
+  assert.equal(farmer.action?.label, "Make a Post");
   assert.equal(farmer.action?.id, "new-listing");
   assert.equal(nav.navFor("buyer")!.action, undefined); // only farmers create listings
   assert.equal(nav.bottomItems(nav.navFor("admin")!).length, 0); // moderators work on desktop
-  // origin/main dropped the "More" sheet: the phone's bottom bar holds every section (its sub-tabs
-  // show in the top bar), so nothing in the menu is out of reach on a phone.
-  for (const role of ["farmer", "buyer", "driver"]) {
+  // Nothing in the menu is out of reach on a phone: a section the bottom bar cannot hold brings
+  // back the menu sheet (the farmer's eight sections); roles whose bar holds them all have none.
+  for (const role of ["buyer", "driver"]) {
     const menu = nav.navFor(role)!;
     const all = nav.allItems(menu).map((i) => i.id);
     assert.deepEqual(nav.bottomItems(menu).map((i) => i.id).sort(), [...all].sort(), role);
+    assert.equal(nav.needsMenuSheet(menu), false, role);
   }
+  assert.equal(nav.needsMenuSheet(farmer), true);
+  assert.equal(nav.needsMenuSheet(nav.navFor("admin")!), true);
 });
 
 test("every menu label reads in Bangla", () => {

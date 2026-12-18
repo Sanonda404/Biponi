@@ -5,9 +5,9 @@ import type { AgentActivityItem, DistrictFarmerSummary } from "../types/district
 export function activityLabel(kind: AgentActivityItem["kind"]): string {
   switch (kind) {
     case "listing_approved":
-      return "Approved a crop post";
+      return "Approved a product post";
     case "listing_rejected":
-      return "Rejected a crop post";
+      return "Rejected a product post";
     case "help_replied":
       return "Replied to a help request";
     default:

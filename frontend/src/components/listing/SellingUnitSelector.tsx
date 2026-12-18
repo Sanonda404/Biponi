@@ -75,7 +75,7 @@ export function SellingUnitSelector({
         ) : cropUnit === "maund" ? (
           t("Crops usually sold by the maund are listed in kg.")
         ) : cropUnit === "piece" && value !== "piece" ? (
-          t("This crop is usually sold by the piece.")
+          t("This product is usually sold by the piece.")
         ) : (
           t("Buyers make offers in this unit. It cannot be changed later.")
         )}

@@ -46,6 +46,11 @@ import type { AreaStat, GeoSelection, Level } from "../lib/intelligence-types";
 import { satelliteSource } from "../lib/map-config";
 import { marketplaceApi } from "../lib/marketplace-api";
 import { cropName as cropLabel } from "../lib/marketplace-query";
+import { GROUP_LABELS, productGroupOf, type ProductGroup } from "../lib/product-groups";
+import { ProductGroupPicker } from "../components/listing/ProductDetails";
+
+/** The "everything" choice of the product list for a group. */
+const ALL_OF: Record<ProductGroup, string> = { crops: "All crops", fish: "All fish", meat: "All meat", eggs: "All eggs" };
 
 const PAGE_SIZE = 8;
 const UNITS = [
@@ -94,7 +99,7 @@ export function AgriculturalIntelligencePage() {
   );
   const select = (selection: GeoSelection) => update({ selection }, true);
 
-  const { selection, crop_id, unit, window } = state;
+  const { selection, crop_id, unit, window, group } = state;
   const level = displayLevel(selection, state.national);
   const parent = displayParent(selection);
   const windowLabel = TRADE_WINDOWS.find((w) => w.value === window)!.label;
@@ -104,36 +109,37 @@ export function AgriculturalIntelligencePage() {
   const crops = useApiResource("crop-catalogue", () => loadCrops());
   const hierarchy = useApiResource("intel-hierarchy", (signal) => intelligenceApi.hierarchy(signal));
   const h = hierarchy.state.status === "success" ? hierarchy.state.data : null;
-  const overview = useApiResource(`intel-overview:${crop_id}:${window}`, (signal) =>
-    intelligenceApi.overview(crop_id, window, signal),
+  const overview = useApiResource(`intel-overview:${group}:${crop_id}:${window}`, (signal) =>
+    intelligenceApi.overview(crop_id, window, signal, group),
   );
-  const areas = useApiResource(`intel-areas:${level}:${parent}:${crop_id}:${window}`, (signal) =>
-    intelligenceApi.areas({ level, parent_id: parent, crop_id, window }, signal),
+  const areas = useApiResource(`intel-areas:${level}:${parent}:${group}:${crop_id}:${window}`, (signal) =>
+    intelligenceApi.areas({ level, parent_id: parent, crop_id, window, group }, signal),
   );
   const layer = useGeoLayer(level, selection, h);
   const focus = deepest(selection);
   const focusParent = focus ? parentFor(focus.level, selection) : null;
   const focusStats = useApiResource(
-    focus ? `intel-focus:${focus.level}:${focusParent}:${crop_id}:${window}` : null,
-    (signal) => intelligenceApi.areas({ level: focus!.level, parent_id: focusParent, crop_id, window }, signal),
+    focus ? `intel-focus:${focus.level}:${focusParent}:${group}:${crop_id}:${window}` : null,
+    (signal) => intelligenceApi.areas({ level: focus!.level, parent_id: focusParent, crop_id, window, group }, signal),
   );
   const upazilaNames = useApiResource(selection.district_id ? `intel-upazilas:${selection.district_id}` : null, (signal) =>
     marketplaceApi.locations(selection.district_id, null, signal),
   );
-  const ranking = useApiResource(`intel-rank:${state.metric}:${unit}:${crop_id}:${window}`, (signal) =>
-    intelligenceApi.rankings({ metric: state.metric, unit, crop_id, window }, signal),
+  const ranking = useApiResource(`intel-rank:${state.metric}:${unit}:${group}:${crop_id}:${window}`, (signal) =>
+    intelligenceApi.rankings({ metric: state.metric, unit, crop_id, window, group }, signal),
   );
   const historical = useApiResource(crop_id ? `intel-hist:${crop_id}:${period}` : null, (signal) =>
     intelligenceApi.historical(crop_id, period, signal),
   );
   const listings = useApiResource(
     canSeeListings
-      ? `intel-listings:${crop_id}:${selection.district_id}:${selection.upazila_id}:${selection.union_id}:${state.sort}:${state.page}`
+      ? `intel-listings:${group}:${crop_id}:${selection.district_id}:${selection.upazila_id}:${selection.union_id}:${state.sort}:${state.page}`
       : null,
     (signal) =>
       intelligenceApi.listings(
         {
           crop_id,
+          group,
           district_id: selection.district_id,
           upazila_id: selection.upazila_id,
           union_id: selection.union_id,
@@ -145,9 +151,15 @@ export function AgriculturalIntelligencePage() {
       ),
   );
 
-  const cropList = crops.state.status === "success" ? crops.state.data : null;
-  const crop = cropList?.find((c) => c.crop_id === crop_id) ?? null;
-  const cropText = crop ? `${cropLabel(crop, language)} (${language === "bn" ? crop.name_en : crop.name_bn})` : t("All crops");
+  const allCrops = crops.state.status === "success" ? crops.state.data : null;
+  // The product list follows the chosen group (the catalogue's own categories decide it).
+  const cropList = useMemo(
+    () => (allCrops && group ? allCrops.filter((c) => productGroupOf(c) === group) : allCrops),
+    [allCrops, group],
+  );
+  const crop = allCrops?.find((c) => c.crop_id === crop_id) ?? null;
+  const allLabel = group ? ALL_OF[group] : "All products";
+  const cropText = crop ? `${cropLabel(crop, language)} (${language === "bn" ? crop.name_en : crop.name_bn})` : t(allLabel);
 
   // ---- map model ----------------------------------------------------------------------
   const stats = useMemo(() => {
@@ -263,10 +275,10 @@ export function AgriculturalIntelligencePage() {
     <BuyerShell>
       <div className="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6">
         <header>
-          <h1 className="font-display text-2xl font-bold sm:text-3xl">{t("Agricultural intelligence")}</h1>
+          <h1 className="font-display text-2xl font-bold sm:text-3xl">{t("Market Intelligence")}</h1>
           <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
             {t(
-              "See where a crop can be bought now and where it has been traded, from live Biponi listings and orders. Choose an area to find its listings.",
+              "See where crops, fish, meat and eggs can be bought now and where they have been traded, from live Biponi posts and orders. Choose an area to find its posts.",
             )}
           </p>
         </header>
@@ -292,11 +304,22 @@ export function AgriculturalIntelligencePage() {
               className={`${filtersOpen ? "mt-3 block" : "hidden"} space-y-4 lg:mt-0 lg:block`}
               aria-label={t("Filters")}
             >
+              <ProductGroupPicker
+                includeAll
+                wrap
+                name="intel-group"
+                value={group}
+                onChange={(next) =>
+                  // a product from another group no longer fits: show the whole group instead
+                  update({ group: next, crop_id: crop && next && productGroupOf(crop) !== next ? null : crop_id })
+                }
+              />
               <section className="space-y-2">
-                <h2 className="text-sm font-semibold">{t("Crop")}</h2>
+                <h2 className="text-sm font-semibold">{t(group ? GROUP_LABELS[group] : "Product")}</h2>
                 <CropSelector
                   crops={cropList}
                   value={crop_id}
+                  allLabel={allLabel}
                   onChange={(id) => update({ crop_id: id })}
                   error={crops.state.status === "error" ? crops.state.error.message : null}
                   onRetry={crops.reload}
@@ -322,8 +345,8 @@ export function AgriculturalIntelligencePage() {
                   ))}
                 </select>
               </section>
-              {(hasSelection(selection) || crop_id !== null) && (
-                <Button variant="outline" size="sm" className="w-full" onClick={() => update({ crop_id: null, selection: upTo(selection, "country") }, true)}>
+              {(hasSelection(selection) || crop_id !== null || group !== null) && (
+                <Button variant="outline" size="sm" className="w-full" onClick={() => update({ group: null, crop_id: null, selection: upTo(selection, "country") }, true)}>
                   <Eraser />
                   {t("Clear filters")}
                 </Button>
@@ -440,7 +463,7 @@ export function AgriculturalIntelligencePage() {
               />
             )}
 
-            <div className="grid items-start gap-5 xl:grid-cols-2">
+            <div className="grid items-start gap-5 xl:grid-cols-2 [&>*]:min-w-0">
               <DistrictRanking
                 metric={state.metric}
                 onMetric={(metric) => update({ metric, page: state.page })}

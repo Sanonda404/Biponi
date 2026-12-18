@@ -174,6 +174,19 @@ class FarmerProfile(Base):
     land_size_decimal: Mapped[Optional[Decimal]] = mapped_column(Numeric(8, 2))
     main_crops: Mapped[Optional[list[str]]] = mapped_column(ARRAY(Text))
     uses_informal_credit: Mapped[Optional[bool]] = mapped_column(Boolean, server_default=text("false"))
+    # migration 017: individual farmer or registered farm, and its district-agent verification.
+    # users.is_verified stays the badge flag; it is true exactly when the status is 'verified'.
+    seller_type: Mapped[str] = mapped_column(String(12), server_default=text("'individual'"), default="individual", nullable=False)
+    farm_name: Mapped[Optional[str]] = mapped_column(String(150))
+    farm_type: Mapped[Optional[str]] = mapped_column(String(16))
+    farm_type_other: Mapped[Optional[str]] = mapped_column(String(80))
+    farm_address: Mapped[Optional[str]] = mapped_column(String(500))
+    representative_title: Mapped[Optional[str]] = mapped_column(String(80))
+    farming_notes: Mapped[Optional[str]] = mapped_column(String(2000))
+    verification_status: Mapped[str] = mapped_column(String(16), server_default=text("'pending'"), default="pending", nullable=False)
+    verification_message: Mapped[Optional[str]] = mapped_column(String(1000))
+    verification_updated_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    review_district_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("districts.district_id", ondelete="SET NULL"))
 
     # relationships
     user: Mapped["User"] = relationship(foreign_keys="FarmerProfile.user_id", lazy="raise", back_populates="farmer_profile")
@@ -303,6 +316,7 @@ class Listing(Base):
         # migration 011: the district agent's listing review
         CheckConstraint("reject_reason IS NULL OR char_length(reject_reason) BETWEEN 1 AND 1000",
                         name="ck_listings_reject_reason"),
+        # migration 016 (PostgreSQL also checks it is a JSON object of at most 2000 bytes)
         Index("ix_listings_pending_review", text("created_at DESC"),
               postgresql_where=text("status = 'pending_review'"), sqlite_where=text("status = 'pending_review'")),
     )
@@ -328,6 +342,9 @@ class Listing(Base):
     # migration 003. The *_kg amount columns hold amounts in this unit; it never changes.
     description: Mapped[Optional[str]] = mapped_column(Text)
     selling_unit: Mapped[SellingUnit] = mapped_column(pg_enum(SellingUnit), server_default=text("'kg'"), default=SellingUnit.KG)
+    # migration 016: the facts a fish, meat or egg post needs (keys per product group, see
+    # src/core/products.py); NULL for crops.
+    product_details: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB(none_as_null=True))  # None is SQL NULL
 
     # relationships
     farmer: Mapped["User"] = relationship(foreign_keys="Listing.farmer_id", lazy="raise")

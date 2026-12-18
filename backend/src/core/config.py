@@ -52,6 +52,12 @@ def _int_env(name: str, default: int, low: int, high: int) -> int:
     return number
 
 
+# Vercel Functions refuse request bodies over 4.5 MB before the app sees them (the browser then
+# gets a bare 413 with no CORS headers, shown as a network error). On a serverless host every
+# per-file upload limit is kept at 4 MB so the server's own, translated message is what people see.
+SERVERLESS_UPLOAD_MB = 4
+
+
 class MediaLimits:
     """Upload limits (environment-configurable, with sensible defaults for free-tier hosting).
 
@@ -69,11 +75,14 @@ class MediaLimits:
         self.voice_seconds = voice_seconds
 
     @classmethod
-    def from_env(cls) -> "MediaLimits":
+    def from_env(cls, cap_mb: int | None = None) -> "MediaLimits":
+        def capped(value: int) -> int:
+            return min(value, cap_mb) if cap_mb else value
+
         return cls(
-            image_mb=_int_env("MEDIA_MAX_IMAGE_MB", 5, 1, 5),
-            video_mb=_int_env("MEDIA_MAX_VIDEO_MB", 50, 1, 500),
-            audio_mb=_int_env("MEDIA_MAX_AUDIO_MB", 10, 1, 50),
+            image_mb=capped(_int_env("MEDIA_MAX_IMAGE_MB", 5, 1, 5)),
+            video_mb=capped(_int_env("MEDIA_MAX_VIDEO_MB", 50, 1, 500)),
+            audio_mb=capped(_int_env("MEDIA_MAX_AUDIO_MB", 10, 1, 50)),
             photos_per_post=_int_env("MEDIA_MAX_PHOTOS_PER_POST", 6, 0, 20),
             videos_per_post=_int_env("MEDIA_MAX_VIDEOS_PER_POST", 2, 0, 10),
             video_seconds=_int_env("MEDIA_MAX_VIDEO_SECONDS", 180, 5, 3600),
@@ -122,17 +131,29 @@ class Config:
         #   MEDIA_STORAGE=off       uploads answer 503.
         # Unset: supabase when MEDIA_BUCKET and the Supabase settings are present, else local.
         # Files are served only through the API, with links signed by MEDIA_URL_SECRET that
-        # expire (unset: a random secret per process, so links stop working after a restart).
+        # expire (unset: a key derived from the service-role key, or a random key per process).
+        #
+        # Serverless hosts (Vercel, where the API is deployed, and AWS Lambda) have a read-only
+        # disk apart from a /tmp that belongs to one short-lived instance: a file "saved" there is
+        # gone or unreachable on the next request. There, "local" is never used: without a bucket
+        # uploads are off, with a message that says why (see media_unavailable_reason), instead of
+        # failing on every attempt with "The file could not be saved".
+        self.SERVERLESS = bool(os.getenv("VERCEL") or os.getenv("AWS_LAMBDA_FUNCTION_NAME"))
         storage = (_env("MEDIA_STORAGE") or "").lower()
         self.MEDIA_BUCKET = _env("MEDIA_BUCKET")
         if not storage:
-            storage = "supabase" if self.MEDIA_BUCKET and self.photo_storage_configured else "local"
+            if self.MEDIA_BUCKET and self.photo_storage_configured:
+                storage = "supabase"
+            else:
+                storage = "off" if self.SERVERLESS else "local"
         if storage not in {"supabase", "local", "off"}:
             raise ValueError("MEDIA_STORAGE must be 'supabase', 'local' or 'off'.")
+        if storage == "local" and self.SERVERLESS:
+            storage = "off"
         self.MEDIA_STORAGE = storage
         self.MEDIA_LOCAL_DIR = _env("MEDIA_LOCAL_DIR") or str(Path(__file__).resolve().parents[2] / "media_store")
         self._media_url_secret = _env("MEDIA_URL_SECRET")
-        self.MEDIA_LIMITS = MediaLimits.from_env()
+        self.MEDIA_LIMITS = MediaLimits.from_env(SERVERLESS_UPLOAD_MB if self.SERVERLESS else None)
 
         origins = _split_csv(os.getenv("CORS_ORIGINS"))
         self.CORS_ORIGINS = origins or list(DEFAULT_CORS_ORIGINS)
@@ -194,6 +215,18 @@ class Config:
     def media_url_secret(self) -> str | None:
         """Signs media links. Backend use only: never returned or logged."""
         return self._media_url_secret
+
+    @property
+    def media_unavailable_reason(self) -> str | None:
+        """Why photo, video, voice and document uploads are off (for the logs), or None."""
+        if self.MEDIA_STORAGE == "off":
+            if self.SERVERLESS and not self.MEDIA_BUCKET:
+                return ("this server runs on a serverless host that cannot keep files; set MEDIA_BUCKET "
+                        "(a private Supabase Storage bucket) with SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY")
+            return "MEDIA_STORAGE is off"
+        if self.MEDIA_STORAGE == "supabase" and not (self.MEDIA_BUCKET and self.photo_storage_configured):
+            return "MEDIA_STORAGE=supabase needs MEDIA_BUCKET, SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY"
+        return None
 
     @property
     def bkash_credentials(self) -> tuple[str, str, str, str] | None:
