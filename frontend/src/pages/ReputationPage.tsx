@@ -1,5 +1,5 @@
 import { useSearchParams } from "react-router-dom";
-import { PenLine } from "lucide-react";
+import { Info, PenLine } from "lucide-react";
 import { useLanguage } from "../components/language-context";
 import { ErrorNotice, Notice } from "../components/buyer/ListingResults";
 import { PaginationBar } from "../components/buyer/PaginationBar";
@@ -54,13 +54,43 @@ function MyReviews({ page, onPage }: { page: number; onPage: (page: number) => v
   );
 }
 
+/** How the numbers on this page are made (matches reputation_services on the server). */
+function HowItWorks() {
+  const { t } = useLanguage();
+  const rows: [string, string][] = [
+    ["Rating", "The average of the published reviews about you from delivered orders, rounded to two decimals. Hidden or disputed reviews do not count."],
+    ["Community badge", "Given automatically when enough different people have reviewed you highly. It is removed if your reviews no longer qualify, and comes back when they do."],
+    ["Identity verified", "Checked by your district agent or Biponi staff. It is separate from reviews and badges."],
+    ["Completed transactions", "Orders delivered to the buyer. Placing an order alone does not count."],
+  ];
+  return (
+    <section aria-labelledby="how-reputation-works" className="rounded-xl border bg-card p-4 sm:p-5">
+      <h2 id="how-reputation-works" className="flex items-center gap-2 font-semibold">
+        <Info className="size-4 text-info" aria-hidden />
+        {t("How your reputation is calculated")}
+      </h2>
+      <dl className="mt-3 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+        {rows.map(([term, meaning]) => (
+          <div key={term}>
+            <dt className="font-medium">{t(term)}</dt>
+            <dd className="text-muted-foreground">{t(meaning)}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
 /** /reputation — the signed-in person's own reputation, reviews received and reviews written. */
 export function ReputationPage() {
   const [params, setParams] = useSearchParams();
   const tab: Tab = params.get("tab") === "written" ? "written" : "about";
   const page = Math.max(1, Number(params.get("page")) || 1);
   return (
-    <TradePageFrame title="My reputation">
+    <TradePageFrame
+      title="Review & Reputation"
+      description="Your rating, buyer reviews, completed orders, verification and badges, from real Biponi transactions."
+    >
       <StatusChips
         label="Reviews"
         options={TABS}
@@ -72,6 +102,7 @@ export function ReputationPage() {
       ) : (
         <MyReviews page={page} onPage={(next) => setParams({ tab: "written", page: String(next) })} />
       )}
+      <HowItWorks />
     </TradePageFrame>
   );
 }

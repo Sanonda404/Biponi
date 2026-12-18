@@ -57,7 +57,7 @@ export function AgentReviewListingsPage() {
       <PageHeader
         eyebrow={t("District agent")}
         title={t("Review Listings")}
-        description={t("New crop posts from your district wait here. Buyers see them only after you approve them.")}
+        description={t("New product posts from your district wait here. Buyers see them only after you approve them.")}
         actions={
           <Button type="button" variant="outline" size="sm" onClick={queue.reload}>
             <RefreshCw aria-hidden />
@@ -68,13 +68,13 @@ export function AgentReviewListingsPage() {
 
       {all.length > 3 && (
         <label className="block max-w-sm">
-          <span className="sr-only">{t("Search by crop, farmer or place")}</span>
+          <span className="sr-only">{t("Search by product, farmer or place")}</span>
           <input
             type="search"
             value={search}
             maxLength={100}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={t("Search by crop, farmer or place")}
+            placeholder={t("Search by product, farmer or place")}
             className="h-10 w-full rounded-lg border bg-card px-3 text-sm pointer-coarse:h-11"
           />
         </label>
@@ -88,7 +88,7 @@ export function AgentReviewListingsPage() {
         <EmptyState
           icon={<BadgeCheck />}
           title={all.length ? "No posts match your search" : "Nothing is waiting for review"}
-          body={all.length ? undefined : "New crop posts from your district appear here."}
+          body={all.length ? undefined : "New product posts from your district appear here."}
         />
       ) : (
         <div className="space-y-4">

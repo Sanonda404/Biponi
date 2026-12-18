@@ -110,6 +110,7 @@ export type ApiErrorKind =
   | "forbidden"
   | "conflict"
   | "validation"
+  | "not_found"
   | "unavailable"
   | "server";
 

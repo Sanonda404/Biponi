@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowRight, BadgeCheck, CalendarDays, MapPin, PackageOpen, Sprout, Tag } from "lucide-react";
+import { ArrowRight, CalendarDays, MapPin, PackageOpen, Tag } from "lucide-react";
 import { useLanguage } from "../language-context";
 import { Button } from "../ui/button";
 import { ErrorNotice, ListingGridSkeleton, Notice } from "../buyer/ListingResults";
@@ -10,6 +10,7 @@ import type { Resource } from "../../hooks/use-api-resource";
 import { formatDate, formatTaka, listingPath, locationLabel, SORTS } from "../../lib/marketplace-query";
 import type { ListingCard, ListingPage, ListingSort } from "../../lib/marketplace-types";
 import { formatQuantity, perUnitLabel, unitOf } from "../../lib/units";
+import { SellerName } from "../verification/SellerBadge";
 
 /**
  * One marketplace listing near the selected area. Buyers get the marketplace's own
@@ -34,11 +35,7 @@ export function LocalListingCard({ listing, canBuy }: { listing: ListingCard; ca
         <div className="min-w-0">
           <h3 className="truncate font-display text-lg font-semibold">{primary}</h3>
           <p className="truncate text-sm text-muted-foreground">{secondary}</p>
-          <p className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-            <Sprout className="size-3.5 shrink-0" />
-            <span className="truncate">{listing.farmer.full_name}</span>
-            {listing.farmer.is_verified && <BadgeCheck className="size-3.5 shrink-0 text-primary" aria-label={t("Verified farmer")} />}
-          </p>
+          <SellerName seller={listing.farmer} compact className="mt-1" />
         </div>
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <p className="text-lg font-semibold text-primary">
@@ -115,12 +112,12 @@ export function LocalListings({
             {cropName} · {areaName} · {t("available to buy now")}
           </p>
         </div>
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex min-w-0 max-w-full items-center gap-2 text-sm">
           <span className="shrink-0 text-muted-foreground">{t("Sort by")}</span>
           <select
             value={sort}
             onChange={(event) => onSort(event.target.value as ListingSort)}
-            className="rounded-md border bg-background px-2.5 py-1.5 text-sm"
+            className="min-w-0 max-w-full flex-1 truncate rounded-md border bg-background px-2.5 py-1.5 text-sm"
           >
             {SORTS.map((s) => (
               <option key={s.value} value={s.value}>

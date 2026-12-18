@@ -52,7 +52,7 @@ export function DashboardStatsGrid({ summary }: DashboardStatsGridProps) {
           to="/orders"
         />
         <StatTile
-          label={t("Live crop posts")}
+          label={t("Live product posts")}
           value={summary.active_listings_count.toLocaleString(locale)}
           hint={`${stock} ${t("ready to sell")}`}
           icon={<Package />}
@@ -77,7 +77,7 @@ export function DashboardStatsGrid({ summary }: DashboardStatsGridProps) {
             hint: `${summary.unread_notifications_count.toLocaleString(locale)} ${t("new alerts")}`,
           },
           {
-            label: t("Crop left to sell"),
+            label: t("Left to sell"),
             value: stock || t("None"),
             icon: Scale,
             hint: t("Across your active posts"),

@@ -109,11 +109,11 @@ export function FarmerCropsPage() {
         <section className="space-y-4 rounded-lg border bg-card p-6 shadow-sm">
           <div>
             <h1 className="font-display text-2xl font-bold">
-              {t("My farm crops")}
+              {t("What I Produce")}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
               {t(
-                "Select the crops you produce so matching wholesale requests appear for you.",
+                "Select the products you produce (crops, fish, meat or eggs) so matching wholesale requests appear for you.",
               )}
             </p>
           </div>

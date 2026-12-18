@@ -23,6 +23,7 @@ function kindForStatus(status: number): ApiErrorKind {
   if (status === 403) return "forbidden";
   if (status === 409) return "conflict";
   if (status === 400 || status === 422) return "validation";
+  if (status === 404) return "not_found";
   if (status === 502 || status === 503 || status === 504) return "unavailable";
   return "server";
 }
@@ -36,8 +37,8 @@ const DEFAULT_MESSAGES: Record<ApiErrorKind, string> = {
   conflict:
     "Some of these details are already registered to another account.",
   validation: "Please check your details and try again.",
-  unavailable:
-    "Authentication service is temporarily unavailable. Please try again.",
+  not_found: "This item could not be found. It may have been removed or is no longer available.",
+  unavailable: "The Biponi server is temporarily unavailable. Please try again in a moment.",
   server: "Something went wrong. Please try again.",
 };
 

@@ -203,6 +203,8 @@ class _DescriptionIn(_In):
 
 
 _DB_ID = Field(default=None, gt=0, le=2_147_483_647)
+# At most a handful of short entries: the group's own keys are checked by the service.
+ProductDetailsIn = Annotated[dict[Annotated[str, Field(max_length=40)], str | None] | None, Field(max_length=8)]
 E_UNION_REQUIRED = "Choose a union for the selected upazila and district."
 
 
@@ -239,6 +241,9 @@ class ListingCreateIn(_ListingPlaceIn):
     harvest_date: date | None = None
     available_from: AwareDatetime | None = None
     expires_at: AwareDatetime | None = None
+    # migration 016: facts of a fish, meat or egg post; the keys allowed depend on the
+    # product's group and are checked against its catalogue category (src/core/products.py).
+    product_details: ProductDetailsIn = None
 
     @field_validator("selling_unit")
     @classmethod
@@ -276,6 +281,7 @@ class ListingUpdateIn(_ListingPlaceIn):
     harvest_date: date | None = None
     available_from: AwareDatetime | None = None
     expires_at: AwareDatetime | None = None
+    product_details: ProductDetailsIn = None  # null clears them
 
 
 # ---------------------------------------------------------------------------
@@ -294,6 +300,10 @@ class Party(_Out):
     # Milestone 7: counted reviews and active community badges (reputation, not identity).
     review_count: int = 0
     community_badges: list[Literal["trusted_farmer", "trusted_buyer", "reliable_driver"]] = Field(default_factory=list)
+    # migration 017: a farmer is an individual farmer or a registered farm; buyers and drivers: None
+    seller_type: Literal["individual", "farm"] | None = None
+    farm_name: str | None = None
+    farm_type: str | None = None
 
 
 class ListingRef(_Out):
@@ -527,6 +537,7 @@ class FarmerListing(_Out):
     reject_reason : str | None
     reviewed_at : datetime | None
     permissions: FarmerListingPermissions
+    product_details: dict[str, str] | None = None  # migration 016
 
 
 # ---------------------------------------------------------------------------

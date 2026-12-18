@@ -29,7 +29,9 @@ from src.models.models import (
     Upazila,
     User as UserModel,
     Division,
+    FarmerProfile,
 )
+from src.core.products import ProductGroup, categories_of
 from src.schemas.enums import CropCategory, ListingMediaMediaType, ListingStatus
 from src.services.geometry import geometry_position
 from src.services.reputation_brief import reputation_brief
@@ -70,6 +72,7 @@ class ListingFilters:
     page: int = 1
     page_size: int = DEFAULT_PAGE_SIZE
     crop_id: int | None = None
+    group: ProductGroup | None = None  # migration 016: crops, fish, meat or eggs
 
 
 def normalize_search(q: str | None) -> str | None:
@@ -82,6 +85,17 @@ def normalize_search(q: str | None) -> str | None:
         return None
     cleaned = " ".join(unicodedata.normalize("NFC", q).split())
     return cleaned or None
+
+
+def in_group(group: str, column: Any = None):
+    """Catalogue rows of a product group (migration 016). A product without a category is a
+    crop, as every product was before fish, meat and eggs joined the catalogue."""
+    column = Crop.category if column is None else column
+    members = column.in_([CropCategory(c) for c in categories_of(group)])
+    return or_(members, column.is_(None)) if group == "crops" else members
+
+
+_in_group = in_group
 
 
 def available_condition(model: Any = Listing):
@@ -172,6 +186,7 @@ _CARD_COLUMNS = (
     Listing.status,
     Listing.reject_reason,
     Listing.reviewed_at,
+    Listing.product_details,  # migration 016
     Crop.crop_id,
     Crop.name_en.label("crop_name_en"),
     Crop.name_bn.label("crop_name_bn"),
@@ -181,6 +196,10 @@ _CARD_COLUMNS = (
     UserModel.is_verified.label("farmer_verified"),
     UserModel.avg_rating.label("farmer_rating"),
     Listing.farmer_id.label("farmer_user_id"),  # Milestone 7: for the reputation brief; never returned
+    # migration 017: individual farmer or registered farm (same query, so no extra round trip)
+    FarmerProfile.seller_type.label("seller_type"),
+    FarmerProfile.farm_name.label("seller_farm_name"),
+    FarmerProfile.farm_type.label("seller_farm_type"),
     UnionModel.union_id,
     UnionModel.name_en.label("union_name_en"),
     UnionModel.name_bn.label("union_name_bn"),
@@ -198,6 +217,7 @@ def _with_joins(stmt: Select) -> Select:
         stmt.select_from(Listing)
         .join(Crop, Crop.crop_id == Listing.crop_id)
         .join(UserModel, UserModel.user_id == Listing.farmer_id)
+        .outerjoin(FarmerProfile, FarmerProfile.user_id == Listing.farmer_id)
         .outerjoin(UnionModel, UnionModel.union_id == Listing.union_id)
         .outerjoin(Upazila, Upazila.upazila_id == UnionModel.upazila_id)
         .outerjoin(District, District.district_id == Upazila.district_id)
@@ -212,6 +232,8 @@ def _with_filters(stmt: Select, filters: ListingFilters) -> Select:
         stmt = stmt.where(or_(Crop.name_en.ilike(pattern, escape="\\"), Crop.name_bn.ilike(pattern, escape="\\")))
     if filters.category is not None:
         stmt = stmt.where(Crop.category == filters.category)
+    if filters.group is not None:
+        stmt = stmt.where(_in_group(filters.group))
     if filters.crop_id is not None:
         stmt = stmt.where(Listing.crop_id == filters.crop_id)
 
@@ -293,12 +315,27 @@ def _card_fields(row: Any) -> dict[str, Any]:
         "created_at": row.created_at,
         "status": row.status,
         "location": _location(row),
+        "product_details": _details(row.product_details),
     }
+
+
+def _details(value: Any) -> dict[str, str] | None:
+    """Stored product details as plain strings (only what the API itself accepted is stored)."""
+    if not isinstance(value, dict) or not value:
+        return None
+    return {str(k): str(v) for k, v in value.items() if v is not None}
 
 
 # ---------------------------------------------------------------------------
 # public API
 # ---------------------------------------------------------------------------
+def _seller(row) -> dict:
+    """migration 017: individual farmer or registered farm (a farm shows its name and type)."""
+    if row.seller_type == "farm" and row.seller_farm_name:
+        return {"seller_type": "farm", "farm_name": row.seller_farm_name, "farm_type": row.seller_farm_type}
+    return {"seller_type": "individual", "farm_name": None, "farm_type": None}
+
+
 def search_listings(db: Session, filters: ListingFilters) -> ListingPage:
     total = db.scalar(_with_filters(_with_joins(select(func.count(Listing.listing_id))), filters)) or 0
     pages = math.ceil(total / filters.page_size) if total else 0
@@ -323,6 +360,7 @@ def search_listings(db: Session, filters: ListingFilters) -> ListingPage:
                 avg_rating=row.farmer_rating,
                 review_count=brief[row.farmer_user_id][0],
                 community_badges=brief[row.farmer_user_id][1],
+                **_seller(row),
             ),
             photo_url=_cover_photo(media.get(row.listing_id, [])),
             photos=media.get(row.listing_id, []),
@@ -382,6 +420,7 @@ def get_listing_detail(db: Session, listing_id: UUID) -> ListingDetail:
             avg_rating=row.farmer_rating,
             review_count=brief[0],
             community_badges=brief[1],
+            **_seller(row),
             member_since=row.farmer_since.date() if row.farmer_since else None,
             active_listings=row.farmer_active or 0,
         ),

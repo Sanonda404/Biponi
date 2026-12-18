@@ -11,9 +11,15 @@ from fastapi.testclient import TestClient
 
 from src.core.config import get_config
 from src.core.database import get_db
-from sqlalchemy.exc import IntegrityError, ProgrammingError
+from sqlalchemy.exc import IntegrityError, OperationalError, ProgrammingError
 
-from src.core.errors import DATABASE_OUTDATED, SERVER_ERROR, missing_schema_object
+from src.core.errors import (
+    DATABASE_OUTDATED,
+    DATABASE_UNAVAILABLE,
+    SERVER_ERROR,
+    database_unreachable,
+    missing_schema_object,
+)
 from src.main import app
 from tests.conftest import bearer
 
@@ -84,3 +90,38 @@ def test_only_missing_objects_count_as_an_outdated_schema():
     assert missing_schema_object(wrapped(ProgrammingError, "42883")) is None  # often a query bug
     assert missing_schema_object(wrapped(IntegrityError, "23505")) is None  # duplicates are 409s
     assert missing_schema_object(RuntimeError("boom")) is None
+
+
+def _database_down():
+    # What the first query raises when PostgreSQL refuses the connection (no SQLSTATE).
+    raise OperationalError("SELECT 1", {}, _PgError("", "connection refused"))
+    yield  # pragma: no cover
+
+
+def test_an_unreachable_database_is_a_temporary_503(fake_verifier, caplog):
+    origin = get_config().CORS_ORIGINS[0]
+    app.dependency_overrides[get_db] = _database_down
+    try:
+        client = TestClient(app, raise_server_exceptions=False)
+        response = client.get("/api/trade/summary", headers={**bearer("buyer-token"), "Origin": origin})
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+    assert response.status_code == 503
+    assert response.headers.get("access-control-allow-origin") == origin
+    assert response.json() == {"detail": DATABASE_UNAVAILABLE, "code": "DATABASE_UNAVAILABLE"}
+    assert "refused" not in response.text
+    assert "Database unavailable" in caplog.text
+
+
+def test_only_connection_failures_count_as_an_unreachable_database():
+    def wrapped(cls, state):
+        return cls("SQL", {}, _PgError(state, "x"))
+
+    assert database_unreachable(wrapped(OperationalError, "08006"))  # connection failure
+    assert database_unreachable(wrapped(OperationalError, "53300"))  # too many connections
+    assert database_unreachable(wrapped(OperationalError, "57P01"))  # server shutting down
+    assert database_unreachable(wrapped(OperationalError, ""))  # never connected
+    assert not database_unreachable(wrapped(OperationalError, "57014"))  # a cancelled (slow) query
+    assert not database_unreachable(wrapped(ProgrammingError, "42703"))
+    assert not database_unreachable(wrapped(IntegrityError, "23505"))
+    assert not database_unreachable(RuntimeError("boom"))

@@ -31,7 +31,7 @@ export function ListingCardSkeleton() {
 export function ListingGridSkeleton({ count = 8 }: { count?: number }) {
   const { t } = useLanguage();
   return (
-    <div role="status" aria-busy="true" aria-label={t("Loading crops…")} className={GRID}>
+    <div role="status" aria-busy="true" aria-label={t("Loading products…")} className={GRID}>
       {Array.from({ length: count }, (_, i) => (
         <ListingCardSkeleton key={i} />
       ))}
@@ -69,7 +69,7 @@ export function Notice({
 export function ErrorNotice({
   error,
   onRetry,
-  title = "Could not load crops",
+  title = "Could not load products",
 }: {
   error: Error;
   onRetry: () => void;
@@ -120,7 +120,7 @@ export function ListingResults({
       return (
         <Notice
           icon={<SearchX className="size-10" />}
-          title={t("No crops match your search")}
+          title={t("No products match your search")}
           action={<Button variant="outline" onClick={onClearFilters}>{t("Clear search and filters")}</Button>}
         >
           {t("Try another crop name, a different category or a wider area.")}
@@ -128,7 +128,7 @@ export function ListingResults({
       );
     }
     return (
-      <Notice icon={<PackageOpen className="size-10" />} title={t("No crops are listed yet")}>
+      <Notice icon={<PackageOpen className="size-10" />} title={t("No products are listed yet")}>
         {t("When farmers post their harvests, they will appear here. Please check back soon.")}
       </Notice>
     );

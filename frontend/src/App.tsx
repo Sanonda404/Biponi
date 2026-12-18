@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { Routes, Route, Link, Navigate } from "react-router-dom";
 import { LanguageProvider } from "./components/language-context";
+import { AccountLanguageSync } from "./components/guard/AccountLanguageSync";
 import { ThemedToaster, ThemeProvider } from "./components/theme-provider";
 import { PageLoading } from "./components/intelligence/PageLoading";
 import {
@@ -73,6 +74,19 @@ const BkashReturnPage = lazy(() =>
 );
 const PaymentsPage = lazy(() =>
   import("./pages/PaymentsPage").then((m) => ({ default: m.PaymentsPage })),
+);
+const SuppliesFinancePage = lazy(() =>
+  import("./pages/SuppliesFinancePage").then((m) => ({ default: m.SuppliesFinancePage })),
+);
+// Migration 017: individual farmers and registered farms, verified by their district agent.
+const MyVerificationPage = lazy(() =>
+  import("./pages/MyVerificationPage").then((m) => ({ default: m.MyVerificationPage })),
+);
+const VerificationQueuePage = lazy(() =>
+  import("./pages/verification/VerificationQueuePage").then((m) => ({ default: m.VerificationQueuePage })),
+);
+const VerificationReviewPage = lazy(() =>
+  import("./pages/verification/VerificationReviewPage").then((m) => ({ default: m.VerificationReviewPage })),
 );
 const WalletPage = lazy(() =>
   import("./pages/WalletPage").then((m) => ({ default: m.WalletPage })),
@@ -168,6 +182,8 @@ export default function App() {
   return (
     <ThemeProvider>
       <LanguageProvider>
+        {/* The signed-in account's language wins at every sign-in; header switches are saved to it. */}
+        <AccountLanguageSync />
         <ViewModeProvider>
           <ThemedToaster />
           <Routes>
@@ -184,20 +200,26 @@ export default function App() {
               <Route element={<AppLayout />}>
                 <Route path="/agent" element={<AgentDashboardPage />} />
                 <Route path="/agent/farmers" element={<AgentFarmersPage />} />
+                <Route
+                  path="/agent/verifications"
+                  element={
+                    <Suspense fallback={<PageLoading />}>
+                      <VerificationQueuePage scope="agent" />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/agent/verifications/:userId"
+                  element={
+                    <Suspense fallback={<PageLoading />}>
+                      <VerificationReviewPage scope="agent" />
+                    </Suspense>
+                  }
+                />
                 <Route path="/agent/listings" element={<AgentReviewListingsPage />} />
                 <Route path="/agent/messages" element={<AgentMessagesPage />} />
                 <Route path="/agent/activity" element={<AgentActivityPage />} />
               </Route>
-            </Route>
-            {/* District Agent portal (uses its own AgentNavbar) */}
-            <Route element={<AgentOnly />}>
-              <Route path="/agent" element={<AgentDashboardPage />} />
-              <Route path="/agent/farmers" element={<AgentFarmersPage />} />
-              <Route
-                path="/agent/listings"
-                element={<AgentReviewListingsPage />}
-              />
-              <Route path="/agent/messages" element={<AgentMessagesPage />} />
               {/* No catch-all here: it would outrank the not-found page below for everyone.
                   Signed-in agents who open a marketplace page are sent to /agent by MarketplaceAccess. */}
             </Route>
@@ -359,6 +381,28 @@ export default function App() {
                   path="/help"
                   element={<FarmerHelpPage></FarmerHelpPage>}
                 />
+                {/* A farmer's own verification: status, details, documents, change to a farm */}
+                <Route
+                  path="/verification"
+                  element={
+                    <FarmersOnly>
+                      <Suspense fallback={<PageLoading />}>
+                        <MyVerificationPage />
+                      </Suspense>
+                    </FarmersOnly>
+                  }
+                />
+                {/* Partner services (BRAC): links to their official pages, farmers only */}
+                <Route
+                  path="/supplies-finance"
+                  element={
+                    <FarmersOnly>
+                      <Suspense fallback={<PageLoading />}>
+                        <SuppliesFinancePage />
+                      </Suspense>
+                    </FarmersOnly>
+                  }
+                />
                 <Route
                   path="/crop-reco"
                   element={
@@ -397,6 +441,22 @@ export default function App() {
                   element={
                     <Suspense fallback={<PageLoading />}>
                       <AdminDashboardPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/admin/verifications"
+                  element={
+                    <Suspense fallback={<PageLoading />}>
+                      <VerificationQueuePage scope="admin" />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/admin/verifications/:userId"
+                  element={
+                    <Suspense fallback={<PageLoading />}>
+                      <VerificationReviewPage scope="admin" />
                     </Suspense>
                   }
                 />

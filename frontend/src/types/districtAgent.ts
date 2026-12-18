@@ -125,6 +125,8 @@ export interface PendingListingItem {
   /** Cover photo (first photo; never a video). */
   photo_url?: string | null;
   /** Every photo and video attached to the post, in order. */
+  /** migration 016: how a fish, meat or egg product is kept, sourced or packed. */
+  product_details?: Record<string, string> | null;
   photos?: ListingPhoto[];
 }
 

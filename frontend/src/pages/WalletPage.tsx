@@ -6,6 +6,8 @@ import { Link, useSearchParams } from "react-router-dom";
 import { ArrowDownToLine, Banknote, Clock, Hourglass, Landmark, Loader2, PiggyBank, Wallet as WalletIcon } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "../components/language-context";
+import { useAuth } from "../hooks/use-auth";
+import { MyBakiContent } from "./BakiPage";
 import { TradePageFrame } from "../components/trade/TradePageFrame";
 import { ActionError } from "../components/trade/TradeBits";
 import { EmptyState, ErrorState, SkeletonRows } from "../components/kit/States";
@@ -31,11 +33,23 @@ import {
 } from "../lib/payment-format";
 import type { PayoutAccount, PayoutAccountType, Wallet } from "../lib/payment-types";
 
-type Tab = "history" | "withdrawals" | "cod" | "account";
-const TABS: readonly Tab[] = ["history", "withdrawals", "cod", "account"];
+type Tab = "history" | "withdrawals" | "cod" | "baki" | "account";
+// Farmers also see what buyers still owe them (baki); drivers have no baki.
+const FARMER_TABS: readonly Tab[] = ["history", "withdrawals", "cod", "baki", "account"];
+const DRIVER_TABS: readonly Tab[] = ["history", "withdrawals", "cod", "account"];
+const TAB_LABELS: Record<Tab, string> = {
+  history: "Transaction history",
+  withdrawals: "Withdrawals",
+  cod: "Cash on delivery",
+  baki: "Outstanding payments (Baki)",
+  account: "Payment methods",
+};
 
 export function WalletPage() {
   const { t } = useLanguage();
+  const { state: auth } = useAuth();
+  const isFarmer = auth.status === "authenticated" && auth.user.role === "farmer";
+  const TABS = isFarmer ? FARMER_TABS : DRIVER_TABS;
   const wallet = useLiveResource("wallet", (signal) => walletApi.wallet(signal), { pollMs: 60_000 });
   const [params, setParams] = useSearchParams();
   const tab = (TABS as readonly string[]).includes(params.get("tab") ?? "") ? (params.get("tab") as Tab) : "history";
@@ -59,9 +73,15 @@ export function WalletPage() {
   } else top = <Overview wallet={wallet.state.data} onChanged={changed} onAccount={() => setParams({ tab: "account" })} />;
 
   return (
-    <TradePageFrame title="Wallet" description="Your earnings from Biponi orders and deliveries, and your withdrawals.">
+    <TradePageFrame
+      title="My Wallet"
+      description={isFarmer
+        ? "Your earnings, withdrawals, cash on delivery and what buyers still owe you, in one place."
+        : "Your earnings from Biponi orders and deliveries, and your withdrawals."}
+    >
       <div className="space-y-6">
         {top}
+        {wallet.state.status === "success" && <MoneyStates farmer={isFarmer} />}
         {wallet.state.status === "success" && (
           <div>
             <UnderlineTabs
@@ -69,23 +89,45 @@ export function WalletPage() {
               idPrefix="wallet"
               value={tab}
               onChange={(next) => setParams({ tab: next }, { replace: true })}
-              items={[
-                { value: "history", label: t("History") },
-                { value: "withdrawals", label: t("Withdrawals") },
-                { value: "cod", label: t("Cash on delivery") },
-                { value: "account", label: t("bKash number") },
-              ]}
+              items={TABS.map((value) => ({ value, label: t(TAB_LABELS[value]) }))}
             />
             <TabPanel idPrefix="wallet" value={tab} className="pt-4">
               {tab === "history" && <History key={version} />}
               {tab === "withdrawals" && <Withdrawals key={version} onChanged={changed} />}
               {tab === "cod" && <CodList key={version} />}
+              {tab === "baki" && isFarmer && <MyBakiContent key={version} />}
               {tab === "account" && <AccountForm key={version} onChanged={changed} />}
             </TabPanel>
           </div>
         )}
       </div>
     </TradePageFrame>
+  );
+}
+
+/** What each figure means: money owed to the farmer, money held for Biponi, money waiting and
+ * money free to withdraw are different things and are never added into one balance. */
+function MoneyStates({ farmer }: { farmer: boolean }) {
+  const { t } = useLanguage();
+  const rows: [string, string][] = [
+    ["Available to withdraw", "Yours now: you can send it to your bKash number."],
+    ["Pending", "Earned on orders that are not settled yet; it becomes available after settlement."],
+    ["On hold", "Part of a withdrawal that Biponi is sending to you."],
+    ["Cash to hand over", "Cash on delivery you collected for Biponi. It is not your earnings until it is settled."],
+  ];
+  if (farmer) rows.push(["Outstanding payments (Baki)", "What buyers still owe you under the payment terms you agreed. It is not in your wallet until they pay."]);
+  return (
+    <details className="group rounded-xl border bg-card px-4 py-3 text-sm">
+      <summary className="cursor-pointer select-none font-semibold text-foreground">{t("What these amounts mean")}</summary>
+      <dl className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2">
+        {rows.map(([term, meaning]) => (
+          <div key={term}>
+            <dt className="font-medium">{t(term)}</dt>
+            <dd className="text-muted-foreground">{t(meaning)}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
   );
 }
 

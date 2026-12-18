@@ -252,6 +252,10 @@ def verify_farmer(
         )
 
     farmer.is_verified = True
+    # migration 017: the same approval as the Verification Management screen (status + history)
+    from src.services.verification_services import sync_agent_verified
+
+    sync_agent_verified(db, agent, farmer, None)
     db.commit()
     db.refresh(farmer)
     return _build_farmer_summary(farmer, upazila, district, union)
@@ -311,7 +315,7 @@ def _review_listings(
         stmt = stmt.limit(limit)
 
     rows = db.execute(stmt).all()
-    from src.services.listing_services import _cover_photo, _media_for  # shared with buyers
+    from src.services.listing_services import _cover_photo, _details, _media_for  # shared with buyers
     media = _media_for(db, [row.Listing.listing_id for row in rows])
     return [
         PendingListingResponse(
@@ -344,6 +348,7 @@ def _review_listings(
             district_has_active_agent=bool(row.covered) if row.district_id is not None else False,
             crop_category=_status_text(row.Crop.category) if row.Crop.category is not None else None,
             harvest_date=row.Listing.harvest_date,
+            product_details=_details(row.Listing.product_details),
             available_from=row.Listing.available_from,
             expires_at=row.Listing.expires_at,
             reject_reason=row.Listing.reject_reason,

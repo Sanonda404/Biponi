@@ -362,8 +362,10 @@ test("wallet, payments and finance are in each role's menu without changing the 
   assert.ok(links("buyer").includes("/payments"));
   assert.ok(links("admin").includes("/admin/finance"));
   assert.ok(!links("buyer").includes("/wallet"));
-  assert.deepEqual(nav.navFor("farmer")!.bottom, ["home", "sell", "orders", "crops"]);
-  assert.equal(nav.activeItemId(nav.navFor("farmer")!, "/wallet", ""), "home");
+  // Part 6: the farmer's My Wallet is its own section, and on the phone's bottom bar.
+  assert.deepEqual(nav.navFor("farmer")!.bottom, ["home", "sell", "orders", "wallet"]);
+  assert.equal(nav.activeItemId(nav.navFor("farmer")!, "/wallet", ""), "wallet");
+  assert.equal(nav.activeItemId(nav.navFor("farmer")!, "/wallet", "?tab=baki"), "wallet");
   assert.equal(nav.activeItemId(nav.navFor("driver")!, "/wallet", ""), "earnings");
   assert.equal(nav.activeItemId(nav.navFor("buyer")!, "/payments", ""), "orders");
   assert.equal(nav.activeItemId(nav.navFor("admin")!, "/admin/finance", "?tab=payouts"), "finance");

@@ -113,12 +113,12 @@ test("the farmer summary is read from the owner-only endpoint", () => {
 test("buyers get the marketplace listing page; farmers get their listing summary", () => {
   const buyer = renderListingPage("buyer");
   assert.match(buyer, /Back to marketplace/);
-  assert.doesNotMatch(buyer, /My crop post details|Back to my crop posts/);
+  assert.doesNotMatch(buyer, /My product post details|Back to my products/);
 
-  // origin/main renamed the farmer's page "My crop post details" (it was "Listing summary").
+  // The farmer's own post page ("My crop post details" until the product-wide wording).
   const farmer = renderListingPage("farmer");
-  assert.match(farmer, /My crop post details/);
-  assert.match(farmer, /href="\/listings"[^>]*>[\s\S]*?Back to my crop posts/);
+  assert.match(farmer, /My product post details/);
+  assert.match(farmer, /href="\/listings"[^>]*>[\s\S]*?Back to my products/);
   assert.doesNotMatch(farmer, /Back to marketplace/);
 });
 

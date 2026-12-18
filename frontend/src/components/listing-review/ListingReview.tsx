@@ -3,6 +3,8 @@
 // reviewer needs (all fields, every photo and video) before approving or rejecting it. The data
 // comes from the server, which only returns posts the reviewer may see; the decision is
 // authorised again by the backend.
+import { ProductDetailsList } from "../listing/ProductDetails";
+import { DATE_LABELS, groupOfCategory } from "../../lib/product-groups";
 import { useEffect, useState } from "react";
 import {
   BadgeCheck,
@@ -123,7 +125,7 @@ export function PendingListingReviewCard({
 }) {
   const { t, language } = useLanguage();
   const unit = unitOf({ selling_unit: item.selling_unit as SellingUnit });
-  const crop = reviewCropName(item, language) ?? t("Crop");
+  const crop = reviewCropName(item, language) ?? t("Product");
   const place = reviewPlace(item, language);
   const counts = mediaCounts(item);
 
@@ -235,7 +237,7 @@ export function ListingReviewPanel({
     if (item) setShown(item);
   }, [item]);
   const row = item ?? shown;
-  const crop = row ? reviewCropName(row, language) ?? t("Crop") : t("Crop");
+  const crop = row ? reviewCropName(row, language) ?? t("Product") : t("Product");
 
   return (
     <DetailPanel open={open && !!row} onClose={onClose} title={crop} description={row?.farmer_name}>
@@ -285,7 +287,7 @@ function ReviewDetailBody({
       {/* Videos added to the post after it was created (the same media buyers will see). */}
       <PostMediaSection kind="listing" postId={row.listing_id} title="Videos" hideWhenEmpty />
 
-      <Section title="Crop and price">
+      <Section title="Product and price">
         <dl className="grid grid-cols-2 gap-3 rounded-xl border bg-card p-3 sm:grid-cols-3">
           <Fact label="Quantity">{t(formatQuantity(row.quantity_kg, unit))}</Fact>
           <Fact label="Available">{t(formatQuantity(row.available_qty_kg, unit))}</Fact>
@@ -293,13 +295,23 @@ function ReviewDetailBody({
             ৳{String(row.asking_price_per_kg)} {t(perUnitLabel(unit))}
           </Fact>
           <Fact label="Category">{row.crop_category ? t(row.crop_category) : "—"}</Fact>
-          <Fact label="Harvest date">{formatDay(row.harvest_date, language)}</Fact>
+          <Fact label={DATE_LABELS[groupOfCategory(row.crop_category)]}>{formatDay(row.harvest_date, language)}</Fact>
           <Fact label="Available from">{formatDay(row.available_from, language)}</Fact>
           <Fact label="Posted">{formatWhen(row.created_at, language)}</Fact>
           <Fact label="Expires">{formatWhen(row.expires_at, language)}</Fact>
           {row.reviewed_at && <Fact label="Reviewed">{formatWhen(row.reviewed_at, language)}</Fact>}
         </dl>
       </Section>
+
+      {row.product_details && (
+        <Section title="Product details">
+          <ProductDetailsList
+            group={groupOfCategory(row.crop_category)}
+            details={row.product_details}
+            className="rounded-xl border bg-card p-3"
+          />
+        </Section>
+      )}
 
       {row.description && (
         <Section title="Description">

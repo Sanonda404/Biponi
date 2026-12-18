@@ -74,7 +74,7 @@ export function AdminListingReviewPage() {
       <PageHeader
         eyebrow={t("Admin")}
         title={t("Listings")}
-        description={t("New crop posts wait here until a district agent or an admin approves them. Buyers cannot see them before that.")}
+        description={t("New product posts wait here until a district agent or an admin approves them. Buyers cannot see them before that.")}
         actions={
           <Button type="button" variant="outline" size="sm" onClick={queue.reload}>
             <RefreshCw aria-hidden />
@@ -121,7 +121,7 @@ export function AdminListingReviewPage() {
           body={
             scope === "uncovered" && all.length > 0
               ? t("Every waiting post is in a district with an agent.")
-              : t("New crop posts appear here.")
+              : t("New product posts appear here.")
           }
         />
       ) : (
