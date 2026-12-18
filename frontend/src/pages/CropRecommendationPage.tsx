@@ -12,7 +12,27 @@ const months = Array.from({ length: 12 }, (_, i) => i + 1);
 const sel =
   "h-12 w-full rounded-xl border border-input bg-background px-3.5 text-base text-foreground transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50";
 
-export default function CropRecommendationPage() {
+export type CropRecommendationInitial = {
+  district?: string;
+  upazila?: string;
+  month?: number;
+  bigha?: string;
+  spend?: string;
+  price?: string;
+  date?: string;
+};
+
+type CropRecommendationPageProps = {
+  /** Values the voice assistant collected. Seeds the same inputs a farmer would fill in. */
+  initial?: CropRecommendationInitial;
+  /** Inside the assistant popup: drop the page header and outer padding. */
+  embedded?: boolean;
+};
+
+export default function CropRecommendationPage({
+  initial,
+  embedded = false,
+}: CropRecommendationPageProps = {}) {
   const { language } = useLanguage();
   const T = (en: string, bn: string) => (language === "bn" ? bn : en);
   const loc = language === "bn" ? "bn-BD" : "en";
@@ -34,13 +54,18 @@ export default function CropRecommendationPage() {
     refetch: refetchPrices,
   } = usePriceForecastData();
 
-  const [district, setDistrict] = useState("");
-  const [upa, setUpa] = useState("");
-  const [pick, setPick] = useState(0);
+    const [district, setDistrict] = useState(initial?.district ?? "");
+  const [upa, setUpa] = useState(initial?.upazila ?? "");
+  const [pick, setPick] = useState(initial?.month ?? 0);
   const [page, setPage] = useState(0);
   const [crop, setCrop] = useState("");
-  const [f, setF] = useState({ bigha: "", spend: "", price: "", date: "" });
-
+  const [f, setF] = useState({
+    bigha: initial?.bigha ?? "",
+    spend: initial?.spend ?? "",
+    price: initial?.price ?? "",
+    date: initial?.date ?? "",
+  });
+  
   const month = pick || new Date().getMonth() + 1;
   const upas = (data?.upazilas ?? []).filter((u) => u.district === district);
   const u = upas.find((x) => x.name_en === upa);
@@ -128,8 +153,14 @@ export default function CropRecommendationPage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:px-6 lg:py-8">
-      <header className="space-y-1">
+      <div
+      className={
+        embedded
+          ? "space-y-5"
+          : "mx-auto max-w-4xl space-y-6 px-4 py-6 sm:px-6 lg:py-8"
+      }
+    >
+      <header className={cn("space-y-1", embedded && "hidden")}>
         <h1 className="flex items-center gap-2.5 font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
             <Sprout className="size-6" aria-hidden />
