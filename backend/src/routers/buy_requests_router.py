@@ -17,6 +17,7 @@ from src.schemas.buy_requests import (
     BuyRequestUpdate,
     FarmerCropCreate,
     FarmerCropOut,
+    BestBids
 )
 from src.services.buy_requests_services import (
     add_my_crop,
@@ -34,6 +35,8 @@ from src.services.buy_requests_services import (
     update_bid,
     update_buy_request,
 )
+
+from src.services.optimize_bids import get_optimized_bid
 
 router = APIRouter(prefix="/api/buy-requests", tags=["buy-requests"])
 
@@ -178,3 +181,14 @@ def post_bid_decision(
     db: Session = Depends(get_db),
 ) -> BidOut:
     return decide_bid(bid_id, payload, current_user, db)
+
+@router.post("/buy_requests/{request_id}/best", response_model=BestBids)
+def get_best_bids(
+    request_id: UUID,
+    alpha : float = 0.6,
+    include_new_farmers : bool = False,
+    cutoff_rating : float = 0,
+    current_user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> BestBids:
+    return get_optimized_bid(request_id, current_user, db, alpha, include_new_farmers, cutoff_rating)

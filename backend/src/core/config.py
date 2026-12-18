@@ -182,6 +182,10 @@ class Config:
         if self.PAYMENT_RETURN_BASE_URL is None and self.BKASH_MODE == "sandbox":
             self.PAYMENT_RETURN_BASE_URL = next(
                 (o for o in self.CORS_ORIGINS if o.startswith(("https://", "http://localhost", "http://127.0.0.1"))), None)
+        
+        self.OPEN_SOURCE_ROUTER_KEY = _env("OPEN_SOURCE_ROUTER_KEY")
+        if not self.OPEN_SOURCE_ROUTER_KEY:
+            raise ValueError("open source router key not found")
 
     def get_database_url(self) -> str:
         return self.DATABASE_URL

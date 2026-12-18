@@ -190,7 +190,25 @@ class BidOut(BaseModel):
     created_at: datetime
     updated_at: datetime
 
+class ChosenBidOut(BidOut):
+    """A bid plus what we decided to take from it and what it costs."""
+    chosen_qty_kg: Decimal                 # kg we take from this farmer (<= offered_qty_kg)
+    farmer_rating: Optional[Decimal] = None  # None = new farmer
+    distance_km: Decimal                   # union centre -> delivery union centre
+    distance_is_estimate: bool = False     # True if Google failed and the default was used
+    goods_cost: Decimal                    # chosen_qty_kg x price_per_kg
+    delivery_cost: Decimal                 # estimated transport + pickup stop fee
+    line_total: Decimal                    # goods_cost + delivery_cost
+    landed_cost_per_kg: Decimal            # line_total / chosen_qty_kg
+
+
 class BestBids(BaseModel):
-    fulfilled : Decimal
-    remaining : Decimal
-    choosen_bids : list[BidOut]
+    fulfilled: Decimal                     # kg covered by the chosen bids
+    remaining: Decimal                     # kg of the request still unfilled after this selection
+    choosen_bids: list[ChosenBidOut]       # (name kept as in your schema)
+    needed_qty_kg: Decimal = Decimal("0")  # quantity_kg - filled_qty_kg before this selection
+    goods_cost: Decimal = Decimal("0")
+    delivery_cost: Decimal = Decimal("0")
+    total_cost: Decimal = Decimal("0")
+    avg_cost_per_kg: Optional[Decimal] = None
+    notes: list[str] = []
