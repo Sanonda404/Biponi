@@ -75,6 +75,35 @@ def list_listings(
     )
     return search_listings(db, filters)
 
+@router.get("/listings/public", response_model=ListingPage)
+def list_public_listings(
+    q: Annotated[str | None, Query(max_length=MAX_SEARCH_LENGTH, description="Crop name, English or Bangla")] = None,
+    category: CropCategory | None = None,
+    division_id: PositiveId = None,
+    district_id: PositiveId = None,
+    upazila_id: PositiveId = None,
+    union_id: PositiveId = None,
+    near_scope: NearScope | None = None,
+    sort: ListingSort = ListingSort.NEWEST,
+    page: Annotated[int, Query(ge=1, le=10_000)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
+    db: Session = Depends(get_db),
+) -> ListingPage:
+    """Available listings (active, stock left, not expired), newest first by default."""
+    filters = ListingFilters(
+        q=normalize_search(q),
+        category=category,
+        division_id=division_id,
+        district_id=district_id,
+        upazila_id=upazila_id,
+        union_id=union_id,
+        near_scope=near_scope,
+        sort=sort,
+        page=page,
+        page_size=page_size,
+    )
+    return search_listings(db, filters)
+
 
 @router.get("/listings/{listing_id}", response_model=ListingDetail)
 def read_listing(

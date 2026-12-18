@@ -66,7 +66,9 @@ type VoiceExtractResponse = VoiceListingData;
 type FarmerOperation =
   | "best_crop"
   | "price_forecast"
-  | "create_listing";
+  | "create_listing"
+  | "negotiation_reply"
+  | "bid_on_request";
 
 type FarmerAssistantIntentResponse = {
   operation: FarmerOperation | null;
@@ -156,6 +158,7 @@ const [pendingOperation, setPendingOperation] = useState<FarmerOperation | null>
 const [intentBusy, setIntentBusy] = useState(false);
 
 const intentAbortRef = useRef<AbortController | null>(null);
+    const intentTranscriptRef = useRef("");
   const [operationUtterance, setOperationUtterance] = useState<{
   id: number;
   text: string;
@@ -778,11 +781,19 @@ function handleListingReady(data: ListingHandoff, crops: Crop[]) {
       result.operation
     ) {
       setPendingOperation(result.operation);
+            if (intentTranscriptRef.current) {
+        setOperationUtterance({
+          id: Date.now(),
+          text: intentTranscriptRef.current,
+        });
+            }
+      
       setStage("intent-confirmed");
     } else if (
       result.decision === "confirm" &&
       result.operation
     ) {
+      intentTranscriptRef.current = recognizedText; 
       setPendingOperation(result.operation);
       setStage("menu");
     } else if (result.decision === "rejected") {

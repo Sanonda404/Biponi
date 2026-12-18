@@ -1,8 +1,15 @@
 import type { CropRecommendations } from "../hooks/use-crop-recommendations";
+import type { BuyRequestItem } from "../types/buyRequests";
 import type { Crop } from "../types/farmer";
 import { cropNames } from "./price-forcast";
+import type { Thread } from "./trade-types";
 
-export type Operation = "best_crop" | "price_forecast" | "create_listing";
+export type Operation =
+  | "best_crop"
+  | "price_forecast"
+  | "create_listing"
+  | "negotiation_reply"
+  | "bid_on_request";
 export type Lang = "en" | "bn";
 export type Choice = { value: string; names: string[] };
 export type Collected = Record<string, string>;
@@ -16,6 +23,8 @@ export type FieldDef = {
   question: Record<Lang, string>;
   choices?: Choice[];
   allowZero?: boolean;
+  /** Fields sharing an anyOf tag are required as a group: at least one must be filled. */
+  anyOf?: string;
 };
 
 export type Issue = {
@@ -33,6 +42,10 @@ export type CollectContext = {
   recs: CropRecommendations | null;
   priceCrops: string[];
   listingCrops: Crop[];
+  /** The farmer's open discussions with buyers. */
+  threads: Thread[];
+  /** Open buyer posts for the chosen crop that are in the farmer's area. */
+  requests: BuyRequestItem[];
 };
 
 const monthEn = [
@@ -77,10 +90,13 @@ export function matchChoice(raw: string, choices: Choice[]): Check {
   const n = norm(raw);
   if (!n) return { ok: false, reason: "none", options: [] };
 
-  const exact = choices.find(
+  const exacts = choices.filter(
     (c) => norm(c.value) === n || c.names.some((name) => norm(name) === n),
   );
-  if (exact) return { ok: true, value: exact.value };
+  if (exacts.length === 1) return { ok: true, value: exacts[0]!.value };
+  if (exacts.length > 1) {
+    return { ok: false, reason: "close", options: exacts.slice(0, 4).map(displayName) };
+  }
 
   const scored = choices
     .map((c) => {
@@ -253,6 +269,150 @@ export function buildFields(
     ];
   }
 
+  if (op === "negotiation_reply") {
+    const open = ctx.threads.filter((t) => t.my_role === "farmer");
+    return [
+      {
+        key: "thread",
+        kind: "choice",
+        required: true,
+        label: { en: "Discussion with", bn: "আলোচনা" },
+        description:
+          "Which buyer discussion the farmer means. Match the buyer or company name, or the crop of the discussion. If two discussions fit, mark it ambiguous.",
+        question: {
+          en: "Which buyer's discussion do you want to open?",
+          bn: "কোন ক্রেতার সাথে আলোচনা খুলব?",
+        },
+        choices: open.map((t) => {
+          const label = `${t.counterparty.full_name} (${t.listing.crop.name_en})`;
+          return {
+            value: t.thread_id,
+            names: [
+              label,
+              t.counterparty.full_name,
+              t.listing.crop.name_en,
+              t.listing.crop.name_bn,
+            ],
+          };
+        }),
+      },
+      {
+        key: "price",
+        kind: "number",
+        required: false,
+        anyOf: "action",
+        label: { en: "New price (Tk/kg)", bn: "নতুন দাম (টাকা/কেজি)" },
+        description:
+          "The exact price per kg in Taka the farmer wants from the buyer. If the farmer contradicts ('25 not 15') use the price he wants. If he only says 'more than X' or 'at least X' without an exact price, mark it ambiguous.",
+        question: {
+          en: "What do you want to tell them? Give a new price, or a message.",
+          bn: "তাদের কী বলতে চান? নতুন দাম, নাকি কোনো বার্তা?",
+        },
+      },
+      {
+        key: "raise_by",
+        kind: "number",
+        required: false,
+        anyOf: "action",
+        label: { en: "Raise by (Tk/kg)", bn: "বাড়াতে চান (টাকা/কেজি)" },
+        description:
+          "How many Taka per kg MORE than the buyer's current offer the farmer asks for, for example 'give plus 10' or '10 more'. Use this only for an increase, never for an exact price.",
+        question: { en: "", bn: "" },
+      },
+      {
+        key: "message",
+        kind: "text",
+        required: false,
+        anyOf: "action",
+        label: { en: "Message", bn: "বার্তা" },
+        description:
+          "Text the farmer wants to send to the buyer in the chat, only if he asks to tell or say something. Write it as a short polite message in the farmer's language. Do not repeat a price that is already in the price field.",
+        question: { en: "", bn: "" },
+      },
+      {
+        key: "quantity",
+        kind: "number",
+        required: false,
+        label: { en: "Quantity (kg)", bn: "পরিমাণ (কেজি)" },
+        description:
+          "Optional. Quantity in kg for the new offer, only if the farmer states it. Otherwise the buyer's quantity is kept.",
+        question: { en: "", bn: "" },
+      },
+    ];
+  }
+
+  if (op === "bid_on_request") {
+    const cands = candidateRequests(ctx.requests, collected);
+    return [
+      {
+        key: "crop",
+        kind: "choice",
+        required: true,
+        label: { en: "Crop", bn: "ফসল" },
+        description: "The crop the farmer wants to find buyers for.",
+        question: {
+          en: "Which crop should I look for buyers of?",
+          bn: "কোন ফসলের ক্রেতা খুঁজব?",
+        },
+        choices: ctx.listingCrops.map((c) => ({
+          value: String(c.crop_id),
+          names: [c.name_en, c.name_bn],
+        })),
+      },
+      {
+        key: "supply_kg",
+        kind: "number",
+        required: false,
+        label: { en: "Can supply (kg)", bn: "সরবরাহ করতে পারবেন (কেজি)" },
+        description:
+          "Optional. The most kg the farmer can supply. Only buyer posts asking this much or less are considered.",
+        question: { en: "", bn: "" },
+      },
+      {
+        key: "price",
+        kind: "number",
+        required: true,
+        label: { en: "Your price (Tk/kg)", bn: "আপনার দাম (টাকা/কেজি)" },
+        description: "The price per kg in Taka the farmer offers to the buyer.",
+        question: {
+          en: "What price per kg will you offer, in Taka?",
+          bn: "প্রতি কেজি কত টাকা দাম দেবেন?",
+        },
+      },
+      {
+        key: "request",
+        kind: "choice",
+        required: true,
+        label: { en: "Buyer", bn: "ক্রেতা" },
+        description:
+          "Which buyer post the farmer wants to offer to. Match the buyer or company name.",
+        question: {
+          en: "Which buyer do you want to offer to?",
+          bn: "কোন ক্রেতাকে অফার দেবেন?",
+        },
+        choices: cands.map((r) => {
+          const label = requestLabel(r);
+          return {
+            value: r.request_id,
+            names: [`${label} · ${Number(r.remaining_qty_kg)} kg`, label],
+          };
+        }),
+      },
+      {
+        key: "ready_by",
+        kind: "date",
+        required: true,
+        label: { en: "Ready by", bn: "প্রস্তুত থাকবে" },
+        description:
+          "The date the crop will be ready for pickup. Convert words like tomorrow or Friday using today's date.",
+        question: {
+          en: "By which date will the crop be ready?",
+          bn: "কোন তারিখের মধ্যে ফসল প্রস্তুত থাকবে?",
+        },
+      },
+    ];
+  }
+
   return [
     {
       key: "crop",
@@ -325,6 +485,11 @@ export function nextQuestion(def: FieldDef, lang: Lang, issue?: Issue) {
       ? `${said} খুঁজে পাইনি। ${base}`
       : `I couldn't find ${said || "that"}. ${base}`;
   }
+  if (issue.options.length === 0) {
+    return lang === "bn"
+      ? "দয়া করে সঠিক সংখ্যাটি বলুন।"
+      : "Please tell me the exact number.";
+  }
   const list = issue.options.join(lang === "bn" ? " নাকি " : " or ");
   return lang === "bn"
     ? `আপনি কি ${list} বলতে চেয়েছেন?`
@@ -335,4 +500,95 @@ export function displayValue(def: FieldDef, value: string) {
   if (def.kind !== "choice" || !def.choices) return value;
   const c = def.choices.find((x) => x.value === value);
   return c ? displayName(c) : value;
+}
+
+export const requestLabel = (r: BuyRequestItem) =>
+  r.buyer_company || r.buyer_name || "Buyer";
+
+/** Open buyer posts the farmer could bid on, given what he has said so far. */
+export function candidateRequests(
+  requests: BuyRequestItem[],
+  collected: Collected,
+): BuyRequestItem[] {
+  const supply = Number(collected.supply_kg);
+  const price = Number(collected.price);
+  return requests.filter((r) => {
+    if (r.status !== "open") return false;
+    if (collected.crop && String(r.crop_id) !== collected.crop) return false;
+    const remaining = Number(r.remaining_qty_kg);
+    if (!(remaining > 0)) return false;
+    if (collected.supply_kg && remaining > supply) return false;
+    if (collected.price) {
+      const low = Number(r.price_low ?? 0) || 0;
+      if (price < low || price > Number(r.price_high)) return false;
+    }
+    return true;
+  });
+}
+
+/** When exactly one buyer post fits, pick it, so the farmer is not asked. */
+export function autoFill(
+  op: Operation,
+  ctx: CollectContext,
+  collected: Collected,
+): Collected {
+  if (op !== "bid_on_request" || collected.request) return collected;
+  if (!collected.crop || !collected.price) return collected;
+  const cands = candidateRequests(ctx.requests, collected);
+  return cands.length === 1
+    ? { ...collected, request: cands[0]!.request_id }
+    : collected;
+}
+
+/** The first missing required field. A group (anyOf) counts as filled when any member is. */
+export function findMissing(defs: FieldDef[], collected: Collected) {
+  for (const d of defs) {
+    if (d.anyOf) {
+      const group = defs.filter((x) => x.anyOf === d.anyOf);
+      if (group.some((x) => x.key in collected)) continue;
+      return group[0]!;
+    }
+    if (d.required && !(d.key in collected)) return d;
+  }
+  return undefined;
+}
+
+/** The issue to show for a field, looking at every member of its group. */
+export function issueFor(
+  def: FieldDef,
+  defs: FieldDef[],
+  issues: Record<string, Issue>,
+) {
+  if (!def.anyOf) return issues[def.key];
+  const member = defs.find((x) => x.anyOf === def.anyOf && issues[x.key]);
+  return member ? issues[member.key] : undefined;
+}
+
+/** Why no buyer post fits, in the farmer's words. */
+export function explainNoMatch(
+  requests: BuyRequestItem[],
+  collected: Collected,
+  lang: Lang,
+): string {
+  const open = requests.filter((r) => r.status === "open");
+  if (open.length === 0) {
+    return lang === "bn"
+      ? "এই ফসলের জন্য আপনার এলাকায় এখন কোনো ক্রেতার পোস্ট খোলা নেই।"
+      : "No buyer is asking for this crop in your area right now.";
+  }
+  const supply = Number(collected.supply_kg);
+  const fitsQty = collected.supply_kg
+    ? open.filter((r) => Number(r.remaining_qty_kg) <= supply)
+    : open;
+  if (fitsQty.length === 0) {
+    const smallest = Math.min(...open.map((r) => Number(r.remaining_qty_kg)));
+    return lang === "bn"
+      ? `ক্রেতারা কমপক্ষে ${smallest} কেজি চান, যা আপনার ${supply} কেজির বেশি। বেশি পরিমাণ বলুন।`
+      : `Buyers want at least ${smallest} kg, which is more than your ${supply} kg. Tell me a bigger amount.`;
+  }
+  const low = Math.min(...fitsQty.map((r) => Number(r.price_low ?? 0) || 0));
+  const high = Math.max(...fitsQty.map((r) => Number(r.price_high)));
+  return lang === "bn"
+    ? `ক্রেতারা প্রতি কেজি ${low} থেকে ${high} টাকার মধ্যে দাম চান। আপনার ${collected.price} টাকা এর বাইরে। অন্য দাম বলুন।`
+    : `Buyers pay between ${low} and ${high} Tk/kg. Your ${collected.price} Tk is outside that. Tell me another price.`;
 }

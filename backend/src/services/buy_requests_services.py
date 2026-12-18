@@ -312,6 +312,18 @@ def list_buy_requests(
 
     return [_serialize_request(db, r) for r in rows]
 
+def list_public_buy_requests(
+    db: Session,
+    crop_id: Optional[int] = None,
+) -> list[BuyRequestOut]:
+    stmt = select(BuyRequest)
+    if crop_id is not None:
+        stmt = stmt.where(BuyRequest.crop_id == crop_id)
+    stmt.where(BuyRequest.status == "open")
+
+    rows = db.scalars(stmt.order_by(BuyRequest.created_at.desc())).all()
+    return [_serialize_request(db, r) for r in rows]
+
 
 def get_buy_request_detail(request_id: UUID, current_user: User, db: Session) -> BuyRequestDetailOut:
     req = db.get(BuyRequest, request_id)
@@ -581,3 +593,18 @@ def decide_bid(bid_id: UUID, payload: BidDecision, current_user: User, db: Sessi
         db.rollback()
         _raise_db_error(err)
         raise
+
+def get_optimized_bid(request_id : UUID, current_user: User, db: Session, alpha : float = 0.6, include_new_farmers : bool = True, cutoff_rating : float = 0):
+    req = db.get(BuyRequest, request_id)
+    if not req:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Buy request not found.")
+
+    if req.buyer_id != current_user.user_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only author can view")
+
+    rows = db.scalars(
+        select(Bid)
+        .where(Bid.request_id == request_id)
+    ).all()
+    
+    # 

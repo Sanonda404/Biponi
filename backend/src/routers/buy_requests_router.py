@@ -26,6 +26,7 @@ from src.services.buy_requests_services import (
     get_bid_detail,
     get_buy_request_detail,
     list_bids_for_request,
+    list_public_buy_requests,
     list_buy_requests,
     list_my_bids,
     list_my_crops,
@@ -75,6 +76,12 @@ def post_buy_request(
 ) -> BuyRequestOut:
     return create_buy_request(payload, current_user, db)
 
+@router.get("/public", response_model=list[BuyRequestOut])
+def get_public_buy_requests(
+    crop_id: Optional[int] = Query(default=None),
+    db: Session = Depends(get_db),
+) -> list[BuyRequestOut]:
+    return list_public_buy_requests(db, crop_id)
 
 @router.get("", response_model=list[BuyRequestOut])
 def get_buy_requests(

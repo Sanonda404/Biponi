@@ -127,14 +127,14 @@ class UnionItem(PlaceItem):
 
 
 @router.get("/divisions", response_model=list[PlaceItem])
-def get_divisions(response: Response, _identity: Identity, db: Session = Depends(get_db)) -> list[PlaceItem]:
+def get_divisions(response: Response, db: Session = Depends(get_db)) -> list[PlaceItem]:
     rows = db.execute(select(Division.division_id, Division.name_en, Division.name_bn).order_by(Division.name_en)).all()
     response.headers["Cache-Control"] = "private, max-age=3600"
     return [PlaceItem(id=r.division_id, en=r.name_en, bn=r.name_bn) for r in rows]
 
 
 @router.get("/districts", response_model=list[DistrictItem])
-def get_districts(response: Response, division_id: RequiredId, _identity: Identity,
+def get_districts(response: Response, division_id: RequiredId,
                   db: Session = Depends(get_db)) -> list[DistrictItem]:
     rows = db.execute(
         select(District.district_id, District.division_id, District.name_en, District.name_bn)
@@ -145,7 +145,7 @@ def get_districts(response: Response, division_id: RequiredId, _identity: Identi
 
 
 @router.get("/upazilas", response_model=list[UpazilaItem])
-def get_upazilas(response: Response, district_id: RequiredId, _identity: Identity,
+def get_upazilas(response: Response, district_id: RequiredId,
                  db: Session = Depends(get_db)) -> list[UpazilaItem]:
     rows = db.execute(
         select(Upazila.upazila_id, Upazila.district_id, Upazila.name_en, Upazila.name_bn)
@@ -156,7 +156,7 @@ def get_upazilas(response: Response, district_id: RequiredId, _identity: Identit
 
 
 @router.get("/unions", response_model=list[UnionItem])
-def get_unions(response: Response, upazila_id: RequiredId, _identity: Identity,
+def get_unions(response: Response, upazila_id: RequiredId,
                db: Session = Depends(get_db)) -> list[UnionItem]:
     rows = db.execute(
         select(Union.union_id, Union.upazila_id, Union.name_en, Union.name_bn)

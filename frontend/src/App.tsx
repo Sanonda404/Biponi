@@ -13,6 +13,7 @@ import {
   TradeAccess,
   TransportAccess,
 } from "./components/guard/auth-guards";
+import { Outlet } from "react-router-dom";
 import { MarketplacePage } from "./pages/MarketPlacePage";
 import { LoginPage } from "./pages/LoginPage";
 import { RegisterPage } from "./pages/RegisterPage";
@@ -52,6 +53,8 @@ import { AgentMessagesPage } from "./pages/agent/AgentMessagesPage";
 import { AgentReviewListingsPage } from "./pages/agent/AgentReviewListingPage";
 import { AgentActivityPage } from "./pages/agent/AgentActivityPage";
 import { FarmerHelpPage } from "./pages/FarmerHelpPage";
+import { GuestMarketHub } from "./pages/GuestMarketHub";
+import { useAuth } from "./hooks/use-auth";
 
 // Milestone 7: the moderation dashboard is only for moderators; load it on demand.
 const AdminReviewsPage = lazy(() =>
@@ -96,27 +99,39 @@ const AdminListingReviewPage = lazy(() =>
 );
 // Migration 012: the admin workspace (dashboard, people, moderation, orders, audit).
 const AdminDashboardPage = lazy(() =>
-  import("./pages/AdminDashboardPage").then((m) => ({ default: m.AdminDashboardPage })),
+  import("./pages/AdminDashboardPage").then((m) => ({
+    default: m.AdminDashboardPage,
+  })),
 );
 const AdminUsersPage = lazy(() =>
   import("./pages/AdminUsersPage").then((m) => ({ default: m.AdminUsersPage })),
 );
 const AdminDriversPage = lazy(() =>
-  import("./pages/AdminDriversPage").then((m) => ({ default: m.AdminDriversPage })),
+  import("./pages/AdminDriversPage").then((m) => ({
+    default: m.AdminDriversPage,
+  })),
 );
 const AdminAgentsPage = lazy(() =>
-  import("./pages/AdminAgentsPage").then((m) => ({ default: m.AdminAgentsPage })),
+  import("./pages/AdminAgentsPage").then((m) => ({
+    default: m.AdminAgentsPage,
+  })),
 );
 const AdminOrdersPage = lazy(() =>
-  import("./pages/AdminOrdersPage").then((m) => ({ default: m.AdminOrdersPage })),
+  import("./pages/AdminOrdersPage").then((m) => ({
+    default: m.AdminOrdersPage,
+  })),
 );
 const AdminDisputesPage = lazy(() =>
-  import("./pages/AdminDisputesPage").then((m) => ({ default: m.AdminDisputesPage })),
+  import("./pages/AdminDisputesPage").then((m) => ({
+    default: m.AdminDisputesPage,
+  })),
 );
 const AdminAuditPage = lazy(() =>
   import("./pages/AdminAuditPage").then((m) => ({ default: m.AdminAuditPage })),
 );
-const BakiPage = lazy(() => import("./pages/BakiPage").then((m) => ({ default: m.BakiPage })));
+const BakiPage = lazy(() =>
+  import("./pages/BakiPage").then((m) => ({ default: m.BakiPage })),
+);
 const AdminBakiPage = lazy(() =>
   import("./pages/BakiPage").then((m) => ({ default: m.AdminBakiPage })),
 );
@@ -151,6 +166,18 @@ function NotFoundPage() {
   );
 }
 
+function HomeRoute() {
+  const { state } = useAuth();
+
+  if (state.status == "loading") return <PageLoading />;
+
+  // Signed-out visitor: show GuestMarketHub
+  if (state.status == "unauthenticated") return <GuestMarketHub />;
+
+  // Signed-in marketplace user: show MarketplacePage inside AppLayout
+  return <Outlet />;
+}
+
 export default function App() {
   return (
     <ThemeProvider>
@@ -160,9 +187,12 @@ export default function App() {
         <ViewModeProvider>
           <ThemedToaster />
           <Routes>
-            {/* Signed-out visitors only */}
-            <Route element={<GuestOnly />}>
-              <Route path="/login" element={<LoginPage />} />
+            <Route path="/" element={<HomeRoute />}>
+              <Route element={<MarketplaceAccess />}>
+                <Route element={<AppLayout />}>
+                  <Route index element={<MarketplacePage />} />
+                </Route>
+              </Route>
             </Route>
 
             {/* District Agent workspace: the same app shell as every other role (agent menu) */}
@@ -203,7 +233,6 @@ export default function App() {
             <Route element={<MarketplaceAccess />}>
               {/* Farmer AI services */}
               <Route element={<AppLayout />}>
-                <Route path="/" element={<MarketplacePage />} />
                 {/* Milestone 6: real data replaces the demo crop map; old links land on the new page */}
                 <Route
                   path="/agricultural-intelligence"
@@ -336,10 +365,22 @@ export default function App() {
                 ></Route>
                 {/* Older links (in-page buttons, DashboardNavbar defaults) still use these paths:
                     send them to the pages that exist instead of a missing page. */}
-                <Route path="/buy-requests/eligible" element={<Navigate to="/buy-demands/eligible" replace />} />
-                <Route path="/buy-requests/eligibles" element={<Navigate to="/buy-demands/eligible" replace />} />
-                <Route path="/farmer-crops" element={<Navigate to="/crops" replace />} />
-                <Route path="/help" element={<FarmerHelpPage></FarmerHelpPage>} />
+                <Route
+                  path="/buy-requests/eligible"
+                  element={<Navigate to="/buy-demands/eligible" replace />}
+                />
+                <Route
+                  path="/buy-requests/eligibles"
+                  element={<Navigate to="/buy-demands/eligible" replace />}
+                />
+                <Route
+                  path="/farmer-crops"
+                  element={<Navigate to="/crops" replace />}
+                />
+                <Route
+                  path="/help"
+                  element={<FarmerHelpPage></FarmerHelpPage>}
+                />
                 {/* A farmer's own verification: status, details, documents, change to a farm */}
                 <Route
                   path="/verification"
@@ -502,6 +543,11 @@ export default function App() {
               </Route>
             </Route>
             <Route path="*" element={<NotFoundPage />} />
+
+            {/* Signed-out visitors only */}
+            <Route element={<GuestOnly />}>
+              <Route path="/login" element={<LoginPage />} />
+            </Route>
           </Routes>
         </ViewModeProvider>
       </LanguageProvider>

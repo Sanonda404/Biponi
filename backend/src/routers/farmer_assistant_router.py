@@ -16,6 +16,8 @@ FarmerOperation = Literal[
     "best_crop",
     "price_forecast",
     "create_listing",
+    "negotiation_reply",
+    "bid_on_request",
 ]
 
 IntentDecision = Literal[
@@ -85,7 +87,16 @@ You can select ONLY one of these operations:
 3. create_listing:
    Farmer wants to create a crop selling listing.
 
-Never invent a fourth operation.
+4. negotiation_reply:
+   Farmer wants to open a chat or discussion with a buyer or
+   company (for example PRAN) and reply: give a new price,
+   ask for more money, or send a message.
+
+5. bid_on_request:
+   Farmer wants to look at buyers' posts (what buyers want to
+   buy) and offer his crop and price to a buyer.
+
+Never invent a sixth operation.
 Do not execute any operation.
 Do not collect crop, location, quantity, price, or date
 details in this phase.
@@ -206,8 +217,7 @@ class FarmerAssistantCollectIn(BaseModel):
     collected: dict[str, str] = Field(default_factory=dict)
     question: str | None = Field(default=None, max_length=400)
     transcript: str = Field(min_length=1, max_length=2000)
-
-
+    today: str | None = Field(default=None, max_length=10)
 class CollectUpdate(BaseModel):
     key: str
     value: str
@@ -260,6 +270,8 @@ You extract information from a Bangladeshi farmer's speech for the
 Biponi agricultural app. The farmer speaks Bengali, English or mixed.
 
 Operation: {body.operation}
+Today's date (Bangladesh): {body.today or "unknown"}
+
 
 Fields you may fill:
 {json.dumps(spec, ensure_ascii=False)}
@@ -284,6 +296,11 @@ Rules:
   spoken numbers). Do not include units.
 - For kind "date", return YYYY-MM-DD, or leave it out if the year,
   month or day is not clear.
+  - If the farmer contradicts himself, such as "25 taka, not 15", return
+  the value he wants (25), not the one he rejects.
+- Amounts such as "more than 12" or "at least 20" are not exact. Put the
+  field in ambiguous with empty options instead of guessing.
+  
 - A bare answer such as a single number or name belongs to the field
   that the last question asked about.
 - If a unit or value is unsupported by the field (for example a unit
