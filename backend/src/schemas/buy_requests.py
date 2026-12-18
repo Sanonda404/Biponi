@@ -189,3 +189,8 @@ class BidOut(BaseModel):
     status: str
     created_at: datetime
     updated_at: datetime
+
+class BestBids(BaseModel):
+    fulfilled : Decimal
+    remaining : Decimal
+    choosen_bids : list[BidOut]

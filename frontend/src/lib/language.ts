@@ -10,6 +10,7 @@ import uiPairsJson from "./translations-ui.json";
 import paymentPairsJson from "./translations-payments.json";
 import buyRequestPairsJson from "./tarnslations-buy-requests.json";
 import agentPairsJson from "./translations-agent.json"
+import publicPairsJson from "./translations-public.json"
 // Migration 012: admin workspace, payment terms (advance / baki), disputes, tracking.
 import adminPairsJson from "./translations-admin.json";
 
@@ -23,6 +24,7 @@ const uiPairs = uiPairsJson as [string, string][];
 const paymentPairs = paymentPairsJson as [string, string][];
 const buyRequestPairs = buyRequestPairsJson as [string, string][];
 const agentPairs = agentPairsJson as [string, string][];
+const publicPairs = publicPairsJson as [string, string][];
 const adminPairs = adminPairsJson as [string, string][];
 
 const pairs: [string, string][] = [
@@ -37,6 +39,7 @@ const pairs: [string, string][] = [
   ...buyRequestPairs,
   ...agentPairs,
   ...adminPairs,
+  ...publicPairs
 ];
 const entries: [string, string][] = pairs.map(p => [p[0] ?? '', p[1] ?? '']);
 for (const place of [...geography.districts, ...geography.upazilas]) entries.push([place.name, place.bn]);
