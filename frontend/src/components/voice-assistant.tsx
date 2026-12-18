@@ -20,7 +20,10 @@ import farmerChatIcon from "../assets/farmer-chat-icon.png.asset.json";
 import { api } from "../api/api";
 import { farmerApi } from "../api/farmer_api";
 import type { Crop } from "../types/farmer";
-
+import {
+  AssistantOperation,
+  type ListingHandoff,
+} from "./assistant/AssistantOperation";
 
 type VoiceResultEvent = {
   results: {
@@ -153,6 +156,11 @@ const [pendingOperation, setPendingOperation] = useState<FarmerOperation | null>
 const [intentBusy, setIntentBusy] = useState(false);
 
 const intentAbortRef = useRef<AbortController | null>(null);
+  const [operationUtterance, setOperationUtterance] = useState<{
+  id: number;
+  text: string;
+} | null>(null);
+const [wide, setWide] = useState(false);
   
 const options =
   role === "farmer" ? [] : voiceMenus[role];
@@ -290,6 +298,8 @@ const photoInputRef = useRef<HTMLInputElement>(null);
 
 setIntentBusy(false);
 setPendingOperation(null);
+    setOperationUtterance(null);
+setWide(false);
 
     setStage("menu");
     setSelected(null);
@@ -710,7 +720,23 @@ async function publishVoiceListing() {
       }
 
  
-async function handleFarmerIntent(recognizedText: string) {
+// Crop listing: the assistant has collected and validated the details, so
+// hand them to the existing listing steps (photo, confirm, publish).
+function handleListingReady(data: ListingHandoff, crops: Crop[]) {
+  setCropOptions(crops);
+  setListingData(data);
+  setError("");
+  setStage("listing-photo");
+
+  const prompt =
+    language === "bn"
+      ? "চাইলে ফসলের একটি ছবি যোগ করতে পারেন। ছবি দেওয়া বাধ্যতামূলক নয়।"
+      : "You can add a photo of the crop if you like. It is optional.";
+
+  setMessage(prompt);
+  speak(prompt);
+}
+  async function handleFarmerIntent(recognizedText: string) {
   if (intentBusy) return;
 
   const controller = new AbortController();
@@ -743,9 +769,10 @@ async function handleFarmerIntent(recognizedText: string) {
 
     const result = response.data;
 
-    setMessage(result.reply);
-    speak(result.reply);
-
+        if (result.decision !== "confirmed") {
+      setMessage(result.reply);
+      speak(result.reply);
+        }
     if (
       result.decision === "confirmed" &&
       result.operation
@@ -801,6 +828,10 @@ async function handleFarmerIntent(recognizedText: string) {
     // Menu choices are made exclusively by clicking buttons.
     // Farmer operation selection is handled by Gemini.
 if (role === "farmer") {
+    if (stage === "intent-confirmed" && pendingOperation) {
+    setOperationUtterance({ id: Date.now(), text: clean });
+    return;
+    }
   void handleFarmerIntent(clean);
   return;
 }
@@ -954,7 +985,11 @@ if (stage === "menu") {
 
   return (
     <section
-      className="assistant-panel fixed inset-x-3 bottom-3 z-50 mx-auto flex max-h-[90vh] max-w-md flex-col overflow-hidden rounded-xl border bg-card shadow-2xl sm:inset-x-auto sm:bottom-5 sm:right-5 sm:w-96"
+               className={`assistant-panel fixed inset-x-3 bottom-3 z-50 mx-auto flex max-h-[90vh] flex-col overflow-hidden rounded-xl border bg-card shadow-2xl sm:inset-x-auto sm:bottom-5 sm:right-5 ${
+        wide
+          ? "max-w-md sm:max-w-none sm:w-[min(56rem,calc(100vw_-_2.5rem))]"
+          : "max-w-md sm:w-96"
+      }`}
       aria-label={t("সহচরী বার্তালাপ")}
     >
       <header className="flex items-center gap-3 border-b bg-secondary/50 p-4">
@@ -1014,27 +1049,31 @@ if (stage === "menu") {
           </div>
         )}
 
-        {stage === "intent-confirmed" && (
-  <div className="space-y-3">
-    <div className="rounded-lg border bg-secondary/50 p-3 text-sm">
-      {language === "bn"
-        ? "আপনার পছন্দের কাজটি নিশ্চিত হয়েছে। পরবর্তী ধাপে আমরা এই কাজের জন্য প্রয়োজনীয় তথ্য সংগ্রহ করব।"
-        : "Your requested operation has been confirmed. In the next phase, we will collect the information needed to complete it."}
-    </div>
+               {stage === "intent-confirmed" && pendingOperation && (
+          <div className="space-y-3">
+            <AssistantOperation
+              key={pendingOperation}
+              operation={pendingOperation}
+              utterance={operationUtterance}
+              onMessage={(text) => {
+                setMessage(text);
+                speak(text);
+              }}
+              onWide={setWide}
+              onListingReady={handleListingReady}
+            />
 
-    <Button
-      className="w-full"
-      variant="outline"
-      onClick={() => reset(true)}
-    >
-      {language === "bn"
-        ? "আবার কথা বলুন"
-        : "Start a new request"}
-    </Button>
-  </div>
-)}
-
-        
+            <Button
+              className="w-full"
+              variant="outline"
+              onClick={() => reset(true)}
+            >
+              {language === "bn"
+                ? "আবার কথা বলুন"
+                : "Start a new request"}
+            </Button>
+          </div>
+        )} 
 
         {stage === "listing-record" && (
   <div className="space-y-3">
@@ -1402,8 +1441,7 @@ if (stage === "menu") {
           disabled={
   !voiceSupported ||
   intentBusy ||
-  stage === "done" ||
-  stage === "intent-confirmed"
+  stage === "done"
           }
         >
           {listening ? <Square /> : <Mic />}
