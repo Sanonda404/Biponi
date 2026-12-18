@@ -188,6 +188,7 @@ export default function App() {
                 <Route path="/agent/messages" element={<AgentMessagesPage />} />
                 <Route path="/agent/activity" element={<AgentActivityPage />} />
               </Route>
+            </Route>
             {/* District Agent portal (uses its own AgentNavbar) */}
             <Route element={<AgentOnly />}>
               <Route path="/agent" element={<AgentDashboardPage />} />
