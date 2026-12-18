@@ -44,6 +44,10 @@ export interface Party {
   review_count?: number;
   /** Community reputation badges earned from reviews, never identity verification. */
   community_badges?: CommunityBadgeType[];
+  /** Migration 017: an individual farmer or a registered farm (with its name and type). */
+  seller_type?: "individual" | "farm" | null;
+  farm_name?: string | null;
+  farm_type?: string | null;
 }
 
 export type CommunityBadgeType = "trusted_farmer" | "trusted_buyer" | "reliable_driver";
@@ -260,6 +264,8 @@ export interface FarmerListing {
   photos: ListingPhoto[];
   counts: { open_threads: number; pending_offers: number; outstanding_samples: number; confirmed_orders: number };
   /** Set when an agent rejects the listing (migration 011); null otherwise. */
+  /** migration 016: how a fish, meat or egg product is kept, sourced or packed. */
+  product_details?: Record<string, string> | null;
   reject_reason: string | null;
   /** When an agent (or an admin) approved or rejected it; null while it waits or if it never needed review. */
   reviewed_at: string | null;

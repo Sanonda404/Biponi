@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import type * as LeafletNamespace from "leaflet";
+import { followContainerSize } from "../lib/map-resize";
 import "leaflet/dist/leaflet.css";
 
 export type SatPoint = {
@@ -96,6 +97,7 @@ export function SatelliteMap({
         .addTo(m);
 
       map.current = m;
+      followContainerSize(m);
       layer.current = leaflet.layerGroup().addTo(m);
       draw();
     });

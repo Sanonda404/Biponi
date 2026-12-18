@@ -39,6 +39,10 @@ export const fixtureFarmer: Party = {
   avg_rating: "4.50",
   review_count: 6,
   community_badges: ["trusted_farmer"],
+  // Migration 017: an individual farmer (a registered farm would carry its farm name and type).
+  seller_type: "individual",
+  farm_name: null,
+  farm_type: null,
 };
 export const fixtureBuyer: Party = {
   full_name: "Dhaka Fresh Mart",
@@ -46,6 +50,9 @@ export const fixtureBuyer: Party = {
   avg_rating: null,
   review_count: 0,
   community_badges: [],
+  seller_type: null, // not a seller
+  farm_name: null,
+  farm_type: null,
 };
 
 export const fixtureBuyerOffer: Offer = {
@@ -324,6 +331,7 @@ export const fixtureFarmerListing: FarmerListing = {
   collection_point_id: null,
   selling_unit: "kg",
   description: "হিমাগারে রাখা বড় আকারের আলু। Large potatoes from cold storage, sorted and bagged.",
+  product_details: null, // crops have none (migration 016: fish, meat and egg facts)
   quantity_kg: "2000.00",
   available_qty_kg: "1500.00",
   committed_qty_kg: "500.00",

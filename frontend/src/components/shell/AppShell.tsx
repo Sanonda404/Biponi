@@ -13,6 +13,7 @@ import {
   Loader2,
   LogOut,
   Menu,
+  MessageCircle,
   Monitor,
   Moon,
   PanelLeftClose,
@@ -34,11 +35,13 @@ import { tradeApi } from "../../lib/trade-api";
 import { adminApi } from "../../lib/admin-api";
 import { districtAgentApi } from "../../api/districtAgentApi";
 import { badgeCount } from "../../lib/trade-format";
+import { unreadLabel } from "../../lib/chat-format";
 import { THEME_CHOICES, type ThemeChoice } from "../../lib/theme";
 import {
   activeItem,
   agentAttention,
   bottomItems,
+  needsMenuSheet,
   matchesRoute,
   menuBadge,
   navFor,
@@ -122,6 +125,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const market = useOptionalMarket();
   const [collapsed, setCollapsed] = useState(readCollapsed);
+  // Sidebar by width: desktop (1024px+) a full menu that can collapse; tablets (768-1023px) the
+  // compact icon rail (labels as tooltips); phones a drawer plus the bottom tab bar.
+  const desktop = useMediaQuery(DESKTOP_QUERY);
   const [createOpen, setCreateOpen] = useState(false);
   const listeners = useRef(new Set<ListingCreatedListener>());
 
@@ -152,6 +158,17 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const runAction = nav?.action ? () => setCreateOpen(true) : undefined;
 
+  // Chat (farmers and buyers: negotiation messages; district agents: farmers' help requests),
+  // opened from the menu's "Messages" entry. The unread count comes from the polls above.
+  const [chatOpen, setChatOpen] = useState(false);
+  const chatUnread = trades
+    ? summary.state.status === "success" ? summary.state.data.unread_messages : null
+    : nav?.role === "agent" && agentOverview.state.status === "success" ? agentOverview.state.data.help_open : null;
+  const chat: ChatEntry | null =
+    trades || nav?.role === "agent"
+      ? { badge: unreadLabel(chatUnread), open: chatOpen, toggle: () => setChatOpen((value) => !value), help: !trades }
+      : null;
+
   return (
     <ShellContext.Provider value={shell}>
       <a
@@ -160,15 +177,16 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         {t("Skip to content")}
       </a>
-      <div className="min-h-dvh bg-background lg:flex">
+      <div className="min-h-dvh bg-background md:flex">
         {nav && (
           <Sidebar
             nav={nav}
             active={active}
-            collapsed={collapsed}
+            collapsed={collapsed || !desktop}
             onToggle={toggleCollapsed}
             badgeFor={badgeFor}
             onAction={runAction}
+            chat={chat}
           />
         )}
         <div className="flex min-w-0 flex-1 flex-col">
@@ -176,10 +194,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             nav={nav}
             currentSection={currentSection}
             onAction={runAction}
-            menu={nav && nav.bottom.length === 0 ? <MobileMenu nav={nav} active={active} badgeFor={badgeFor} /> : null}
+            chat={chat}
+            menu={nav && needsMenuSheet(nav) ? <MobileMenu nav={nav} active={active} badgeFor={badgeFor} chat={chat} /> : null}
           />
           {market?.demoMode && <DemoBar />}
-          <main id="main" tabIndex={-1} className="flex-1 pb-20 focus:outline-none lg:pb-0">
+          <main id="main" tabIndex={-1} className="flex-1 pb-20 focus:outline-none md:pb-0">
             <PageTransition>{children}</PageTransition>
           </main>
           <footer className="hidden border-t lg:block">
@@ -196,18 +215,23 @@ export function AppShell({ children }: { children: ReactNode }) {
         <BottomNav nav={nav} active={active} badgeFor={badgeFor} />
       )}
 
-      {/* Floating chat: negotiation messages (farmers, buyers) or help requests (agents). */}
+      {/* Chat panel: negotiation messages (farmers, buyers) or help requests (agents), opened
+          from the menu's Messages entry; full screen on phones, a right-hand panel above. */}
       {trades ? (
         <FloatingChat
           mode="trade"
-          unread={summary.state.status === "success" ? summary.state.data.unread_messages : null}
+          unread={chatUnread}
           onSeen={summary.refresh}
+          open={chatOpen}
+          onOpenChange={setChatOpen}
         />
       ) : nav?.role === "agent" ? (
         <FloatingChat
           mode="help"
-          unread={agentOverview.state.status === "success" ? agentOverview.state.data.help_open : null}
+          unread={chatUnread}
           onSeen={agentOverview.refresh}
+          open={chatOpen}
+          onOpenChange={setChatOpen}
         />
       ) : null}
 
@@ -242,7 +266,17 @@ function Brand({ compact = false, className }: { compact?: boolean; className?: 
   );
 }
 
-function CountBadge({ value, active = false, className }: { value: string; active?: boolean; className?: string }) {
+function CountBadge({
+  value,
+  active = false,
+  className,
+  srLabel = "waiting",
+}: {
+  value: string;
+  active?: boolean;
+  className?: string;
+  srLabel?: string;
+}) {
   const { t } = useLanguage();
   return (
     <span
@@ -255,12 +289,69 @@ function CountBadge({ value, active = false, className }: { value: string; activ
       )}
     >
       {t(value)}
-      <span className="sr-only"> {t("waiting")}</span>
+      <span className="sr-only"> {t(srLabel)}</span>
     </span>
   );
 }
 
 type BadgeFor = (item: NavItem) => string | null;
+
+/** The menu's chat entry: unread count, and whether the panel is open. */
+interface ChatEntry {
+  badge: string | null;
+  open: boolean;
+  toggle: () => void;
+  /** District agents: the entry opens farmers' help requests. */
+  help: boolean;
+}
+
+const chatLabel = "Messages";
+const chatUnreadLabel = (chat: ChatEntry) => (chat.help ? "open help requests" : "unread messages");
+
+/** "Messages" in the sidebar and the menu sheet. Collapsed: the icon, a small count and a tooltip. */
+function ChatNavButton({
+  chat,
+  collapsed = false,
+  onNavigate,
+}: {
+  chat: ChatEntry;
+  collapsed?: boolean;
+  onNavigate?: () => void;
+}) {
+  const { t } = useLanguage();
+  const name = t(chatLabel);
+  const tip = chat.badge ? `${name}: ${t(chat.badge)} ${t(chatUnreadLabel(chat))}` : name;
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        onNavigate?.();
+        chat.toggle();
+      }}
+      aria-expanded={chat.open}
+      aria-haspopup="dialog"
+      title={collapsed ? tip : undefined}
+      className={cn(
+        "relative flex min-h-12 w-full items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-left text-base font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+        collapsed && "justify-center px-0",
+        chat.open
+          ? "bg-primary text-primary-foreground shadow-xs"
+          : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+      )}
+    >
+      <MessageCircle className="size-5 shrink-0" aria-hidden />
+      <span className={cn("min-w-0 flex-1 truncate", collapsed && "sr-only")}>{name}</span>
+      {chat.badge && (
+        <CountBadge
+          value={chat.badge}
+          active={chat.open}
+          srLabel={chatUnreadLabel(chat)}
+          className={cn(collapsed && "absolute right-1.5 top-1 min-w-5 px-1 text-[11px]")}
+        />
+      )}
+    </button>
+  );
+}
 
 /** The menu's groups and entries (desktop sidebar and the admin's phone/tablet menu). */
 function NavGroups({
@@ -336,20 +427,30 @@ function NavGroups({
   );
 }
 
-/** Phones and tablets, roles without a bottom bar (admins): the full menu in a side sheet. */
-function MobileMenu({ nav, active, badgeFor }: { nav: RoleNav; active: string | null; badgeFor: BadgeFor }) {
+/** Phones and tablets, when the bottom bar cannot hold every section: the full menu in a side sheet. */
+function MobileMenu({
+  nav,
+  active,
+  badgeFor,
+  chat,
+}: {
+  nav: RoleNav;
+  active: string | null;
+  badgeFor: BadgeFor;
+  chat: ChatEntry | null;
+}) {
   const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const waitingTotal = nav.groups
     .flatMap((group) => group.items)
-    .some((item) => badgeFor(item) !== null);
+    .some((item) => badgeFor(item) !== null) || Boolean(chat?.badge);
   return (
     <>
       <Button
         type="button"
         variant="ghost"
         size="icon"
-        className="relative shrink-0 lg:hidden"
+        className="relative shrink-0 md:hidden"
         aria-label={t(nav.menuLabel)}
         aria-expanded={open}
         onClick={() => setOpen(true)}
@@ -364,6 +465,7 @@ function MobileMenu({ nav, active, badgeFor }: { nav: RoleNav; active: string | 
             <SheetDescription className="sr-only">{t(nav.menuLabel)}</SheetDescription>
           </SheetHeader>
           <nav aria-label={t(nav.menuLabel)} className="space-y-3 px-3 py-3">
+            {chat && <ChatNavButton chat={chat} onNavigate={() => setOpen(false)} />}
             <NavGroups nav={nav} active={active} badgeFor={badgeFor} onNavigate={() => setOpen(false)} />
           </nav>
         </SheetContent>
@@ -373,7 +475,8 @@ function MobileMenu({ nav, active, badgeFor }: { nav: RoleNav; active: string | 
 }
 
 // ---------------------------------------------------------------------------
-// Desktop sidebar: large, readable labels and strong active highlight
+// Sidebar: large, readable labels and strong active highlight on desktop; the compact icon rail
+// on tablets (collapsed is forced there, and the collapse button is hidden)
 // ---------------------------------------------------------------------------
 function Sidebar({
   nav,
@@ -382,6 +485,7 @@ function Sidebar({
   onToggle,
   badgeFor,
   onAction,
+  chat,
 }: {
   nav: RoleNav;
   active: string | null;
@@ -389,13 +493,14 @@ function Sidebar({
   onToggle: () => void;
   badgeFor: BadgeFor;
   onAction?: () => void;
+  chat: ChatEntry | null;
 }) {
   const { t } = useLanguage();
 
   return (
     <aside
       className={cn(
-        "sticky top-0 hidden h-dvh shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground transition-[width] duration-300 ease-[var(--ease-out-soft)] lg:flex",
+        "sticky top-0 hidden h-dvh shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground transition-[width] duration-300 ease-[var(--ease-out-soft)] md:flex",
         collapsed ? "w-20" : "w-72",
       )}
     >
@@ -423,10 +528,11 @@ function Sidebar({
         aria-label={t(nav.menuLabel)}
         className={cn("no-scrollbar flex-1 overflow-y-auto px-3 pb-4", nav.dense ? "space-y-3" : "space-y-4")}
       >
+        {chat && <ChatNavButton chat={chat} collapsed={collapsed} />}
         <NavGroups nav={nav} active={active} collapsed={collapsed} badgeFor={badgeFor} />
       </nav>
 
-      <div className="border-t p-3">
+      <div className="hidden border-t p-3 lg:block">
         <button
           type="button"
           onClick={onToggle}
@@ -503,10 +609,13 @@ function TopBar({
   currentSection,
   onAction,
   menu,
+  chat,
 }: {
   nav: RoleNav | null;
   currentSection: NavItem | null;
   onAction?: () => void;
+  /** Phones: the chat button sits in the top bar (the sidebar is hidden there). */
+  chat?: ChatEntry | null;
   /** The phone/tablet menu button for roles without a bottom bar. */
   menu?: ReactNode;
 }) {
@@ -518,7 +627,8 @@ function TopBar({
     <header className="sticky top-0 z-30 border-b bg-background/95 pt-safe backdrop-blur-[6px]">
       <div className="flex h-14 items-center gap-3 px-4 sm:px-6 lg:h-16 lg:px-8">
         {menu}
-        <Brand compact className="lg:hidden" />
+        {/* Phones with a menu: the menu button and the page title come first (no room for the logo). */}
+        <Brand compact className={nav ? "hidden sm:flex md:hidden" : "lg:hidden"} />
         {currentSection && (
           <p className="min-w-0 truncate font-display text-lg font-bold lg:hidden">
             {t(currentSection.label)}
@@ -539,11 +649,18 @@ function TopBar({
 
         <div className="ml-auto flex shrink-0 items-center gap-1.5">
           {nav?.action && onAction && (
-            <Button type="button" size="sm" onClick={onAction} className="min-h-10 rounded-xl px-3 font-bold lg:hidden">
+            <Button
+              type="button"
+              size="sm"
+              onClick={onAction}
+              aria-label={t("Sell")}
+              className="min-h-10 rounded-xl px-2.5 font-bold sm:px-3 md:hidden"
+            >
               <Plus className="size-4" />
-              <span>{t("Sell")}</span>
+              <span className="hidden sm:inline">{t("Sell")}</span>
             </Button>
           )}
+          {chat && <TopBarChatButton chat={chat} />}
           {nav && <NotificationBell />}
           <AccountMenu />
         </div>
@@ -559,6 +676,33 @@ function TopBar({
         </div>
       )}
     </header>
+  );
+}
+
+function TopBarChatButton({ chat }: { chat: ChatEntry }) {
+  const { t } = useLanguage();
+  const name = t(chatLabel);
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      className="relative shrink-0 md:hidden"
+      onClick={chat.toggle}
+      aria-expanded={chat.open}
+      aria-haspopup="dialog"
+      aria-label={chat.badge ? `${name}: ${t(chat.badge)} ${t(chatUnreadLabel(chat))}` : name}
+    >
+      <MessageCircle className="size-5" aria-hidden />
+      {chat.badge && (
+        <span
+          aria-hidden
+          className="absolute -right-0.5 -top-0.5 inline-flex min-w-5 items-center justify-center rounded-full border-2 border-background bg-clay px-1 text-[11px] font-bold text-clay-foreground tabular"
+        >
+          {t(chat.badge)}
+        </span>
+      )}
+    </Button>
   );
 }
 
@@ -580,13 +724,13 @@ function TopSearch() {
   return (
     <form role="search" onSubmit={submit} className="hidden w-full max-w-md lg:block">
       <label className="relative block">
-        <span className="sr-only">{t("Search crops")}</span>
+        <span className="sr-only">{t("Search products")}</span>
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
         <input
           type="search"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={t("Search crops, e.g. potato")}
+          placeholder={t("Search products, e.g. potato or rui")}
           className="h-10 w-full rounded-lg border bg-card pl-9 pr-3 text-sm transition-[border-color,box-shadow] duration-150 placeholder:text-muted-foreground focus:border-primary/50 focus:outline-none focus:ring-2 focus:ring-ring/30"
         />
       </label>
@@ -612,7 +756,7 @@ function BottomNav({
   return (
     <nav
       aria-label={t(nav.menuLabel)}
-      className="app-bottom-nav fixed inset-x-0 bottom-0 z-40 border-t bg-card/98 pb-safe shadow-sm backdrop-blur-[6px] lg:hidden"
+      className="app-bottom-nav fixed inset-x-0 bottom-0 z-40 border-t bg-card/98 pb-safe shadow-sm backdrop-blur-[6px] md:hidden"
     >
       <div
         className="mx-auto grid max-w-xl gap-1.5 px-2 py-2"

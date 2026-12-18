@@ -11,9 +11,12 @@ import unicodedata
 from datetime import date, datetime
 from decimal import Decimal
 from enum import Enum
+from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, computed_field
+
+from src.core.products import ProductGroup, group_of
 
 from src.schemas.enums import (
     CropCategory,
@@ -66,6 +69,11 @@ class CropSummary(_Out):
     category: CropCategory | None = None
     default_unit: CropDefaultUnit | None = None
 
+    @computed_field  # migration 016: crops, fish, meat or eggs (derived from the category)
+    @property
+    def product_group(self) -> ProductGroup:
+        return group_of(self.category)
+
 
 class Place(_Out):
     id: int
@@ -89,6 +97,10 @@ class Coordinates(_Out):
 class FarmerPublic(_Out):
     full_name: str
     is_verified: bool = False
+    # migration 017: an individual farmer or a registered farm (its name and type)
+    seller_type: Literal["individual", "farm"] = "individual"
+    farm_name: str | None = None
+    farm_type: str | None = None
     avg_rating: Decimal | None = None
     # Milestone 7: counted reviews and active community badges (reputation, not identity).
     review_count: int = 0
@@ -134,6 +146,8 @@ class ListingCard(_Out):
     location: ListingLocation | None = None
     photo_url: str | None = None
     photos: list[ListingPhoto] = []
+    # migration 016: how a fish, meat or egg product is kept, sourced or packed
+    product_details: dict[str, str] | None = None
 
 
 class ListingPage(_Out):

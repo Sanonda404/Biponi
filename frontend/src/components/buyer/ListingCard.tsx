@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, BadgeCheck, CalendarDays, Clock, Hourglass, MapPin, Sprout } from "lucide-react";
+import { ArrowRight, CalendarDays, Clock, Hourglass, MapPin } from "lucide-react";
 import { useLanguage } from "../language-context";
 import {
   categoryLabel,
@@ -20,6 +20,7 @@ import { ListingStatusBadge } from "../listing/ListingStatusBadge";
 import { ListingPhoto } from "./ListingPhoto";
 import { ListingPhotoSlider } from "./ListingPhotoSlider";
 import { ReputationInline } from "../reviews/ReputationInline";
+import { SellerName } from "../verification/SellerBadge";
 
 export const ListingCard = memo(function ListingCard({
   listing,
@@ -70,13 +71,7 @@ export const ListingCard = memo(function ListingCard({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h3 className="truncate font-display text-lg font-bold leading-tight">{name}</h3>
-            <p className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-              <Sprout className="size-3.5 shrink-0 text-primary" />
-              <span className="truncate font-medium text-foreground/90">{listing.farmer.full_name}</span>
-              {listing.farmer.is_verified && (
-                <BadgeCheck className="size-3.5 shrink-0 text-primary" aria-label={t("Verified farmer")} />
-              )}
-            </p>
+            <SellerName seller={listing.farmer} compact className="mt-1" />
             <ReputationInline
               className="mt-1"
               average={listing.farmer.avg_rating}

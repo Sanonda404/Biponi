@@ -17,6 +17,8 @@ import {
 } from "../../lib/marketplace-query";
 import type { ListingSort, LocationOptions, Place } from "../../lib/marketplace-types";
 import { CategoryIcon } from "./ListingPhoto";
+import { GROUP_HINTS, GROUP_LABELS, PRODUCT_GROUPS } from "../../lib/product-groups";
+import { GROUP_ICONS } from "../listing/group-icons";
 
 type Change = (patch: Partial<MarketQuery>) => void;
 
@@ -50,7 +52,7 @@ export const SearchForm = memo(function SearchForm({
           category={category}
           onChangeText={(next) => setText(next.slice(0, MAX_SEARCH_LENGTH))}
           onSubmitSearch={(q) => onSearch(q.slice(0, MAX_SEARCH_LENGTH))}
-          placeholder="Search crops, e.g. potato / আলু"
+          placeholder="Search products, e.g. potato or rui"
         />
       </div>
       <Button type="submit">{t("Search")}</Button>
@@ -58,40 +60,77 @@ export const SearchForm = memo(function SearchForm({
   );
 });
 
+const chipRow =
+  "-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&>button]:shrink-0";
+
+/**
+ * What to browse: every product, or crops, fish, meat or eggs. Crops can be narrowed further
+ * to vegetables, fruits, grains, pulses or spices; the other groups have no sub-categories.
+ */
 export const CategoryChips = memo(function CategoryChips({
+  group = null,
   value,
   onChange,
 }: {
+  group?: MarketQuery["group"];
   value: MarketQuery["category"];
   onChange: Change;
 }) {
   const { t } = useLanguage();
+  const showCropCategories = group === "crops" || value !== null;
   return (
-    <div
-      className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&>button]:shrink-0"
-      role="group"
-      aria-label={t("Crop categories")}
-    >
-      <Button
-        size="sm"
-        variant={value === null ? "default" : "outline"}
-        aria-pressed={value === null}
-        onClick={() => onChange({ category: null })}
-      >
-        {t("All crops")}
-      </Button>
-      {CATEGORIES.map((c) => (
+    <div className="space-y-2">
+      <div className={chipRow} role="group" aria-label={t("Product categories")}>
         <Button
-          key={c.value}
           size="sm"
-          variant={value === c.value ? "default" : "outline"}
-          aria-pressed={value === c.value}
-          onClick={() => onChange({ category: c.value })}
+          variant={group === null && value === null ? "default" : "outline"}
+          aria-pressed={group === null && value === null}
+          onClick={() => onChange({ group: null, category: null })}
         >
-          <CategoryIcon category={c.value} />
-          {t(c.label)}
+          {t("All products")}
         </Button>
-      ))}
+        {PRODUCT_GROUPS.map((g) => {
+          const Icon = GROUP_ICONS[g];
+          const on = group === g;
+          return (
+            <Button
+              key={g}
+              size="sm"
+              variant={on ? "default" : "outline"}
+              aria-pressed={on}
+              title={t(GROUP_HINTS[g])}
+              onClick={() => onChange({ group: g, category: null })}
+            >
+              <Icon className="size-4" aria-hidden />
+              {t(GROUP_LABELS[g])}
+            </Button>
+          );
+        })}
+      </div>
+      {showCropCategories && (
+        <div className={chipRow} role="group" aria-label={t("Crop categories")}>
+          <Button
+            size="sm"
+            variant={value === null ? "secondary" : "ghost"}
+            aria-pressed={value === null}
+            onClick={() => onChange({ group: "crops", category: null })}
+          >
+            {t("All crops")}
+          </Button>
+          {CATEGORIES.map((c) => (
+            <Button
+              key={c.value}
+              size="sm"
+              variant={value === c.value ? "secondary" : "ghost"}
+              aria-pressed={value === c.value}
+              onClick={() => onChange({ group: "crops", category: c.value })}
+            >
+              <CategoryIcon category={c.value} />
+              {t(c.label)}
+            </Button>
+          ))}
+        </div>
+      )}
     </div>
   );
 });

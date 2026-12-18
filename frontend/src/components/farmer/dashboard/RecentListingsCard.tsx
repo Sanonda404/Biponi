@@ -70,10 +70,10 @@ export function RecentListingsCard({
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-lg font-bold text-foreground">
-            {t("Your recent crop posts")}
+            {t("Your recent product posts")}
           </h2>
           <p className="text-xs text-muted-foreground">
-            {t("Your latest posts and how much crop is still left to sell.")}
+            {t("Your latest posts and how much is still left to sell.")}
           </p>
         </div>
 
@@ -87,7 +87,7 @@ export function RecentListingsCard({
 
       {listings.length === 0 ? (
         <p className="rounded-xl border border-dashed bg-muted/20 py-8 text-center text-sm text-muted-foreground">
-          {t("You have not posted any crops yet.")}
+          {t("You have not posted any products yet.")}
         </p>
       ) : (
         <div className="divide-y">

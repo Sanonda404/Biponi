@@ -53,6 +53,10 @@ class CropCategory(str, Enum):
     PULSE = "pulse"
     SPICE = "spice"
     OTHER = "other"
+    # migration 016: the fish, meat and egg product groups (src/core/products.py)
+    FISH = "fish"
+    MEAT = "meat"
+    EGG = "egg"
 
 class CropDefaultUnit(str, Enum):
     KG = "kg"

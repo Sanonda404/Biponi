@@ -38,10 +38,10 @@ limits with each post's media (`rules`), and the screens show them.
 
 | Setting | Meaning |
 |---|---|
-| `MEDIA_STORAGE` | `supabase` (a **private** Supabase Storage bucket), `local` (a folder on the API server, for development) or `off` (uploads answer 503). When unset: `supabase` if `MEDIA_BUCKET` and the Supabase settings are present, otherwise `local`. |
+| `MEDIA_STORAGE` | `supabase` (a **private** Supabase Storage bucket), `local` (a folder on the API server, for development) or `off` (uploads answer 503). When unset: `supabase` if `MEDIA_BUCKET` and the Supabase settings are present; otherwise `off` on a serverless host (Vercel, AWS Lambda) and `local` elsewhere. `local` is never used on a serverless host. |
 | `MEDIA_BUCKET` | The bucket name. **Create it as a private bucket.** Files are never served from a public bucket URL. |
 | `MEDIA_LOCAL_DIR` | The folder for `local` mode (default `backend/media_store/`, which is git-ignored and must never be committed). |
-| `MEDIA_URL_SECRET` | The key that signs media links. Set a long random value in every deployed environment. If it is unset, a per-process random key is used, so links stop working when the server restarts. |
+| `MEDIA_URL_SECRET` | The key that signs media links. Set a long random value in every deployed environment. If it is unset, the key is derived from `SUPABASE_SERVICE_ROLE_KEY` (so every serverless instance agrees); without either, a per-process random key is used, and links stop working when the server restarts. |
 
 The files go to object storage. PostgreSQL keeps only the metadata: `media_assets`
 (owner, kind, type, size, duration, storage key, poster key), `listing_media_assets`,
@@ -107,6 +107,37 @@ automatically at the limit, and offers listen, discard or send. A refused permis
 missing microphone, a busy microphone, an insecure (http) page and browsers without
 `MediaRecorder` each get their own message, and typing keeps working. The format is the
 best the browser offers (WebM/Opus, Ogg/Opus or MP4/AAC on Safari).
+
+## Deploying the API on Vercel
+
+The deployed API (`biponi-g6xx.vercel.app`) runs as a Vercel serverless function. Two things
+follow:
+
+* **The function cannot keep files.** Its disk is read-only (only a temporary `/tmp` that
+  disappears with the instance). Before December 2026 an unset `MEDIA_STORAGE` meant
+  `local`, so every chat photo, video and voice message failed to save and the app showed
+  "The file could not be saved. Please try again." Now the server detects Vercel
+  (`VERCEL` is set) and turns uploads off with a clear message instead, and logs at
+  startup: `Media uploads are OFF: ...`.
+* **A request may be at most 4.5 MB.** Vercel refuses a larger one before Biponi sees it,
+  and the browser only reports a network error. On a serverless host the server lowers the
+  photo, video and voice limits to 4 MB (`SERVERLESS_UPLOAD_MB` in
+  `backend/src/core/config.py`), and verification documents to 4 MB. Photos are made
+  smaller on the device first (about 1600 px), so they fit easily; long videos do not.
+
+To turn uploads on in production (an operator does this; nothing in the code changes):
+
+1. In the Supabase project, create a **private** Storage bucket, e.g. `biponi-media`.
+2. In the Vercel project of the **API**, set `MEDIA_BUCKET=biponi-media`, make sure
+   `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are set, set `MEDIA_URL_SECRET` to a
+   long random value, and optionally `MEDIA_STORAGE=supabase` to make the choice explicit.
+3. Make sure migration 013 (media tables) is applied to the production database.
+4. Redeploy, then check the function log: it must not say `Media uploads are OFF`. If an
+   upload still fails, the log line `Media storage upload failed with HTTP ...` gives
+   Supabase's reason (for example `Bucket not found`).
+
+Larger videos would need uploads that go straight from the browser to Supabase Storage with
+a signed upload URL (not built yet).
 
 ## Migration 013
 

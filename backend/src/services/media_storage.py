@@ -41,6 +41,10 @@ from src.core.config import get_config
 logger = logging.getLogger(__name__)
 
 KEY_PATTERN = re.compile(r"^media/\d{4}/\d{2}/[0-9a-f]{32}(-poster)?\.(jpg|png|webp|mp4|mov|webm|ogg|m4a|mp3)$")
+# Migration 017: verification documents (certificates, farm photos), in the same private store
+# under their own prefix. Served only by /api/verification/documents (signed, see below).
+DOCUMENT_KEY_PATTERN = re.compile(r"^verification/\d{4}/\d{2}/[0-9a-f]{32}\.(jpg|png|webp|pdf)$")
+DOCUMENT_VARIANT = "verification-document"
 SIGNED_URL_SECONDS = 2 * 60 * 60
 VARIANTS = ("file", "poster")
 TIMEOUT = httpx.Timeout(60.0, connect=5.0)
@@ -59,8 +63,14 @@ def new_key(extension: str, *, poster_of: str | None = None) -> str:
     return f"media/{now:%Y}/{now:%m}/{uuid.uuid4().hex}.{extension}"
 
 
+def new_document_key(extension: str) -> str:
+    """A fresh storage key for a verification document."""
+    now = datetime.now(timezone.utc)
+    return f"verification/{now:%Y}/{now:%m}/{uuid.uuid4().hex}.{extension}"
+
+
 def safe_key(key: str) -> str:
-    if not KEY_PATTERN.match(key):
+    if not (KEY_PATTERN.match(key) or DOCUMENT_KEY_PATTERN.match(key)):
         raise MediaStorageError("Invalid storage key.")
     return key
 
@@ -183,7 +193,10 @@ class SupabaseMediaStorage:
             logger.warning("Media storage upload failed: %s", type(exc).__name__)
             raise MediaStorageError("Media storage could not be reached.") from None
         if response.status_code >= 300:
-            logger.warning("Media storage upload failed with HTTP %s", response.status_code)
+            # Supabase says why (e.g. "Bucket not found", a size or MIME-type limit on the bucket,
+            # a wrong key): log that short reason, never the key or the request.
+            logger.warning("Media storage upload failed with HTTP %s: %s", response.status_code,
+                           _storage_reason(response))
             raise MediaStorageError("The file could not be stored.")
 
     def delete(self, keys: list[str]) -> None:
@@ -220,15 +233,31 @@ class SupabaseMediaStorage:
         return _RemoteDownload(response)
 
 
+def _storage_reason(response: httpx.Response) -> str:
+    """Supabase Storage's own short error text ("Bucket not found", ...), without secrets."""
+    try:
+        body = response.json()
+    except ValueError:
+        return "no details"
+    if not isinstance(body, dict):
+        return "no details"
+    parts = [str(body.get(name)) for name in ("error", "message", "statusCode") if body.get(name)]
+    return re.sub(r"\s+", " ", " / ".join(parts))[:200] or "no details"
+
+
 _storage: MediaStorage | None = None
+_reported_off = False
 
 
 def get_media_storage() -> MediaStorage | None:
     """FastAPI dependency: the configured storage, or None (uploads answer 503)."""
-    global _storage
+    global _storage, _reported_off
     if _storage is None:
         config = get_config()
         if config.MEDIA_STORAGE == "off":
+            if not _reported_off and config.media_unavailable_reason:
+                _reported_off = True
+                logger.warning("Media uploads are off: %s.", config.media_unavailable_reason)
             return None
         if config.MEDIA_STORAGE == "supabase":
             if not (config.MEDIA_BUCKET and config.photo_storage_configured):
@@ -247,8 +276,16 @@ _process_secret = secrets.token_bytes(32)
 
 
 def _secret() -> bytes:
-    configured = get_config().media_url_secret
-    return configured.encode() if configured else _process_secret
+    config = get_config()
+    if config.media_url_secret:
+        return config.media_url_secret.encode()
+    if config.SUPABASE_SERVICE_ROLE_KEY:
+        # No MEDIA_URL_SECRET: derive a link key from the service-role key (a server-only secret),
+        # so every instance of a serverless deployment signs and checks links the same way and
+        # links keep working after a restart. HMAC with a fixed label: the service key itself can
+        # never be recovered from a signature.
+        return hmac.new(config.SUPABASE_SERVICE_ROLE_KEY.encode(), b"biponi-media-links-v1", hashlib.sha256).digest()
+    return _process_secret
 
 
 def _signature(asset_id: str, variant: str, expires: int, download: bool) -> str:
@@ -267,6 +304,24 @@ def signed_path(asset_id: uuid.UUID | str, variant: str = "file", *, download: b
     sig = _signature(str(asset_id), variant, expires, download)
     suffix = "&download=1" if download else ""
     return f"/api/media/{asset_id}/{variant}?exp={expires}&sig={sig}{suffix}"
+
+
+def signed_document_path(document_id: uuid.UUID | str, *, download: bool = False, now: float | None = None) -> str:
+    """The API path that serves one verification document for SIGNED_URL_SECONDS. Signed with
+    its own variant, so a document link can never open media and a media link never a document."""
+    issued = int(now if now is not None else time.time())
+    expires = ((issued + SIGNED_URL_SECONDS) // 600 + 1) * 600
+    sig = _signature(str(document_id), DOCUMENT_VARIANT, expires, download)
+    suffix = "&download=1" if download else ""
+    return f"/api/verification/documents/{document_id}?exp={expires}&sig={sig}{suffix}"
+
+
+def verify_document(document_id: uuid.UUID | str, expires: int, sig: str, download: bool,
+                    *, now: float | None = None) -> bool:
+    current = int(now if now is not None else time.time())
+    if expires < current or expires > current + SIGNED_URL_SECONDS + 1200:
+        return False
+    return hmac.compare_digest(_signature(str(document_id), DOCUMENT_VARIANT, expires, download), sig)
 
 
 def verify(asset_id: uuid.UUID | str, variant: str, expires: int, sig: str, download: bool,

@@ -2,7 +2,8 @@
 // agreed on each order. Every amount is the server's. Buyers pay through the normal checkout;
 // farmers and admins can send the buyer one reminder per order a day. No interest or penalty.
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
+import { useAuth } from "../hooks/use-auth";
 import { BellRing, CalendarClock, HandCoins, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "../components/language-context";
@@ -27,6 +28,9 @@ const INTRO: Record<BakiSummary["role"], string> = {
 };
 
 export function BakiPage() {
+  const { state } = useAuth();
+  // Farmers see their baki in My Wallet (one place for all their money); buyers keep this page.
+  if (state.status === "authenticated" && state.user.role === "farmer") return <Navigate to="/wallet?tab=baki" replace />;
   return (
     <TradePageFrame title="Outstanding amount" description="Advance payments, part payments and baki on your orders.">
       <BakiContent load={(signal) => paymentApi.baki(signal)} cacheKey="baki-mine" />
@@ -40,6 +44,11 @@ export function AdminBakiPage() {
       <BakiContent load={(signal) => paymentApi.adminBaki(signal)} cacheKey="baki-admin" />
     </AdminFrame>
   );
+}
+
+/** The signed-in buyer's or farmer's own outstanding amounts (the farmer's My Wallet tab). */
+export function MyBakiContent() {
+  return <BakiContent load={(signal) => paymentApi.baki(signal)} cacheKey="baki-mine" />;
 }
 
 function BakiContent({ load, cacheKey }: { load: (signal: AbortSignal) => Promise<BakiSummary>; cacheKey: string }) {

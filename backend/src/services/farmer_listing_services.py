@@ -33,6 +33,7 @@ from src.schemas.enums import (
     OrderStatus,
     SampleRequestStatus,
 )
+from src.core.products import check_unit, clean_product_details, group_of
 from src.schemas.marketplace import CropSummary
 from src.schemas.trade import (
     FarmerListing,
@@ -45,6 +46,7 @@ from src.schemas.trade import (
 )
 from src.services.listing_services import (
     _CARD_COLUMNS,
+    _details,
     _cover_photo,
     _escape_like,
     _location,
@@ -153,6 +155,7 @@ def farmer_listing_views(db: Session, me: UUID, listing_ids: list[UUID]) -> list
             photos=photos.get(listing_id, []),
             reject_reason=row.reject_reason,
             reviewed_at=row.reviewed_at,
+            product_details=_details(row.product_details),
             counts=FarmerListingCounts(
                 open_threads=open_threads.get(listing_id, 0),
                 pending_offers=pending_offers.get(listing_id, 0),
@@ -238,6 +241,7 @@ def create_listing(db: Session, me: UserModel, body: ListingCreateIn) -> FarmerL
             .where(Crop.crop_id == body.crop_id)
             .exists()
         )
+        crop_category_sq = select(Crop.category).where(Crop.crop_id == body.crop_id).scalar_subquery()
         completed_orders_sq = (
             select(func.count(Order.order_id))
             .where(
@@ -250,6 +254,7 @@ def create_listing(db: Session, me: UserModel, body: ListingCreateIn) -> FarmerL
         check_row = db.execute(
             select(
                 crop_exists_sq.label("crop_exists"),
+                crop_category_sq.label("crop_category"),
                 func.clock_timestamp().label("now"),
                 User.avg_rating,
                 completed_orders_sq.label("completed_orders"),
@@ -258,6 +263,7 @@ def create_listing(db: Session, me: UserModel, body: ListingCreateIn) -> FarmerL
 
         if not check_row.crop_exists:
             raise invalid(E_CROP)
+        details = _product_rules(check_row.crop_category, unit, body.product_details)
 
         if body.expires_at is not None and body.expires_at <= check_row.now:
             raise invalid(E_LISTING_DATES)
@@ -288,6 +294,7 @@ def create_listing(db: Session, me: UserModel, body: ListingCreateIn) -> FarmerL
             harvest_date=body.harvest_date,
             available_from=body.available_from,
             expires_at=body.expires_at,
+            product_details=details,
             status=listing_status,
             created_at=check_row.now,
         )
@@ -297,10 +304,21 @@ def create_listing(db: Session, me: UserModel, body: ListingCreateIn) -> FarmerL
     return get_my_listing(db, me.user_id, listing_id)
 
 
+def _product_rules(category, unit, details) -> dict[str, str] | None:
+    """Migration 016: the unit and the product details must suit the product's group (eggs are
+    counted, fish may say farmed or wild, ...). Returns the details to store."""
+    group = group_of(category)
+    try:
+        check_unit(group, unit)
+        return clean_product_details(group, details)
+    except ValueError as exc:
+        raise invalid(str(exc)) from None
+
+
 def _lock_my_listing(db: Session, me: UUID, listing_id: UUID):
     row = db.execute(
         select(Listing.listing_id, Listing.status, Listing.available_qty_kg, Listing.quantity_kg,
-               Listing.available_from, Listing.expires_at, Listing.selling_unit)
+               Listing.available_from, Listing.expires_at, Listing.selling_unit, Listing.crop_id)
         .where(Listing.listing_id == listing_id, Listing.farmer_id == me)
         .with_for_update()
     ).one_or_none()
@@ -329,6 +347,9 @@ def update_listing(db: Session, me: UserModel, listing_id: UUID, body: ListingUp
             raise invalid("The asking price is required.")
         if "description" in sent:
             values["description"] = body.description
+        if "product_details" in sent:
+            category = db.execute(select(Crop.category).where(Crop.crop_id == listing.crop_id)).scalar_one_or_none()
+            values["product_details"] = _product_rules(category, listing.selling_unit, body.product_details)
         _check_place(db, body)
         if "union_id" in sent:
             values["union_id"] = body.union_id  # null clears it
