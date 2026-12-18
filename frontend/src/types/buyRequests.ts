@@ -153,3 +153,32 @@ export interface BidDecisionPayload {
   action: BidDecisionAction;
   accepted_qty_kg?: number | null;
 }
+
+export interface ChosenBidItem extends BidItem {
+  chosen_qty_kg: number | string;
+  farmer_rating?: number | string | null;
+  distance_km: number | string;
+  distance_is_estimate?: boolean;
+  goods_cost: number | string;
+  delivery_cost: number | string;
+  line_total: number | string;
+  landed_cost_per_kg: number | string;
+}
+
+export interface BestBidsResponse {
+  fulfilled: number | string;
+  remaining: number | string;
+  choosen_bids: ChosenBidItem[];
+  needed_qty_kg: number | string;
+  goods_cost: number | string;
+  delivery_cost: number | string;
+  total_cost: number | string;
+  avg_cost_per_kg?: number | string | null;
+  notes: string[];
+}
+
+export interface OptimizeBidsParams {
+  alpha?: number;
+  include_new_farmers?: boolean;
+  cutoff_rating?: number;
+}

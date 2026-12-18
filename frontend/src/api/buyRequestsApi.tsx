@@ -10,6 +10,8 @@ import type {
   BuyRequestUpdatePayload,
   CatalogCrop,
   FarmerCrop,
+  OptimizeBidsParams,
+  BestBidsResponse
 } from "../types/buyRequests";
 
 export const buyRequestsApi = {
@@ -120,6 +122,24 @@ export const buyRequestsApi = {
     const { data } = await api.post<BidItem>(
       `/api/buy-requests/bids/${bidId}/decision`,
       payload,
+    );
+    return data;
+  },
+
+  getBestBids: async (
+    requestId: string,
+    params: OptimizeBidsParams = {},
+  ): Promise<BestBidsResponse> => {
+    const { data } = await api.post<BestBidsResponse>(
+      `/api/buy-requests/buy_requests/${requestId}/best`,
+      null,
+      {
+        params: {
+          alpha: params.alpha ?? 0.6,
+          include_new_farmers: params.include_new_farmers ?? false,
+          cutoff_rating: params.cutoff_rating ?? 0,
+        },
+      },
     );
     return data;
   },
