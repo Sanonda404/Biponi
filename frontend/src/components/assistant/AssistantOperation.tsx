@@ -159,7 +159,7 @@ export function AssistantOperation({
       farmerApi.listCrops().then((c) => alive && setListingCrops(c)).catch(() => undefined).finally(done);
     } else if (operation === "negotiation_reply") {
       tradeApi
-        .negotiations({ status: "open", page_size: 100 })
+        .negotiations({ status: "open", page_size: 48 })
         .then((page) => alive && setThreads(page.items))
         .catch(() => undefined)
         .finally(done);
