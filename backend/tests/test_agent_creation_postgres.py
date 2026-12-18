@@ -1,6 +1,10 @@
 """Administrators create district agents from a name, phone number and district (17 Dec), on a REAL
 throwaway PostgreSQL (opt-in, BIPONI_PG_TEST_URL). Firebase is never called: the identity
 provider (find or create the phone-number user) is replaced by a fake.
+
+These run on a database BEFORE migration 014, where creating an agent still needs a Firebase
+UID up front (firebase_uid NOT NULL). From 014 on, agents are invited by phone number and
+linked on their first sign-in: see test_agent_invites_postgres.py.
 """
 
 from __future__ import annotations
@@ -10,7 +14,7 @@ import pytest
 from src.main import app
 from src.services.agent_provisioning import IdentityUnavailable, get_identity_provider, normalise_phone
 from tests.pg_support import requires_postgres
-from tests.test_district_agents_postgres import A, AG, B, F, api, call, scalar  # noqa: F401 (fixture)
+from tests.test_district_agents_postgres import A, AG, B, F, call, make_api, scalar
 
 pytestmark = requires_postgres
 
@@ -29,7 +33,8 @@ class FakeFirebase:
 
 
 @pytest.fixture
-def firebase(api):  # noqa: F811
+def firebase(pg_engine, pg_client_factory):
+    api = make_api(pg_engine, pg_client_factory, apply_handover_migration=False)
     fake = FakeFirebase()
     app.dependency_overrides[get_identity_provider] = lambda: fake
     try:

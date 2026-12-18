@@ -158,7 +158,18 @@ interface Outgoing {
 }
 
 /** Conversation history with text, photo, video and voice messages (polls every 15 s). */
-export function ChatPanel({ threadId, canMessage, myRole }: { threadId: string; canMessage: boolean; myRole: TradeRole }) {
+export function ChatPanel({
+  threadId,
+  canMessage,
+  myRole,
+  embedded = false,
+}: {
+  threadId: string;
+  canMessage: boolean;
+  myRole: TradeRole;
+  /** Inside the floating chat: fills the window, no own border or title (the window has its own header). */
+  embedded?: boolean;
+}) {
   const { t } = useLanguage();
   const id = useId();
   const latest = useLiveResource(threadId, (signal) => tradeApi.messages(threadId, { limit: PAGE }, signal), {
@@ -198,6 +209,20 @@ export function ChatPanel({ threadId, canMessage, myRole }: { threadId: string; 
       .map((m) => deleted[m.message_id] ?? m);
   }, [older.items, page, deleted]);
   const hasMore = older.hasMore ?? page?.has_more ?? false;
+
+  // Keep the newest message in view: on first load, and when one arrives while the reader is
+  // already near the bottom (never yank them away from older messages they are reading).
+  const listRef = useRef<HTMLDivElement>(null);
+  const shownCount = useRef(0);
+  useEffect(() => {
+    const el = listRef.current;
+    const count = messages.length + outgoing.length;
+    const before = shownCount.current;
+    shownCount.current = count;
+    if (!el || count <= before) return;
+    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 240;
+    if (before === 0 || nearBottom) el.scrollTop = el.scrollHeight;
+  }, [messages.length, outgoing.length]);
 
   // Mark the other side's messages as read once they are on screen.
   useEffect(() => {
@@ -343,12 +368,15 @@ export function ChatPanel({ threadId, canMessage, myRole }: { threadId: string; 
   }
 
   return (
-    <section aria-labelledby={`${id}-title`} className="rounded-lg border bg-card">
-      <h2 id={`${id}-title`} className="flex items-center gap-2 border-b px-4 py-3 text-sm font-semibold">
+    <section aria-labelledby={`${id}-title`} className={embedded ? "flex h-full min-h-0 flex-col bg-card" : "rounded-lg border bg-card"}>
+      <h2
+        id={`${id}-title`}
+        className={embedded ? "sr-only" : "flex items-center gap-2 border-b px-4 py-3 text-sm font-semibold"}
+      >
         <MessageSquare className="size-4 text-primary" />
         {t("Conversation")}
       </h2>
-      <div className="max-h-[28rem] overflow-y-auto px-4 py-3">
+      <div ref={listRef} className={cn("overflow-y-auto px-4 py-3", embedded ? "min-h-0 flex-1" : "max-h-[28rem]")}>
         {latest.state.status === "loading" && (
           <div role="status" aria-label={t("Loading messages…")} className="space-y-2">
             <Skeleton className="h-10 w-2/3" />

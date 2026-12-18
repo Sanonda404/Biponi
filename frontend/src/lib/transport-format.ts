@@ -212,14 +212,29 @@ export function validateProgressNote(note: string): Validated<string | null> {
   return cleanText(note, TRANSPORT_LIMITS.maxNote, "note");
 }
 
-export function validateCancelTransport(reason: string): Validated<string | null> {
+export function validateCancelTransport(reason: string, required = false): Validated<string | null> {
   const cleaned = reason.trim();
+  if (!cleaned && required) return { ok: false, error: "Tell the buyer why you are releasing this delivery." };
   if (!cleaned) return { ok: true, value: null };
   if (cleaned.length < TRANSPORT_LIMITS.minReason || cleaned.length > TRANSPORT_LIMITS.maxReason) {
     return { ok: false, error: "The reason must be 3 to 500 characters." };
   }
   return { ok: true, value: cleaned };
 }
+
+/** The buyer's 6-digit handover code, as the driver types it ("123 456" is fine). */
+export function validateHandoverCode(raw: string): Validated<string> {
+  const digits = raw.replace(/[\s-]/g, "");
+  if (!/^[0-9]{6}$/.test(digits)) return { ok: false, error: "Enter the buyer's 6-digit handover code." };
+  return { ok: true, value: digits };
+}
+
+/** How the handover was proven, in words for every role. */
+export const HANDOVER_METHODS: Record<"code" | "buyer" | "cash", string> = {
+  code: "The driver entered the buyer's handover code",
+  buyer: "The buyer confirmed receipt in the app",
+  cash: "Cash on delivery was collected with the buyer's code",
+};
 
 /** A browser position is used only when it is inside Bangladesh (same box as the server). */
 export function inBangladesh(lat: number, lng: number): boolean {
@@ -258,6 +273,8 @@ export function notificationTarget(note: Pick<Notification, "ref_type" | "ref_id
   // Group Deals: invitations, requests and approvals open the group.
   if (note.ref_type === "group_sell" && note.ref_id) return `/group-deals/sell/${encodeURIComponent(note.ref_id)}`;
   if (note.ref_type === "group_buy" && note.ref_id) return `/group-deals/buy/${encodeURIComponent(note.ref_id)}`;
+  // A district agent answered the farmer's help request: open their help page.
+  if (note.ref_type === "farmer_message") return role === "agent" ? "/agent/messages" : "/help";
   // Payments (migration 009): orders, wallet, withdrawals and the admin finance console.
   const payment = paymentNotificationTarget(note, role);
   if (payment) return payment;

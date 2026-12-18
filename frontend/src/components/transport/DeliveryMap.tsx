@@ -3,6 +3,7 @@ import type * as LeafletNamespace from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { MapPin } from "lucide-react";
 import { useLanguage } from "../language-context";
+import { useMapResize } from "../../hooks/use-map-resize";
 import { formatDateTime } from "../../lib/trade-format";
 import { mapCaption } from "../../lib/transport-format";
 import type { DeliveryMap as DeliveryMapData, LatLng } from "../../lib/transport-types";
@@ -22,6 +23,8 @@ export function DeliveryMap({ map }: { map: DeliveryMapData }) {
   const translate = useRef(t);
   translate.current = t;
   const hasPoints = Boolean(map.pickup || map.destination || map.driver || map.trail.length);
+  const mapRef = useRef<LeafletNamespace.Map | null>(null);
+  useMapResize(el, mapRef, hasPoints);
 
   useEffect(() => {
     if (!hasPoints) return;
@@ -32,6 +35,7 @@ export function DeliveryMap({ map }: { map: DeliveryMapData }) {
       const L = (mod.default ?? mod) as typeof LeafletNamespace;
       const t = translate.current;
       instance = L.map(el.current, { maxZoom: 18, minZoom: 6 }).setView([23.7, 90.3], 7);
+      mapRef.current = instance;
       L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
         maxZoom: 18,
         attribution: "Imagery © Esri, Maxar, Earthstar Geographics",
@@ -84,13 +88,19 @@ export function DeliveryMap({ map }: { map: DeliveryMapData }) {
     return () => {
       dead = true;
       instance?.remove();
+      mapRef.current = null;
     };
   }, [map, hasPoints, language]);
 
   return (
-    <figure className="space-y-2">
+    <figure className="min-w-0 space-y-2">
       {hasPoints ? (
-        <div ref={el} className="h-72 w-full overflow-hidden rounded-lg border" aria-label={t("Delivery map")} role="img" />
+        <div
+          ref={el}
+          className="geo-map h-[min(56dvh,22rem)] min-h-64 w-full overflow-hidden rounded-xl border lg:h-96"
+          aria-label={t("Delivery map")}
+          role="img"
+        />
       ) : (
         <p className="flex items-center gap-2 rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
           <MapPin className="size-4" />

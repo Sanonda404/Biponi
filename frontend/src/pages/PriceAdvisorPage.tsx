@@ -6,29 +6,30 @@ import { Button } from '../components/ui/button';
 import { usePriceForecast } from '../hooks/use-price-forecast';
 import { cropNames, forecastRange,isForecastStale } from '../lib/price-forcast';
 
-function PriceAdvisor() {
+type PriceAdvisorViewProps = {
+  crop?: string;
+  market?: string;
+  initialPrice?: string;
+  embedded?: boolean;
+  onSelect: (next: { crop: string; market?: string }) => void;
+};
+
+export function PriceAdvisorView({ crop, market, initialPrice, embedded = false, onSelect }: PriceAdvisorViewProps) {
   const { language, t } = useLanguage();
   const text = (en: string, bn: string) => language === 'bn' ? bn : en;
-  const [searchParams, setSearchParams] = useSearchParams();
-  const crop = searchParams.get('crop') ?? undefined;
-  const market = searchParams.get('market') ?? undefined;
   const { row, crops, markets, loading, error, refetch } = usePriceForecast(crop, market);
-  const updateSearch = (next: { crop: string; market?: string }) => {
-    const params = new URLSearchParams();
-    params.set('crop', next.crop);
-    if (next.market) params.set('market', next.market);
-    setSearchParams(params, { replace: true });
-  };
-  const [input, setInput] = useState('');
+  const updateSearch = onSelect;
+  const [input, setInput] = useState(initialPrice ?? '');
   const [today, setToday] = useState<Date | null>(null);
   useEffect(() => setToday(new Date()), []);
   const format = (n: number) => new Intl.NumberFormat(language === 'bn' ? 'bn-BD' : 'en-BD', { maximumFractionDigits: 2, minimumFractionDigits: 2 }).format(n);
   const label = (id: string) => cropNames[id]?.[language === 'bn' ? 1 : 0] ?? t(id);
   const range = row ? forecastRange(row, input) : null;
-  return <div className="min-h-screen bg-background">
-    <main className="mx-auto max-w-5xl space-y-7 px-4 py-8 sm:py-12">
-      <div className="max-w-2xl"><p className="mb-3 flex items-center gap-2 text-sm font-semibold text-primary"><Wheat className="size-5" />{text('BIPONI · FARMER INSIGHTS', 'বিপণি · কৃষকের পরামর্শ')}</p><h1 className="font-display text-3xl font-bold sm:text-4xl">{text('Crop Price Advisor', 'ফসলের মূল্য পরামর্শ')}</h1><p className="mt-3 leading-relaxed text-muted-foreground">{text('A clearer picture of what your harvest could earn. Choose a crop and use your local price to explore the forecast.', 'আপনার ফসলের সম্ভাব্য দাম বুঝুন। ফসল বেছে নিয়ে স্থানীয় দাম দিয়ে পূর্বাভাস দেখুন।')}</p></div>
-      {loading ? <p role="status" className="p-8 text-center">{text('Loading your forecasts…', 'পূর্বাভাস লোড হচ্ছে…')}</p> : error ? <section className="mx-auto max-w-lg space-y-4 rounded-xl border bg-card p-8 text-center"><h2 className="text-xl font-bold">{text('Forecasts are unavailable right now', 'পূর্বাভাস এখন পাওয়া যাচ্ছে না')}</h2><p>{text('Please try again, or return to the marketplace.', 'আবার চেষ্টা করুন অথবা বাজারে ফিরে যান।')}</p><Button onClick={refetch}>{text('Try again', 'আবার চেষ্টা করুন')}</Button><Button variant="outline" asChild><Link to="/">{text('Back to marketplace', 'বাজারে ফিরুন')}</Link></Button></section> : !row ? <section className="rounded-xl border bg-card p-8 text-center"><Wheat className="mx-auto mb-3 size-10 text-primary" /><h2 className="text-xl font-semibold">{text('No forecasts yet', 'এখনও কোনো পূর্বাভাস নেই')}</h2><p className="mt-2 text-muted-foreground">{text('Your model data will appear here when it is available.', 'মডেলের তথ্য পাওয়া গেলে এখানে দেখা যাবে।')}</p></section> : <div className="grid items-start gap-6 md:grid-cols-[minmax(0,0.85fr)_minmax(0,1.4fr)]">
+     
+    return <div className={embedded ? '' : 'min-h-screen bg-background'}>
+    <main className={embedded ? 'space-y-5' : 'mx-auto max-w-5xl space-y-7 px-4 py-8 sm:py-12'}>
+      {!embedded && <div className="max-w-2xl"><p className="mb-3 flex items-center gap-2 text-sm font-semibold text-primary"><Wheat className="size-5" />{text('BIPONI · FARMER INSIGHTS', 'বিপণি · কৃষকের পরামর্শ')}</p><h1 className="font-display text-3xl font-bold sm:text-4xl">{text('Crop Price Advisor', 'ফসলের মূল্য পরামর্শ')}</h1><p className="mt-3 leading-relaxed text-muted-foreground">{text('A clearer picture of what your harvest could earn. Choose a crop and use your local price to explore the forecast.', 'আপনার ফসলের সম্ভাব্য দাম বুঝুন। ফসল বেছে নিয়ে স্থানীয় দাম দিয়ে পূর্বাভাস দেখুন।')}</p></div>}
+  {loading ? <p role="status" className="p-8 text-center">{text('Loading your forecasts…', 'পূর্বাভাস লোড হচ্ছে…')}</p> : error ? <section className="mx-auto max-w-lg space-y-4 rounded-xl border bg-card p-8 text-center"><h2 className="text-xl font-bold">{text('Forecasts are unavailable right now', 'পূর্বাভাস এখন পাওয়া যাচ্ছে না')}</h2><p>{text('Please try again, or return to the marketplace.', 'আবার চেষ্টা করুন অথবা বাজারে ফিরে যান।')}</p><Button onClick={refetch}>{text('Try again', 'আবার চেষ্টা করুন')}</Button><Button variant="outline" asChild><Link to="/">{text('Back to marketplace', 'বাজারে ফিরুন')}</Link></Button></section> : !row ? <section className="rounded-xl border bg-card p-8 text-center"><Wheat className="mx-auto mb-3 size-10 text-primary" /><h2 className="text-xl font-semibold">{text('No forecasts yet', 'এখনও কোনো পূর্বাভাস নেই')}</h2><p className="mt-2 text-muted-foreground">{text('Your model data will appear here when it is available.', 'মডেলের তথ্য পাওয়া গেলে এখানে দেখা যাবে।')}</p></section> : <div className="grid items-start gap-6 md:grid-cols-[minmax(0,0.85fr)_minmax(0,1.4fr)]">
         <section className="space-y-5 rounded-xl border bg-card p-5 sm:p-6">
           <h2 className="text-lg font-semibold">{text('Your crop & market', 'আপনার ফসল ও বাজার')}</h2>
           <label className="block space-y-2 text-sm font-medium"><span>{text('Crop', 'ফসল')}</span><select className="w-full rounded-md border bg-background p-3" aria-label={text('Crop', 'ফসল')} value={row.crop} onChange={e => updateSearch({ crop: e.target.value })}>{crops.map(id => <option key={id} value={id}>{label(id)}</option>)}</select></label>
@@ -47,11 +48,27 @@ function PriceAdvisor() {
             </div>
           </section>
           {today && isForecastStale(row.ref_date, today) && <p role="status" className="rounded-lg border bg-muted p-4 text-sm leading-relaxed">{text('Older data: these reference prices are more than 30 days old. This is a historical forecast, not a live market quote.', 'পুরোনো তথ্য: দামের এই তথ্য ৩০ দিনের বেশি পুরোনো। এটি ঐতিহাসিক পূর্বাভাস, সরাসরি বাজারদর নয়।')}</p>}
-          <Button variant="outline" asChild><Link to="/crop-reco">{text('Explore crop recommendations', 'ফসলের সুপারিশ দেখুন')}<ArrowUpRight /></Link></Button>
+                  {!embedded && <Button variant="outline" asChild><Link to="/crop-reco">{text('Explore crop recommendations', 'ফসলের সুপারিশ দেখুন')}<ArrowUpRight /></Link></Button>}
         </div>
       </div>}
     </main>
   </div>;
 }
+// The routed page keeps its state in the URL, exactly as before.
+function PriceAdvisor() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const updateSearch = (next: { crop: string; market?: string }) => {
+    const params = new URLSearchParams();
+    params.set('crop', next.crop);
+    if (next.market) params.set('market', next.market);
+    setSearchParams(params, { replace: true });
+  };
+  return <PriceAdvisorView crop={searchParams.get('crop') ?? undefined} market={searchParams.get('market') ?? undefined} onSelect={updateSearch} />;
+}
 
+// The same result page inside the assistant popup: state is local, the URL is untouched.
+export function AssistantPriceAdvisor({ crop: initialCrop, price }: { crop?: string; price?: string }) {
+  const [selection, setSelection] = useState<{ crop?: string; market?: string }>({ crop: initialCrop });
+  return <PriceAdvisorView embedded crop={selection.crop} market={selection.market} initialPrice={price} onSelect={setSelection} />;
+}
 export default PriceAdvisor;

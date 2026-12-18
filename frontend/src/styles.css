@@ -265,6 +265,23 @@ body:has(.app-bottom-nav) .assistant-panel { max-height: calc(100dvh - 10rem); }
   body:has(.app-bottom-nav) .assistant-launcher { bottom: 1rem; }
   body:has(.app-bottom-nav) .assistant-panel { bottom: 1.25rem; max-height: 90vh; }
 }
+/* Floating chat (AppShell): bottom right, above the phone tab bar and above the assistant's
+   button where the assistant is on the page; one floating window at a time. */
+.chat-launcher, .chat-window { bottom: 1rem; }
+.chat-window { max-height: calc(100dvh - 6rem); }
+body:has(.app-bottom-nav) .chat-launcher,
+body:has(.app-bottom-nav) .chat-window { bottom: calc(4.75rem + env(safe-area-inset-bottom)); }
+body:has(.app-bottom-nav) .chat-window { max-height: calc(100dvh - 10rem); }
+body:has(.assistant-launcher) .chat-launcher { bottom: 4.75rem; }
+body:has(.app-bottom-nav):has(.assistant-launcher) .chat-launcher { bottom: calc(8.5rem + env(safe-area-inset-bottom)); }
+body:has(.assistant-panel) .chat-launcher { display: none; }
+body:has(.chat-window) .assistant-launcher { display: none; }
+@media (min-width: 1024px) {
+  body:has(.app-bottom-nav) .chat-launcher,
+  body:has(.app-bottom-nav) .chat-window { bottom: 1rem; }
+  body:has(.app-bottom-nav) .chat-window { max-height: calc(100dvh - 6rem); }
+  body:has(.app-bottom-nav):has(.assistant-launcher) .chat-launcher { bottom: 4.75rem; }
+}
 .crop-analysis { font-family: "Noto Sans Bengali", var(--font-sans); }
 .map-surface { height: 660px; }
 .map-viewport, .map-content { width: 100% !important; height: 100% !important; }

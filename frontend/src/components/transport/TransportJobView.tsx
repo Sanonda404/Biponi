@@ -71,7 +71,7 @@ export function TransportJobView({ job, onChange }: { job: TransportJobDetail; o
           <section role="note" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm">
             <h2 className="font-semibold text-destructive">{t("Transport cancelled")}</h2>
             <dl className="mt-2 grid gap-3 sm:grid-cols-3">
-              <Detail label="Cancelled by">{cancellation.cancelled_by ? t(cancellation.cancelled_by === "driver" ? "Driver" : cancellation.cancelled_by === "buyer" ? "Buyer" : "Farmer") : "—"}</Detail>
+              <Detail label="Cancelled by">{cancellation.cancelled_by ? t(cancellation.cancelled_by === "support" ? "Biponi support" : cancellation.cancelled_by === "driver" ? "Driver" : cancellation.cancelled_by === "buyer" ? "Buyer" : "Farmer") : "—"}</Detail>
               <Detail label="Cancelled on">{cancellation.cancelled_at ? t(formatDateTime(cancellation.cancelled_at)) : "—"}</Detail>
               <Detail label="Reason">{cancellation.reason ?? "—"}</Detail>
             </dl>
@@ -87,7 +87,7 @@ export function TransportJobView({ job, onChange }: { job: TransportJobDetail; o
       </div>
 
       {/* Phones: the map and live status come first; desktop keeps them beside the details. */}
-      <aside className="order-first space-y-3 lg:order-none">
+      <aside className="order-first min-w-0 space-y-3 lg:order-none">
         {/* The buyer and the farmer follow their produce ("Apnar ponno kothay"); the driver sees the job's map. */}
         <h2 className="font-display text-xl font-semibold">{t(party ? TRACKING_TITLE : "Delivery map")}</h2>
         {/* Milestone 6: live tracking while the delivery is assigned or under way; otherwise the stored points */}

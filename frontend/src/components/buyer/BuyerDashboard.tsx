@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { Clock, LocateFixed, SlidersHorizontal } from "lucide-react";
+import { ExternalServicesCard } from "../external/ExternalServicesCard";
 import { useLanguage } from "../language-context";
 import { useAuth } from "../../hooks/use-auth";
 import { useApiResource } from "../../hooks/use-api-resource";
@@ -326,6 +327,9 @@ export function BuyerDashboard() {
             }
           />
         </section>
+
+        {/* Partner services (BRAC): business insurance */}
+        <ExternalServicesCard audience="buyer" />
       </div>
     </>
   );

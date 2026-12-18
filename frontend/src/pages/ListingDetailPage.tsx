@@ -28,6 +28,8 @@ import { ListingDetailSkeleton, ListingDetailView } from "../components/buyer/Li
 import { ErrorNotice, Notice } from "../components/buyer/ListingResults";
 import { BuyerTradeActions } from "../components/buyer/BuyerTradeActions";
 import { ListingImageGallery } from "../components/listing/ListingImageGallery";
+import { ListingPhoto } from "../components/buyer/ListingPhoto";
+import { PostMediaSection } from "../components/media/PostMediaSection";
 import { ThreadListItem } from "../components/trade/TradeListItems";
 import { TradePageFrame } from "../components/trade/TradePageFrame";
 import { useApiResource } from "../hooks/use-api-resource";
@@ -344,9 +346,13 @@ function FarmerListingDetail() {
     const canEdit = listing.permissions?.can_edit ?? true;
     const price = Number(listing.asking_price_per_kg);
 
+    // The same media buyers see: keep each item's type so a video plays instead of a broken image.
+    const mediaType = (p: object): "photo" | "video" | null =>
+      ((p as { media_type?: "photo" | "video" | null }).media_type ?? null);
     const galleryPhotos = photos.map((p, idx) => ({
       media_id: p.media_id,
       url: p.url,
+      media_type: mediaType(p),
       position: p.position ?? idx,
     }));
 
@@ -452,11 +458,23 @@ function FarmerListingDetail() {
                         className="overflow-hidden rounded-xl border bg-muted/20"
                       >
                         <div className="relative aspect-4/3 bg-muted">
-                          <img
-                            src={photo.url}
-                            alt={`${cropPrimary} ${idx + 1}`}
-                            className="h-full w-full object-cover"
-                          />
+                          {mediaType(photo) === "video" ? (
+                            <video
+                              src={photo.url}
+                              controls
+                              preload="metadata"
+                              className="h-full w-full bg-black object-contain"
+                            >
+                              <track kind="captions" />
+                            </video>
+                          ) : (
+                            <ListingPhoto
+                              url={photo.url}
+                              alt={`${cropPrimary} ${idx + 1}`}
+                              category={listing.crop.category ?? "other"}
+                              className="h-full w-full"
+                            />
+                          )}
                           {isMain && (
                             <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-0.5 text-xs font-semibold text-primary-foreground">
                               <Star className="size-3 fill-current" aria-hidden />
@@ -503,6 +521,11 @@ function FarmerListingDetail() {
                   {t("No photos added yet. Tap 'Add a photo' above to upload a picture of your crop.")}
                 </div>
               )}
+            </div>
+
+            {/* The post's videos: the same section buyers see, with your add / remove controls. */}
+            <div className="border-t pt-4">
+              <PostMediaSection kind="listing" postId={listing.listing_id} title="Videos" hideWhenEmpty />
             </div>
           </section>
 

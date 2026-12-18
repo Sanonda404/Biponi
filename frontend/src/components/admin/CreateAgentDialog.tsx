@@ -16,8 +16,9 @@ import {
 
 /**
  * Admin only (the server checks the role again): create a district agent from a name, phone
- * number and district. The server sets up the phone sign-in, the agent account and the agent
- * record; the agent then signs in with that phone number.
+ * number and district. The server creates the agent account and record; the agent signs in
+ * with that phone number and an SMS code, and that first sign-in links their account.
+ * Districts whose agent is paused are listed too: the new agent replaces the paused one.
  */
 export function CreateAgentDialog({
   open,
@@ -37,7 +38,7 @@ export function CreateAgentDialog({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const free = districts
-    .filter((d) => !d.agent_id)
+    .filter((d) => !d.agent_active)
     .sort((a, b) => pickName(language, a.name_en, a.name_bn).localeCompare(pickName(language, b.name_en, b.name_bn)));
 
   function reset() {
@@ -78,7 +79,7 @@ export function CreateAgentDialog({
         <DialogHeader>
           <DialogTitle>{t("Create a district agent")}</DialogTitle>
           <DialogDescription>
-            {t("The agent signs in with this phone number. Only districts without an agent are listed.")}
+            {t("The agent signs in with this phone number and an SMS code. Their account is linked the first time they sign in. Districts with an active agent are not listed.")}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-3" noValidate>
@@ -99,11 +100,12 @@ export function CreateAgentDialog({
               {free.map((d) => (
                 <option key={d.district_id} value={d.district_id}>
                   {pickName(language, d.name_en, d.name_bn)}
+                  {d.agent_id ? ` · ${t("replaces a paused agent")}` : ""}
                 </option>
               ))}
             </select>
           </label>
-          {free.length === 0 && <p className="text-xs text-muted-foreground">{t("Every district already has an agent.")}</p>}
+          {free.length === 0 && <p className="text-xs text-muted-foreground">{t("Every district already has an active agent.")}</p>}
           <ActionError message={error} />
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose} disabled={saving}>

@@ -103,7 +103,8 @@ export interface OrderBrief {
 
 export interface TransportCancellation {
   cancelled_at: string | null;
-  cancelled_by: "buyer" | "farmer" | "driver" | null;
+  /** support: Biponi support stopped a delivery that could not be completed. */
+  cancelled_by: "buyer" | "farmer" | "driver" | "support" | null;
   reason: string | null;
 }
 
@@ -113,6 +114,20 @@ export interface JobPermissions {
   can_start: boolean;
   can_update_progress: boolean;
   next_progress_pct: NextProgressPct | null;
+  /** Buyer: confirm receipt in the app once the harvest is picked up (backend 17 Dec). */
+  can_confirm_receipt?: boolean;
+  /** Driver: releasing a delivery already started needs a reason. */
+  cancel_needs_reason?: boolean;
+}
+
+/** Proof of handover (backend 17 Dec). `code` reaches the buyer only. */
+export interface Handover {
+  required: boolean;
+  confirmed_at: string | null;
+  method: "code" | "buyer" | "cash" | null;
+  code: string | null;
+  attempts_left: number;
+  can_buyer_confirm: boolean;
 }
 
 export interface TransportJob {
@@ -147,6 +162,7 @@ export interface TransportJobDetail extends TransportJob {
   progress: ProgressEntry[];
   map: DeliveryMap;
   permissions: JobPermissions;
+  handover?: Handover | null;
 }
 
 export interface DriverProfileView {
@@ -226,6 +242,8 @@ export interface ProgressBody {
   lat?: number | null;
   lng?: number | null;
   note?: string | null;
+  /** "Delivered" needs the buyer's 6-digit handover code (unless already confirmed). */
+  handover_code?: string | null;
 }
 
 export type DriverJobFilter = "assigned" | "in_progress" | "completed" | "cancelled";

@@ -20,6 +20,9 @@ class DistrictAgent(Base):
 
     __table_args__ = (
         Index("idx_district_agents_district_active", "district_id", "is_active"),
+        # migration 014: one ACTIVE agent per district (a replaced agent keeps their row)
+        Index("ux_district_agents_active_district", "district_id", unique=True,
+              postgresql_where=text("is_active"), sqlite_where=text("is_active")),
         CheckConstraint("char_length(name) >= 1", name="ck_district_agents_name"),  # migration 011
     )
 
@@ -31,11 +34,12 @@ class DistrictAgent(Base):
     )
     # districts.district_id is an INTEGER (it was mapped as a UUID, which PostgreSQL refuses).
     district_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("districts.district_id", ondelete="RESTRICT"), unique=True, nullable=False
+        Integer, ForeignKey("districts.district_id", ondelete="RESTRICT"), nullable=False
     )
     name: Mapped[str] = mapped_column(String(150), nullable=False)
     phone_number: Mapped[str] = mapped_column(String(30), unique=True, nullable=False)
-    firebase_uid: Mapped[str] = mapped_column(String(128), unique=True, nullable=False, index=True)
+    # NULL until the invited agent's first SMS-verified sign-in links it (migration 014).
+    firebase_uid: Mapped[Optional[str]] = mapped_column(String(128), unique=True, nullable=True, index=True)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"), default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_utcnow)
 

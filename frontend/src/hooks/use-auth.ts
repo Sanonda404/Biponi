@@ -4,7 +4,8 @@ import type { DistrictAgentProfile } from "../types/districtAgent";
 
 export type AuthState =
   | { status: "loading" }
-  | { status: "unauthenticated" }
+  /** signedOut: the person pressed "Logout" (not an expired session), so no page is remembered. */
+  | { status: "unauthenticated"; signedOut?: boolean }
   | { status: "needs_registration"; phone: string }
   | {
       status: "authenticated";

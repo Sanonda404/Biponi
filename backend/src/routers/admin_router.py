@@ -23,6 +23,8 @@ from src.schemas.admin import (
     AdminUserDetail,
     AdminUserRow,
     AgentActiveIn,
+    AgentDistrictIn,
+    AttentionOut,
     AuditOut,
     CoverageOut,
     DashboardOut,
@@ -37,7 +39,7 @@ from src.schemas.admin import (
 from src.schemas.marketplace import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
 from src.schemas.finance import BakiOut
 from src.schemas.district_agent import DistrictAgentResponse
-from src.services import admin_services, agent_provisioning, baki_services
+from src.services import admin_services, agent_provisioning, baki_services, transport_services
 from src.services.agent_provisioning import IdentityProvider
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
@@ -56,6 +58,12 @@ def dashboard(admin: Admin, db: Db) -> DashboardOut:
 
 
 # --- users -------------------------------------------------------------------
+@router.get("/attention", response_model=AttentionOut)
+def attention(admin: Admin, db: Db) -> AttentionOut:
+    """Counts of admin work waiting (the admin menu's badges)."""
+    return admin_services.attention(db)
+
+
 @router.get("/users", response_model=Page[AdminUserRow])
 def users(admin: Admin, db: Db, q: Search = None,
           role: Literal["farmer", "buyer", "driver", "agent", "admin"] | None = None,
@@ -114,8 +122,9 @@ def coverage(admin: Admin, db: Db) -> CoverageOut:
 @router.post("/agents", response_model=DistrictAgentResponse, status_code=status.HTTP_201_CREATED)
 def create_agent(body: AgentCreateIn, admin: Admin, db: Db,
                  provider: IdentityProvider = Depends(agent_provisioning.get_identity_provider)) -> DistrictAgentResponse:
-    """Create a district agent from a name, phone number and district. The server finds or
-    creates the Firebase phone sign-in and creates the agent's account and agent record."""
+    """Create a district agent from a name, phone number and district: their account and agent
+    record. The agent is linked to their Firebase phone sign-in when they first sign in with
+    that number (migration 014; before it, the server finds or creates the Firebase user)."""
     return agent_provisioning.create_agent(db, admin, name=body.name, phone_number=body.phone_number,
                                            district_id=body.district_id, firebase_uid=None, provider=provider)
 
@@ -123,6 +132,12 @@ def create_agent(body: AgentCreateIn, admin: Admin, db: Db,
 @router.post("/agents/{agent_id}/active", response_model=CoverageOut)
 def agent_active(agent_id: UUID, body: AgentActiveIn, admin: Admin, db: Db) -> CoverageOut:
     return admin_services.set_agent_active(db, admin, agent_id, body.active, body.reason)
+
+
+@router.post("/agents/{agent_id}/district", response_model=CoverageOut)
+def agent_district(agent_id: UUID, body: AgentDistrictIn, admin: Admin, db: Db) -> CoverageOut:
+    """Move an agent to another district (audited)."""
+    return admin_services.move_agent(db, admin, agent_id, body.district_id, body.reason)
 
 
 # --- listings ----------------------------------------------------------------
@@ -153,6 +168,17 @@ def orders(admin: Admin, db: Db, q: Search = None,
 
 @router.get("/orders/{order_id}", response_model=AdminOrderDetail)
 def order(order_id: UUID, admin: Admin, db: Db) -> AdminOrderDetail:
+    return admin_services.order_detail(db, order_id)
+
+
+@router.post("/orders/{order_id}/stop-delivery", response_model=AdminOrderDetail)
+def stop_delivery(order_id: UUID, body: ReasonField, admin: Admin, db: Db) -> AdminOrderDetail:
+    """Biponi support stops the order's delivery when it cannot be completed (audited). The order
+    goes back to `confirmed`: a new delivery can be requested, or the order cancelled."""
+    detail = admin_services.order_detail(db, order_id)
+    if detail.delivery_job_id is None or not detail.delivery_can_stop:
+        raise admin_services.no_delivery_to_stop()
+    transport_services.fail_delivery(db, admin, detail.delivery_job_id, body.reason)
     return admin_services.order_detail(db, order_id)
 
 

@@ -20,7 +20,10 @@ import farmerChatIcon from "../assets/farmer-chat-icon.png.asset.json";
 import { api } from "../api/api";
 import { farmerApi } from "../api/farmer_api";
 import type { Crop } from "../types/farmer";
-
+import {
+  AssistantOperation,
+  type ListingHandoff,
+} from "./assistant/AssistantOperation";
 
 type VoiceResultEvent = {
   results: {
@@ -40,6 +43,7 @@ type Stage =
   | "district"
   | "id"
   | "done"
+  | "intent-confirmed"
   | "listing-record"
   | "listing-review"
   | "listing-clarify"
@@ -58,6 +62,20 @@ type VoiceListingData = {
 };
 
 type VoiceExtractResponse = VoiceListingData;
+
+type FarmerOperation =
+  | "best_crop"
+  | "price_forecast"
+  | "create_listing"
+  | "negotiation_reply"
+  | "bid_on_request";
+
+type FarmerAssistantIntentResponse = {
+  operation: FarmerOperation | null;
+  decision: "confirm" | "confirmed" | "rejected" | "unclear";
+  reply: string;
+};
+
 
 type ListingRecognition = VoiceRecognition & {
   continuous?: boolean;
@@ -134,8 +152,22 @@ export function VoiceAssistant({ role }: { role: Role }) {
 
   const recognitionRef = useRef<VoiceRecognition | null>(null);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  
+const [pendingOperation, setPendingOperation] = useState<FarmerOperation | null>(null);
 
-  const options = voiceMenus[role];
+const [intentBusy, setIntentBusy] = useState(false);
+
+const intentAbortRef = useRef<AbortController | null>(null);
+    const intentTranscriptRef = useRef("");
+  const [operationUtterance, setOperationUtterance] = useState<{
+  id: number;
+  text: string;
+} | null>(null);
+const [wide, setWide] = useState(false);
+  
+const options =
+  role === "farmer" ? [] : voiceMenus[role];
+  
   const greeting = assistantGreeting[language];
 
   const spokenMenu = options
@@ -192,12 +224,8 @@ const photoInputRef = useRef<HTMLInputElement>(null);
     setListening(false);
     setVoiceName("");
     setError("");
-    setMessage(
-      language === "bn"
-        ? "আপনার পছন্দের সেবাটি নিচের বাটনে চাপ দিয়ে বেছে নিন। কথা বলতে মাইক্রোফোনে চাপুন।"
-        : "Choose a service using one of the buttons below. You can also speak using the microphone.",
-    );
-  }, [language]);
+    setMessage(initialPrompt);
+    }, [initialPrompt]);
 
   function stopSpeechAndListening() {
     recognitionRef.current?.stop();
@@ -247,17 +275,34 @@ const photoInputRef = useRef<HTMLInputElement>(null);
   }
 
   function openAssistant() {
-    setOpen(true);
-    speak(`${greeting} ${spokenMenu}`);
+  setOpen(true);
+
+  speak(
+    `${greeting} ${
+      role === "farmer" ? initialPrompt : spokenMenu
+    }`,
+  );
   }
 
   function closeAssistant() {
-    stopSpeechAndListening();
-    setOpen(false);
+  stopSpeechAndListening();
+
+  intentAbortRef.current?.abort();
+  intentAbortRef.current = null;
+  setIntentBusy(false);
+
+  setOpen(false);
   }
 
   function reset(speakMenu = true) {
     stopSpeechAndListening();
+    intentAbortRef.current?.abort();
+     intentAbortRef.current = null;
+
+setIntentBusy(false);
+setPendingOperation(null);
+    setOperationUtterance(null);
+setWide(false);
 
     setStage("menu");
     setSelected(null);
@@ -276,7 +321,11 @@ listingTranscriptRef.current = "";
 keepListingListeningRef.current = false;
 
     if (speakMenu) {
-      speak(`${initialPrompt} ${spokenMenu}`);
+  speak(
+    role === "farmer"
+      ? initialPrompt
+      : `${initialPrompt} ${spokenMenu}`,
+  );
     }
   }
 
@@ -673,6 +722,109 @@ async function publishVoiceListing() {
   }
       }
 
+ 
+// Crop listing: the assistant has collected and validated the details, so
+// hand them to the existing listing steps (photo, confirm, publish).
+function handleListingReady(data: ListingHandoff, crops: Crop[]) {
+  setCropOptions(crops);
+  setListingData(data);
+  setError("");
+  setStage("listing-photo");
+
+  const prompt =
+    language === "bn"
+      ? "চাইলে ফসলের একটি ছবি যোগ করতে পারেন। ছবি দেওয়া বাধ্যতামূলক নয়।"
+      : "You can add a photo of the crop if you like. It is optional.";
+
+  setMessage(prompt);
+  speak(prompt);
+}
+  async function handleFarmerIntent(recognizedText: string) {
+  if (intentBusy) return;
+
+  const controller = new AbortController();
+
+  intentAbortRef.current?.abort();
+  intentAbortRef.current = controller;
+
+  setIntentBusy(true);
+  setError("");
+
+  setMessage(
+    language === "bn"
+      ? "আপনার কথা বুঝে নিচ্ছি। একটু অপেক্ষা করুন..."
+      : "Understanding your request. Please wait...",
+  );
+
+  try {
+    const response = await api.post<FarmerAssistantIntentResponse>(
+      "/api/farmer/assistant/intent",
+      {
+        transcript: recognizedText,
+        pending_operation: pendingOperation,
+      },
+      {
+        signal: controller.signal,
+      },
+    );
+
+    if (controller.signal.aborted) return;
+
+    const result = response.data;
+
+        if (result.decision !== "confirmed") {
+      setMessage(result.reply);
+      speak(result.reply);
+        }
+    if (
+      result.decision === "confirmed" &&
+      result.operation
+    ) {
+      setPendingOperation(result.operation);
+            if (intentTranscriptRef.current) {
+        setOperationUtterance({
+          id: Date.now(),
+          text: intentTranscriptRef.current,
+        });
+            }
+      
+      setStage("intent-confirmed");
+    } else if (
+      result.decision === "confirm" &&
+      result.operation
+    ) {
+      intentTranscriptRef.current = recognizedText; 
+      setPendingOperation(result.operation);
+      setStage("menu");
+    } else if (result.decision === "rejected") {
+      setPendingOperation(null);
+      setStage("menu");
+    } else {
+      setPendingOperation(
+        result.operation ?? pendingOperation,
+      );
+      setStage("menu");
+    }
+  } catch {
+    if (!controller.signal.aborted) {
+      const reply =
+        language === "bn"
+          ? "দুঃখিত, আপনার কথা বুঝতে সমস্যা হয়েছে। আবার বলুন।"
+          : "Sorry, I couldn't understand your request. Please try again.";
+
+      setError(reply);
+      setMessage(reply);
+      speak(reply);
+    }
+  } finally {
+    if (intentAbortRef.current === controller) {
+      intentAbortRef.current = null;
+      setIntentBusy(false);
+    }
+  }
+}
+ 
+  
   function handleTranscript(recognizedText: string) {
     const clean = recognizedText.trim();
 
@@ -685,10 +837,21 @@ async function publishVoiceListing() {
 
     // Speech in the menu is transcription only.
     // Menu choices are made exclusively by clicking buttons.
-    if (stage === "menu") {
-      setError("");
-      return;
+    // Farmer operation selection is handled by Gemini.
+if (role === "farmer") {
+    if (stage === "intent-confirmed" && pendingOperation) {
+    setOperationUtterance({ id: Date.now(), text: clean });
+    return;
     }
+  void handleFarmerIntent(clean);
+  return;
+}
+
+// Keep the existing buyer and driver behaviour.
+if (stage === "menu") {
+  setError("");
+  return;
+}
 
     // Voice input continues to work for district and ID.
     if (stage === "district" || stage === "id") {
@@ -833,7 +996,11 @@ async function publishVoiceListing() {
 
   return (
     <section
-      className="assistant-panel fixed inset-x-3 bottom-3 z-50 mx-auto flex max-h-[90vh] max-w-md flex-col overflow-hidden rounded-xl border bg-card shadow-2xl sm:inset-x-auto sm:bottom-5 sm:right-5 sm:w-96"
+               className={`assistant-panel fixed inset-x-3 bottom-3 z-50 mx-auto flex max-h-[90vh] flex-col overflow-hidden rounded-xl border bg-card shadow-2xl sm:inset-x-auto sm:bottom-5 sm:right-5 ${
+        wide
+          ? "max-w-md sm:max-w-none sm:w-[min(56rem,calc(100vw_-_2.5rem))]"
+          : "max-w-md sm:w-96"
+      }`}
       aria-label={t("সহচরী বার্তালাপ")}
     >
       <header className="flex items-center gap-3 border-b bg-secondary/50 p-4">
@@ -892,6 +1059,32 @@ async function publishVoiceListing() {
             ))}
           </div>
         )}
+
+               {stage === "intent-confirmed" && pendingOperation && (
+          <div className="space-y-3">
+            <AssistantOperation
+              key={pendingOperation}
+              operation={pendingOperation}
+              utterance={operationUtterance}
+              onMessage={(text) => {
+                setMessage(text);
+                speak(text);
+              }}
+              onWide={setWide}
+              onListingReady={handleListingReady}
+            />
+
+            <Button
+              className="w-full"
+              variant="outline"
+              onClick={() => reset(true)}
+            >
+              {language === "bn"
+                ? "আবার কথা বলুন"
+                : "Start a new request"}
+            </Button>
+          </div>
+        )} 
 
         {stage === "listing-record" && (
   <div className="space-y-3">
@@ -1256,7 +1449,11 @@ async function publishVoiceListing() {
           variant={listening ? "destructive" : "default"}
           className="w-full"
           onClick={startListening}
-          disabled={!voiceSupported || stage === "done"}
+          disabled={
+  !voiceSupported ||
+  intentBusy ||
+  stage === "done"
+          }
         >
           {listening ? <Square /> : <Mic />}
 
@@ -1274,10 +1471,14 @@ async function publishVoiceListing() {
         </Button>
 
         <p className="mt-2 text-center text-[11px] text-muted-foreground">
-          {language === "bn"
-            ? "ডেমো সহচরী · সেবা বাটনে চাপুন · কথা বলতে মাইক্রোফোনে চাপুন"
-            : "Biponi Assistant · Select a service · Press the microphone to speak"}
-        </p>
+  {role === "farmer"
+    ? language === "bn"
+      ? "আপনার প্রয়োজনটি স্বাভাবিকভাবে বলুন · সহচরী আপনাকে সাহায্য করবে"
+      : "Tell the assistant what you need · It will guide you"
+    : language === "bn"
+      ? "ডেমো সহচরী · সেবা বাটনে চাপুন · কথা বলতে মাইক্রোফোনে চাপুন"
+      : "Biponi Assistant · Select a service · Press the microphone to speak"}
+</p>
       </footer>
     </section>
   );

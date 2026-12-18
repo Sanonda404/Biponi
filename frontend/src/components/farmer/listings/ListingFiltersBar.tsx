@@ -1,6 +1,7 @@
 import { Info, RotateCcw, Search } from "lucide-react";
 import { useLanguage } from "../../../components/language-context";
 import { Button } from "../../../components/ui/button";
+import { HScroller } from "../../kit/HScroller";
 import {
   extractCropCategories,
   formatCropCategory,
@@ -24,6 +25,8 @@ interface ListingsFilterBarProps {
   onSearchChange: (query: string) => void;
   crops: Crop[];
   onResetFilters: () => void;
+  /** How many of the loaded posts have each status ("all" = every loaded post). */
+  statusCounts?: Partial<Record<"all" | ListingStatus, number>>;
 }
 
 export function ListingsFilterBar({
@@ -37,6 +40,7 @@ export function ListingsFilterBar({
   onSearchChange,
   crops,
   onResetFilters,
+  statusCounts,
 }: ListingsFilterBarProps) {
   const { t, language } = useLanguage();
 
@@ -95,17 +99,15 @@ export function ListingsFilterBar({
         <p className="text-sm font-semibold text-foreground">
           {t("1. Filter by post status")}
         </p>
-        <div
-          className="flex flex-wrap gap-2"
-          role="group"
-          aria-label={t("Post status")}
-        >
+        {/* One row at every width: compact chips that scroll sideways when they do not fit. */}
+        <HScroller label={t("Post status")} trackClassName="gap-2">
           {LISTING_STATUSES.map((status) => {
             const active = statusFilter === status;
             const label =
               status === "all"
                 ? t("All posts")
                 : t(getFriendlyListingStatus(status).label);
+            const count = statusCounts?.[status];
 
             return (
               <button
@@ -114,17 +116,27 @@ export function ListingsFilterBar({
                 aria-pressed={active}
                 onClick={() => onStatusChange(status)}
                 className={cn(
-                  "min-h-11 rounded-xl border px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11",
                   active
                     ? "border-primary bg-primary text-primary-foreground shadow-xs"
                     : "border-border bg-background text-foreground hover:border-primary/50 hover:bg-muted/60",
                 )}
               >
                 {label}
+                {count !== undefined && (
+                  <span
+                    className={cn(
+                      "inline-flex min-w-6 justify-center rounded-full px-1.5 text-xs font-bold tabular",
+                      active ? "bg-primary-foreground/20" : "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    {t(String(count))}
+                  </span>
+                )}
               </button>
             );
           })}
-        </div>
+        </HScroller>
       </div>
 
       {/* 2. Category, Crop, Search */}

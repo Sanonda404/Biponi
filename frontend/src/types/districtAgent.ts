@@ -1,3 +1,5 @@
+import type { ListingPhoto } from "../lib/marketplace-types";
+
 export type ListingModerationDecision = "active" | "rejected";
 export type MessageStatus = "open" | "in_progress" | "resolved";
 export type FarmerMessageStatus = "open" | "in_progress" | "resolved";
@@ -74,6 +76,14 @@ export interface DistrictFarmerSummary {
   district_name_en?: string | null;
   district_name_bn?: string | null;
   district: BilingualName;
+  /** The farmer's activity, counted from their own posts and help requests. */
+  created_at?: string | null;
+  listings_total?: number;
+  listings_live?: number;
+  listings_pending?: number;
+  listings_rejected?: number;
+  last_listing_at?: string | null;
+  help_open?: number;
 }
 
 export interface PendingListingItem {
@@ -106,6 +116,44 @@ export interface PendingListingItem {
   district_id?: number | null;
   /** Whether an active agent covers that district (the admin queue shows every district). */
   district_has_active_agent?: boolean | null;
+  crop_category?: string | null;
+  harvest_date?: string | null;
+  available_from?: string | null;
+  expires_at?: string | null;
+  reject_reason?: string | null;
+  reviewed_at?: string | null;
+  /** Cover photo (first photo; never a video). */
+  photo_url?: string | null;
+  /** Every photo and video attached to the post, in order. */
+  photos?: ListingPhoto[];
+}
+
+export type AgentActivityKind = "listing_approved" | "listing_rejected" | "help_replied";
+
+export interface AgentActivityItem {
+  kind: AgentActivityKind;
+  at: string;
+  farmer_id: string;
+  farmer_name: string;
+  listing_id?: string | null;
+  message_id?: string | null;
+  crop?: BilingualName | null;
+  detail?: string | null;
+}
+
+export interface AgentOverview {
+  agent: DistrictAgentProfile;
+  farmers_total: number;
+  farmers_verified: number;
+  farmers_active: number;
+  listings_pending: number;
+  listings_live: number;
+  approved_by_me: number;
+  rejected_by_me: number;
+  help_open: number;
+  farmers_needing_help: number;
+  recent_pending: PendingListingItem[];
+  recent_activity: AgentActivityItem[];
 }
 
 export interface ListingReviewPayload {

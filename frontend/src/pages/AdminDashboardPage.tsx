@@ -1,28 +1,17 @@
-// /admin — the admin workspace's home: platform figures straight from the database (no
-// estimates), each one opening the page behind it, and 30-day charts of the real rows.
-import type { ReactNode } from "react";
-import {
-  AlertTriangle,
-  BadgeCheck,
-  ClipboardCheck,
-  Gavel,
-  HandCoins,
-  Landmark,
-  MapPinned,
-  Package,
-  Receipt,
-  RefreshCw,
-  ShieldCheck,
-  Truck,
-  Users,
-} from "lucide-react";
+// /admin — the admin workspace's home. It answers, in this order:
+//   1. What needs me?      one list of the work waiting, most urgent first (only what waits);
+//   2. What is happening?  the marketplace, people and money, each a compact strip of figures;
+//   3. How is it going?    30-day charts of the real rows.
+// Every figure comes from the database when the page loads (GET /api/admin/dashboard) and opens
+// the page behind it.
+import { BadgeCheck, RefreshCw } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useLanguage } from "../components/language-context";
-import { AdminFrame } from "../components/admin/AdminKit";
-import { StatTile } from "../components/kit/StatTile";
+import { AdminFrame, AttentionList, MetricStrip } from "../components/admin/AdminKit";
 import { ErrorState, SkeletonCards } from "../components/kit/States";
 import { Button } from "../components/ui/button";
 import { useLiveResource } from "../hooks/use-live-resource";
+import { attentionItems } from "../lib/admin-attention";
 import { adminApi, humanize, taka, type DayPoint, type NamedCount, formatWhen } from "../lib/admin-api";
 
 const tooltipStyle = {
@@ -110,30 +99,20 @@ function SplitChart({ title, rows, empty }: { title: string; rows: NamedCount[];
   );
 }
 
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  const { t } = useLanguage();
-  return (
-    <section className="space-y-3">
-      <h2 className="text-sm font-semibold text-muted-foreground">{t(title)}</h2>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">{children}</div>
-    </section>
-  );
-}
-
 export function AdminDashboardPage() {
   const { t, language } = useLanguage();
   const board = useLiveResource("admin-dashboard", (signal) => adminApi.dashboard(signal), { pollMs: 60_000 });
 
   if (board.state.status === "loading") {
     return (
-      <AdminFrame title="Admin dashboard">
-        <SkeletonCards count={8} />
+      <AdminFrame title="Dashboard">
+        <SkeletonCards count={6} />
       </AdminFrame>
     );
   }
   if (board.state.status === "error") {
     return (
-      <AdminFrame title="Admin dashboard">
+      <AdminFrame title="Dashboard">
         <ErrorState message={board.state.error.message} onRetry={board.reload} />
       </AdminFrame>
     );
@@ -142,83 +121,87 @@ export function AdminDashboardPage() {
   const n = (v: number) => t(String(v));
   const role = (r: string) => d.users_by_role[r] ?? 0;
   const status = (s: string) => d.orders_by_status[s] ?? 0;
+  const attention = (count: number) => (count > 0 ? "attention" : "default") as "attention" | "default";
 
   return (
     <AdminFrame
-      title="Admin dashboard"
-      description="Every figure is counted from the database when the page loads."
+      title="Dashboard"
+      description="What is happening in Biponi, and what needs you."
       actions={
-        <Button type="button" variant="outline" size="sm" onClick={board.reload}>
-          <RefreshCw aria-hidden />
-          {t("Refresh")}
-        </Button>
+        <div className="flex items-center gap-3">
+          <span className="hidden text-xs text-muted-foreground sm:inline">
+            {t("Updated")} {formatWhen(d.generated_at, language)}
+          </span>
+          <Button type="button" variant="outline" size="sm" onClick={board.reload}>
+            <RefreshCw aria-hidden />
+            {t("Refresh")}
+          </Button>
+        </div>
       }
     >
-      <p className="-mt-3 text-xs text-muted-foreground">
-        {t("Updated")} {formatWhen(d.generated_at, language)}
-      </p>
+      <section className="space-y-3" aria-labelledby="needs-attention">
+        <h2 id="needs-attention" className="font-display text-lg font-semibold">{t("Needs your attention")}</h2>
+        <AttentionList
+          items={attentionItems(d)}
+          emptyTitle="All clear"
+          emptyText="Nothing is waiting for an admin right now."
+        />
+      </section>
 
-      <Group title="Needs attention">
-        <StatTile label={t("Listings waiting for review")} value={n(d.listings_pending)} icon={<ClipboardCheck />}
-          tone={d.listings_pending ? "warning" : "default"} to="/admin/listings" hint={t("Review")} />
-        <StatTile label={t("Drivers waiting for verification")} value={n(d.drivers_pending)} icon={<Truck />}
-          tone={d.drivers_pending ? "warning" : "default"} to="/admin/drivers?status=pending" hint={t("Verify")} />
-        <StatTile label={t("Open disputes")} value={n(d.disputes_open)} icon={<Gavel />}
-          tone={d.disputes_open ? "clay" : "default"} to="/admin/disputes" hint={t("Handle")} />
-        <StatTile label={t("Reported reviews")} value={n(d.reviews_reported)} icon={<ShieldCheck />}
-          tone={d.reviews_reported ? "warning" : "default"} to="/admin/reviews" hint={t("Moderate")} />
-        <StatTile label={t("Withdrawals waiting")} value={n(d.withdrawals_pending)} icon={<Landmark />}
-          tone={d.withdrawals_pending ? "warning" : "default"} to="/admin/finance" hint={t("Finance")} />
-        <StatTile label={t("Cash to collect")} value={n(d.collections_pending)} icon={<HandCoins />}
-          to="/admin/finance" hint={t("Cash on delivery")} />
-        <StatTile label={t("Outstanding (baki)")} value={taka(d.outstanding_amount)} icon={<HandCoins />}
-          tone={d.overdue_orders ? "clay" : "default"} to="/admin/orders?payment=baki"
-          hint={`${n(d.outstanding_orders)} ${t("orders")} · ${n(d.overdue_orders)} ${t("overdue")}`} />
-        <StatTile label={t("Districts without an agent")} value={n(d.districts_without_agent)} icon={<MapPinned />}
-          to="/admin/agents" hint={`${n(d.agents_active)} ${t("active agents")}`} />
-      </Group>
+      <MetricStrip
+        title="Marketplace"
+        metrics={[
+          { label: "Live listings", value: n(d.listings_active), to: "/admin/listings?tab=active",
+            hint: `${n(d.listings_rejected)} ${t("rejected")}` },
+          { label: "All orders", value: n(d.orders_total), to: "/admin/orders" },
+          { label: "Completed sales", value: n(status("delivered") + status("completed")), to: "/admin/orders?status=delivered" },
+          { label: "Active deliveries", value: n(d.deliveries_active), to: "/admin/orders?status=in_transit",
+            hint: `${n(d.deliveries_completed ?? 0)} ${t("delivered in all")}` },
+          { label: "Waiting for a driver", value: n(d.transport_requests_open ?? 0), to: "/admin/orders?status=confirmed",
+            hint: t("Open transport requests") },
+        ]}
+      />
 
-      <Group title="People">
-        <StatTile label={t("All accounts")} value={n(d.users_total)} icon={<Users />} to="/admin/users"
-          hint={`${n(d.users_verified)} ${t("verified")} · ${n(d.users_unverified)} ${t("not verified")}`} />
-        <StatTile label={t("Farmers")} value={n(role("farmer"))} to="/admin/users?role=farmer" hint={t("Open list")} />
-        <StatTile label={t("Buyers")} value={n(role("buyer"))} to="/admin/users?role=buyer" hint={t("Open list")} />
-        <StatTile label={t("Drivers")} value={n(role("driver"))} to="/admin/drivers"
-          hint={`${n(d.drivers_verified)} ${t("verified")}`} />
-        <StatTile label={t("Suspended accounts")} value={n(d.users_suspended)} icon={<AlertTriangle />}
-          tone={d.users_suspended ? "clay" : "default"} to="/admin/users?status=suspended" hint={t("Open list")} />
-        <StatTile label={t("District agents")} value={`${n(d.agents_active)} / ${n(d.agents_total)}`} icon={<BadgeCheck />}
-          to="/admin/agents" hint={t("Active / all")} />
-      </Group>
+      <MetricStrip
+        title="People"
+        metrics={[
+          { label: "All accounts", value: n(d.users_total), to: "/admin/users",
+            hint: `${n(d.users_verified)} ${t("verified")}` },
+          { label: "Farmers", value: n(role("farmer")), to: "/admin/users?role=farmer" },
+          { label: "Buyers", value: n(role("buyer")), to: "/admin/users?role=buyer" },
+          { label: "Drivers", value: n(role("driver")), to: "/admin/drivers", hint: `${n(d.drivers_verified)} ${t("verified")}` },
+          { label: "District agents", value: `${n(d.agents_active)} / ${n(d.agents_total)}`, to: "/admin/agents",
+            hint: t("Active / all") },
+          { label: "Suspended", value: n(d.users_suspended), to: "/admin/users?status=suspended",
+            tone: attention(d.users_suspended) },
+        ]}
+      />
 
-      <Group title="Trade and delivery">
-        <StatTile label={t("Live listings")} value={n(d.listings_active)} icon={<Package />} to="/admin/listings?tab=active" hint={t("Open list")} />
-        <StatTile label={t("Rejected listings")} value={n(d.listings_rejected)} to="/admin/listings?tab=rejected" hint={t("Open list")} />
-        <StatTile label={t("All orders")} value={n(d.orders_total)} to="/admin/orders" hint={t("Monitor")} />
-        <StatTile label={t("Completed orders")} value={n(status("delivered") + status("completed"))} to="/admin/orders?status=delivered" hint={t("Open list")} />
-        <StatTile label={t("Active deliveries")} value={n(d.deliveries_active)} icon={<Truck />} to="/admin/orders?status=in_transit" hint={t("Open list")} />
-        <StatTile label={t("Payments received")} value={taka(d.payments_settled_amount)} icon={<Landmark />}
-          to="/admin/finance" hint={`${n(d.payments_settled_count)} ${t("payments")}`} />
-      </Group>
+      <MetricStrip
+        title="Money"
+        metrics={[
+          { label: "Payments received", value: taka(d.payments_settled_amount), to: "/admin/finance?tab=payments",
+            hint: `${n(d.payments_settled_count)} ${t("payments")}` },
+          { label: "Outstanding (baki)", value: taka(d.outstanding_amount), to: "/admin/baki",
+            hint: `${n(d.outstanding_orders)} ${t("orders")} · ${n(d.overdue_orders)} ${t("overdue")}`,
+            tone: attention(d.overdue_orders) },
+          { label: "Confirmation fees due", value: taka(d.confirmation_fees_pending_amount ?? "0"), to: "/admin/finance?tab=payments",
+            hint: `${n(d.confirmation_fees_pending_orders ?? 0)} ${t("orders")}` },
+          { label: "Cash to collect", value: n(d.collections_pending), to: "/admin/finance?tab=cod",
+            hint: t("Cash on delivery") },
+          { label: "Biponi fees collected", value: taka(d.platform_fees_collected ?? "0"), to: "/admin/finance",
+            hint: `${t("Driver fees")}: ${taka(d.driver_fees_collected ?? "0")}` },
+        ]}
+      />
 
-      <Group title="Fees, transport and agents">
-        <StatTile label={t("Confirmation fees waiting")} value={n(d.confirmation_fees_pending_orders ?? 0)} icon={<Receipt />}
-          tone={d.confirmation_fees_pending_orders ? "clay" : "default"} to="/admin/orders?status=confirmed"
-          hint={taka(d.confirmation_fees_pending_amount ?? "0")} />
-        <StatTile label={t("Biponi fees collected")} value={taka(d.platform_fees_collected ?? "0")} icon={<Landmark />}
-          to="/admin/finance" hint={t("Confirmation fees received")} />
-        <StatTile label={t("Open transport requests")} value={n(d.transport_requests_open ?? 0)} icon={<Truck />}
-          to="/admin/orders" hint={t("Waiting for a driver")} />
-        <StatTile label={t("Completed deliveries")} value={n(d.deliveries_completed ?? 0)} icon={<Truck />}
-          to="/admin/orders?status=delivered" hint={t("Open list")} />
-        <StatTile label={t("Driver fees")} value={taka(d.driver_fees_collected ?? "0")} icon={<HandCoins />}
-          to="/admin/finance" hint={`${t("Agreed")}: ${taka(d.driver_fees_agreed ?? "0")}`} />
-        <StatTile label={t("Agent reviews (30 days)")} value={n(d.agent_reviews_30d ?? 0)} icon={<BadgeCheck />}
-          to="/admin/agents" hint={`${n(d.districts_without_agent)} ${t("districts without an agent")}`} />
-      </Group>
-
-      <section className="space-y-3">
-        <h2 className="text-sm font-semibold text-muted-foreground">{t("Last 30 days")}</h2>
+      <section className="space-y-3" aria-labelledby="trends">
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 id="trends" className="font-display text-lg font-semibold">{t("Last 30 days")}</h2>
+          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <BadgeCheck className="size-3.5" aria-hidden />
+            {n(d.agent_reviews_30d ?? 0)} {t("listings reviewed by agents")}
+          </span>
+        </div>
         <div className="grid gap-4 lg:grid-cols-3">
           <DailyChart title="New accounts" points={d.registrations} metric="count" unit="Accounts" />
           <DailyChart title="Orders confirmed" points={d.orders_daily} metric="count" unit="Orders" />

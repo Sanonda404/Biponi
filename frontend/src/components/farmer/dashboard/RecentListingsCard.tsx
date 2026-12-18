@@ -8,6 +8,8 @@ import {
 import type { ActiveListingItem } from "../../../types/types";
 import { useLanguage } from "../../language-context";
 import { Button } from "../../ui/button";
+import { ListingPhoto } from "../../buyer/ListingPhoto";
+import { reviewCover } from "../../../lib/listing-review-format";
 
 interface RecentListingsCardProps {
   listings: ActiveListingItem[];
@@ -109,6 +111,21 @@ export function RecentListingsCard({
                 key={item.listing_id}
                 className="flex flex-col gap-2.5 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
               >
+                <div className="flex min-w-0 items-start gap-3">
+                {/* The post's cover photo (the same one buyers see), or the crop's icon. */}
+                <Link
+                  to={`/listings/${encodeURIComponent(item.listing_id)}`}
+                  tabIndex={-1}
+                  aria-hidden
+                  className="shrink-0 overflow-hidden rounded-xl border"
+                >
+                  <ListingPhoto
+                    url={reviewCover(item)}
+                    alt=""
+                    category={item.crop?.category}
+                    className="size-14 [&_svg]:size-6"
+                  />
+                </Link>
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <Link
@@ -140,6 +157,7 @@ export function RecentListingsCard({
                       {expiresText ? `${t("Available until")}: ${expiresText}` : ""}
                     </p>
                   )}
+                </div>
                 </div>
 
                 <div className="shrink-0 sm:text-right">

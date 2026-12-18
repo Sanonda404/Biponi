@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useId, useRef, useState, type ChangeEvent } from "react";
-import { ArrowLeft, ArrowRight, ImagePlus, Loader2, RotateCcw, Star, Trash2, X } from "lucide-react";
+import { useCallback, useEffect, useId, useRef, useState, type ChangeEvent, type DragEvent } from "react";
+import { ArrowLeft, ArrowRight, ImagePlus, Loader2, RotateCcw, Star, Trash2, Upload, X } from "lucide-react";
 import { useLanguage } from "../language-context";
 import { Button } from "../ui/button";
 import { Skeleton } from "../ui/skeleton";
@@ -10,6 +10,7 @@ import {
   freeSlots,
   moveItem,
   photoApi,
+  planSelection,
   precheckFile,
   preparePhoto,
   uploadName,
@@ -19,7 +20,9 @@ import type { ListingPhoto } from "../../lib/marketplace-types";
 import type { FarmerPhoto, UploadPolicy } from "../../lib/trade-types";
 import { TRADE_LIMITS } from "../../lib/trade-types";
 
-type ItemState = "queued" | "preparing" | "uploading" | "error";
+// selected: chosen and previewed, waiting for "Upload" (it can still be removed);
+// queued -> preparing -> uploading: on its way; error: refused or failed (retry or remove).
+type ItemState = "selected" | "queued" | "preparing" | "uploading" | "error";
 
 interface QueueItem {
   key: string;
@@ -53,9 +56,10 @@ function objectUrl(file: File): string | null {
 }
 
 /**
- * Photos of one listing, for its farmer: add several at once (each with a preview and an
- * upload progress bar), retry or cancel a failed / running upload, remove a saved photo,
- * and change the order (the first photo is the cover buyers see on cards).
+ * Photos of one listing, for its farmer: choose several at once (or drag them in on a
+ * desktop), check the previews and remove any before uploading, then upload them (each with
+ * a progress bar), retry or cancel a failed / running upload, remove a saved photo, and
+ * change the order (the first photo is the cover buyers see on cards).
  *
  * Uploads run one at a time through the backend, which checks ownership, type and size,
  * removes location and camera metadata, and never stores the same picture twice. A photo
@@ -69,6 +73,7 @@ export function ListingImageUploader({
   initialPhotos,
   initialPolicy,
   onChange,
+  onActivityChange,
   api = photoApi,
   prepare = preparePhoto,
 }: {
@@ -79,6 +84,8 @@ export function ListingImageUploader({
   initialPolicy?: UploadPolicy;
   /** Called with the saved photos, in display order, after every change. */
   onChange?: (photos: FarmerPhoto[]) => void;
+  /** Called when uploads start or finish, and when chosen photos wait for "Upload". */
+  onActivityChange?: (activity: { uploading: boolean; waiting: number }) => void;
   api?: Pick<PhotoApi, "list" | "policy" | "upload" | "remove" | "reorder">;
   prepare?: (file: File) => Promise<Blob>;
 }) {
@@ -91,6 +98,7 @@ export function ListingImageUploader({
   const [notice, setNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyPhoto, setBusyPhoto] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
   const itemsRef = useRef(items);
   itemsRef.current = items;
   const onChangeRef = useRef(onChange);
@@ -166,7 +174,9 @@ export function ListingImageUploader({
           onProgress: (fraction) => patch(next.key, { progress: fraction }),
         });
         publish(result.photos.items);
+        const more = itemsRef.current.some((item) => item.key !== next.key && item.state === "queued");
         if (!result.created) setNotice("This photo is already on the listing.");
+        else if (!more) setNotice("Photos uploaded. They are saved on your listing.");
         drop(next.key);
         void refreshPolicy();
       } catch (err) {
@@ -179,34 +189,64 @@ export function ListingImageUploader({
 
   const saved = photos ?? [];
   const pending = items.filter((item) => item.state !== "error").length;
+  const selected = items.filter((item) => item.state === "selected");
+  const busy = items.some((item) => item.state === "queued" || item.state === "preparing" || item.state === "uploading");
+  const activityRef = useRef(onActivityChange);
+  activityRef.current = onActivityChange;
+  useEffect(() => {
+    activityRef.current?.({ uploading: busy, waiting: selected.length });
+  }, [busy, selected.length]);
   const maxPhotos = policy?.max_photos ?? TRADE_LIMITS.maxPhotos;
   const slots = freeSlots(maxPhotos, saved.length, pending);
   const canUpload = Boolean(policy?.can_upload) && slots > 0;
   const frozen = policy?.reason === "This listing can no longer be changed.";
 
+  /** Chosen or dropped files become previews; nothing is sent until "Upload". */
+  function addFiles(files: File[]) {
+    setNotice(null);
+    setActionError(null);
+    const plan = planSelection(files, slots);
+    if (plan.full) setActionError(PHOTO_MESSAGES.full);
+    const accepted: QueueItem[] = plan.items.map(({ file, problem }) => ({
+      key: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      file,
+      preview: problem ? null : objectUrl(file),
+      state: problem ? "error" : "selected",
+      progress: 0,
+      error: problem,
+      controller: null,
+    }));
+    if (accepted.length) setItems((current) => [...current, ...accepted]);
+  }
+
   function choose(event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? []);
     event.target.value = ""; // the same file can be chosen again after removing it
+    addFiles(files);
+  }
+
+  function uploadSelected() {
     setNotice(null);
     setActionError(null);
-    const accepted: QueueItem[] = [];
-    for (const file of files) {
-      if (accepted.length >= slots) {
-        setActionError(PHOTO_MESSAGES.full);
-        break;
-      }
-      const problem = precheckFile(file);
-      accepted.push({
-        key: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-        file,
-        preview: problem ? null : objectUrl(file),
-        state: problem ? "error" : "queued",
-        progress: 0,
-        error: problem,
-        controller: null,
-      });
-    }
-    if (accepted.length) setItems((current) => [...current, ...accepted]);
+    setItems((current) => current.map((item) => (item.state === "selected" ? { ...item, state: "queued" } : item)));
+  }
+
+  // drag and drop (desktop): the same checks as choosing
+  const acceptsDrop = Boolean(policy?.can_upload) && !frozen;
+  function onDragOver(event: DragEvent<HTMLElement>) {
+    if (!acceptsDrop || !Array.from(event.dataTransfer?.types ?? []).includes("Files")) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+    setDragging(true);
+  }
+  function onDragLeave(event: DragEvent<HTMLElement>) {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
+  }
+  function onDrop(event: DragEvent<HTMLElement>) {
+    if (!acceptsDrop) return;
+    event.preventDefault();
+    setDragging(false);
+    addFiles(Array.from(event.dataTransfer?.files ?? []));
   }
 
   async function remove(photo: FarmerPhoto) {
@@ -256,7 +296,14 @@ export function ListingImageUploader({
   }
 
   return (
-    <section className="space-y-3" aria-labelledby={`${id}-title`}>
+    <section
+      className={cn("space-y-3 rounded-lg transition-colors", dragging && "bg-primary/5 ring-2 ring-primary ring-offset-2")}
+      aria-labelledby={`${id}-title`}
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
+      data-testid="photo-uploader"
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 id={`${id}-title`} className="text-sm font-medium">
           {t("Photos")}{" "}
@@ -343,7 +390,10 @@ export function ListingImageUploader({
                   <ImagePlus className="size-8" />
                 </div>
               )}
-              {item.state !== "error" && (
+              {item.state === "selected" && (
+                <span className="absolute inset-x-2 bottom-2 rounded bg-card/90 p-1.5 text-xs">{t("Ready to upload")}</span>
+              )}
+              {item.state !== "error" && item.state !== "selected" && (
                 <div className="absolute inset-x-2 bottom-2 space-y-1 rounded bg-card/90 p-1.5 text-xs">
                   <p>{t(item.state === "uploading" ? "Uploading…" : item.state === "preparing" ? "Preparing…" : "Waiting…")}</p>
                   <div
@@ -378,9 +428,15 @@ export function ListingImageUploader({
                     {t("Retry")}
                   </Button>
                 )}
-                <Button type="button" size="sm" variant="ghost" onClick={() => drop(item.key)}>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => drop(item.key)}
+                  aria-label={t(item.state === "error" || item.state === "selected" ? "Remove this photo" : "Cancel this upload")}
+                >
                   <X />
-                  {t(item.state === "error" ? "Remove" : "Cancel")}
+                  {t(item.state === "error" || item.state === "selected" ? "Remove" : "Cancel")}
                 </Button>
               </div>
             </div>
@@ -395,6 +451,7 @@ export function ListingImageUploader({
             >
               <ImagePlus className="size-7" />
               <span className="font-medium">{t("Add photos")}</span>
+              <span className="hidden text-xs md:block">{t("or drag them here")}</span>
               <span className="text-xs">
                 {t("Photos left")}: {t(String(slots))}
               </span>
@@ -410,6 +467,24 @@ export function ListingImageUploader({
           </li>
         )}
       </ul>
+
+      {selected.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/40 p-2">
+          <p className="text-xs text-muted-foreground">
+            {t("Check the photos, remove any you do not want, then upload.")}
+          </p>
+          <Button type="button" size="sm" onClick={uploadSelected} disabled={!policy.can_upload || busy}>
+            {busy ? <Loader2 className="animate-spin" /> : <Upload />}
+            {t(selected.length === 1 ? "Upload 1 photo" : `Upload ${selected.length} photos`)}
+          </Button>
+        </div>
+      )}
+      {busy && (
+        <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Loader2 className="size-3.5 animate-spin" />
+          {t("Uploading photos… Keep this window open.")}
+        </p>
+      )}
 
       {saved.length === 0 && items.length === 0 && (
         <p className="text-sm text-muted-foreground">{t("No photos yet. Listings with photos get more offers.")}</p>
