@@ -105,6 +105,7 @@ const NAV: Record<NavRole, RoleNav> = {
               { to: "/", label: "Overview" },
               { to: "/wallet", label: "Wallet" },
               { to: "/baki", label: "Baki" },
+              { to: "/offline-demo", label: "অফলাইন ডেমো" },
               { to: "/help", label: "Help"}
             ],
           },
