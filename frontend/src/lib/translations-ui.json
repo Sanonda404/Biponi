@@ -782,5 +782,6 @@
   ["Save driver", "চালক সংরক্ষণ করুন"],
   ["Driver details updated", "চালকের তথ্য হালনাগাদ হয়েছে"],
   ["Delivery updated", "ডেলিভারি হালনাগাদ হয়েছে"],
-  ["Picked up", "সংগ্রহ করা হয়েছে"]
+  ["Picked up", "সংগ্রহ করা হয়েছে"],
+  ["Best offers could not be calculated right now. Please try again; if it keeps failing, contact support.", "এই মুহূর্তে সেরা অফার হিসাব করা যায়নি। আবার চেষ্টা করুন; সমস্যা থেকে গেলে সহায়তার সাথে যোগাযোগ করুন।"]
 ]

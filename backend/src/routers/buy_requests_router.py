@@ -1,7 +1,8 @@
+import logging
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from src.core.database import get_db
@@ -39,6 +40,8 @@ from src.services.buy_requests_services import (
 from src.services.optimize_bids import get_optimized_bid
 
 router = APIRouter(prefix="/api/buy-requests", tags=["buy-requests"])
+logger = logging.getLogger(__name__)
+E_BEST_OFFERS = "Best offers could not be calculated right now. Please try again; if it keeps failing, contact support."
 
 
 # --- Farmer Crops ---
@@ -191,4 +194,12 @@ def get_best_bids(
     current_user=Depends(get_active_user),
     db: Session = Depends(get_db),
 ) -> BestBids:
-    return get_optimized_bid(request_id, current_user, db, alpha, include_new_farmers, cutoff_rating)
+    try:
+        return get_optimized_bid(request_id, current_user, db, alpha, include_new_farmers, cutoff_rating)
+    except HTTPException:
+        raise
+    except Exception:
+        # The full traceback goes to the server log; the buyer gets a message about this feature.
+        logger.exception("Best-offer matching failed for buy request %s (alpha=%s, include_new_farmers=%s, "
+                         "cutoff_rating=%s)", request_id, alpha, include_new_farmers, cutoff_rating)
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=E_BEST_OFFERS) from None

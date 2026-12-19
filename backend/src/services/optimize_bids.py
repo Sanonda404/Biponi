@@ -70,16 +70,29 @@ MIN_TAKE_KG = 50               # avoid tiny pickups
 # ---------------------------------------------------------------------------
 # Distances: union centre points (PostGIS) + straight-line distance x ROAD_FACTOR
 # ---------------------------------------------------------------------------
+_CENTROID_SQL = (
+    "SELECT union_id, {s}ST_Y({s}ST_Centroid(geom)) AS lat, {s}ST_X({s}ST_Centroid(geom)) AS lng "
+    "FROM unions WHERE union_id = ANY(:ids) AND geom IS NOT NULL"
+)
+
+
 def _union_centroids(db: Session, union_ids: set[int]) -> dict[int, tuple[float, float]]:
-    """union_id -> (lat, lng) of the union's geometric centre. geom is SRID 4326: x = lng, y = lat."""
-    rows = db.execute(
-        text(
-            "SELECT union_id, ST_Y(ST_Centroid(geom)) AS lat, ST_X(ST_Centroid(geom)) AS lng "
-            "FROM unions WHERE union_id = ANY(:ids) AND geom IS NOT NULL"
-        ),
-        {"ids": list(union_ids)},
-    ).all()
-    return {r.union_id: (float(r.lat), float(r.lng)) for r in rows}
+    """union_id -> (lat, lng) of the union's geometric centre. geom is SRID 4326: x = lng, y = lat.
+
+    On Supabase PostGIS lives in the "extensions" schema, which is not always on the
+    connection's search_path: retry with schema-qualified functions. Each try runs in a
+    savepoint so a failed query does not abort the request's transaction; if neither works,
+    the caller falls back to its default distance (logged)."""
+    for schema in ("", "extensions."):
+        try:
+            with db.begin_nested():
+                rows = db.execute(text(_CENTROID_SQL.format(s=schema)), {"ids": list(union_ids)}).all()
+            return {r.union_id: (float(r.lat), float(r.lng)) for r in rows}
+        except DBAPIError as exc:
+            logger.warning("Union centroid lookup failed (%sST_*): %s", schema or "unqualified ",
+                           str(getattr(exc, "orig", exc)).splitlines()[0])
+    logger.error("PostGIS centroid lookup unavailable; using the default distance for every farmer")
+    return {}
 
 
 def _haversine_km(a: tuple[float, float], b: tuple[float, float]) -> float:
