@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type * as LeafletNamespace from "leaflet";
+import { followContainerSize } from "../../lib/map-resize";
 import { toast } from "sonner";
 import { Clock, Crosshair, Expand, Layers, Loader2, MapPin, Maximize2, Minimize2, Navigation, Pause, Play, Radio, Route, ShieldCheck, Square } from "lucide-react";
 import { useLanguage } from "../language-context";
@@ -96,6 +97,7 @@ export function LiveTrackingMap({ tracking, className }: { tracking: Tracking; c
       leaflet.current = L;
       const instance = L.map(el.current, { maxZoom: 18, minZoom: 6, zoomControl: true }).setView([23.7, 90.35], 7);
       map.current = instance;
+      followContainerSize(instance);
       // Moving the map by hand stops following the driver (until "Recentre").
       instance.on("dragstart", () => setFollow(false));
       setReady(true);

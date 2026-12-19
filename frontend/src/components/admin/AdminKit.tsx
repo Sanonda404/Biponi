@@ -151,17 +151,41 @@ export interface Metric {
  * Several related figures in ONE card, divided by hairlines (not a card per figure): the
  * secondary statistics of a page. Each figure links to its page when there is one.
  */
-export function MetricStrip({ title, metrics, action }: { title?: string; metrics: Metric[]; action?: ReactNode }) {
+/**
+ * Subtle per-area colour so admins can tell sections apart at a glance:
+ * people blue, verification green, finance teal, orders amber, disputes red,
+ * analytics purple. Only tints (a dot, a faint header wash, a top accent),
+ * never the text of figures, so contrast stays that of the base theme.
+ */
+export type AdminTone = "blue" | "green" | "teal" | "amber" | "red" | "purple" | "neutral";
+const ADMIN_TONES: Record<AdminTone, { dot: string; wash: string; accent: string }> = {
+  blue: { dot: "bg-sky-500", wash: "bg-sky-500/[0.06]", accent: "border-t-sky-500/60" },
+  green: { dot: "bg-emerald-500", wash: "bg-emerald-500/[0.06]", accent: "border-t-emerald-500/60" },
+  teal: { dot: "bg-teal-500", wash: "bg-teal-500/[0.06]", accent: "border-t-teal-500/60" },
+  amber: { dot: "bg-amber-500", wash: "bg-amber-500/[0.07]", accent: "border-t-amber-500/60" },
+  red: { dot: "bg-rose-500", wash: "bg-rose-500/[0.06]", accent: "border-t-rose-500/60" },
+  purple: { dot: "bg-violet-500", wash: "bg-violet-500/[0.06]", accent: "border-t-violet-500/60" },
+  neutral: { dot: "bg-slate-400", wash: "bg-muted/40", accent: "border-t-slate-400/60" },
+};
+
+/** Small coloured marker placed before a section heading. */
+export function ToneDot({ tone }: { tone: AdminTone }) {
+  return <span aria-hidden className={cn("inline-block size-2 shrink-0 rounded-full", ADMIN_TONES[tone].dot)} />;
+}
+
+export function MetricStrip({ title, metrics, action, tone }: { title?: string; metrics: Metric[]; action?: ReactNode; tone?: AdminTone }) {
   const { t } = useLanguage();
+  const c = tone ? ADMIN_TONES[tone] : null;
   return (
-    <section className="rounded-xl border bg-card" aria-label={title ? t(title) : undefined}>
+    <section className={cn("rounded-xl border bg-card", c && cn("border-t-2", c.accent))} aria-label={title ? t(title) : undefined}>
       {title && (
-        <div className="flex items-center justify-between gap-2 border-b px-4 py-2.5">
-          <h2 className="text-sm font-semibold">{t(title)}</h2>
+        <div className={cn("flex items-center justify-between gap-2 border-b px-4 py-2.5", c?.wash, c && "rounded-t-[10px]")}>
+          <h2 className="flex items-center gap-2 text-sm font-semibold">{tone && <ToneDot tone={tone} />}{t(title)}</h2>
           {action}
         </div>
       )}
-      <dl className="grid grid-cols-2 divide-border sm:grid-cols-3 lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none lg:divide-x">
+      {/* One row from xl (1280px): at lg the full sidebar leaves ~700px, too narrow for 5-6 figures. */}
+      <dl className="grid grid-cols-2 divide-border sm:grid-cols-3 xl:grid-flow-col xl:auto-cols-fr xl:grid-cols-none xl:divide-x">
         {metrics.map((m) => {
           const body = (
             <>

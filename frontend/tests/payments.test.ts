@@ -362,10 +362,14 @@ test("wallet, payments and finance are in each role's menu without changing the 
   assert.ok(links("buyer").includes("/payments"));
   assert.ok(links("admin").includes("/admin/finance"));
   assert.ok(!links("buyer").includes("/wallet"));
-  assert.deepEqual(nav.navFor("farmer")!.bottom, ["home", "sell", "orders", "crops"]);
-  assert.equal(nav.activeItemId(nav.navFor("farmer")!, "/wallet", ""), "home");
+  // Farmers: one "Finance & Agricultural Supplies" entry (Wallet, Baki and BRAC tabs), also a bottom tab.
+  assert.deepEqual(nav.navFor("farmer")!.bottom, ["home", "sell", "orders", "finance"]);
+  assert.equal(nav.activeItemId(nav.navFor("farmer")!, "/wallet", ""), "finance");
   assert.equal(nav.activeItemId(nav.navFor("driver")!, "/wallet", ""), "earnings");
-  assert.equal(nav.activeItemId(nav.navFor("buyer")!, "/payments", ""), "orders");
+  assert.equal(nav.activeItemId(nav.navFor("farmer")!, "/baki", ""), "finance");
+  // Buyers: payments and Baki are under "Savings & Financing" › Wallet.
+  assert.equal(nav.activeItemId(nav.navFor("buyer")!, "/payments", ""), "finance");
+  assert.equal(nav.activeItemId(nav.navFor("buyer")!, "/baki", ""), "finance");
   assert.equal(nav.activeItemId(nav.navFor("admin")!, "/admin/finance", "?tab=payouts"), "finance");
 });
 

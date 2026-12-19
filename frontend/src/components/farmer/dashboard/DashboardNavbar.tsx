@@ -60,7 +60,7 @@ export function DashboardNavbar({
     { to: "/", label: "Marketplace", icon: <ShoppingBasket /> },
     { to: listingsPath, label: "Listings", icon: <Package /> },
     { to: buyRequestsPath, label: "Wholesale Calls", icon: <ClipboardList /> },
-    { to: cropsPath, label: "My Crops", icon: <Sprout /> },
+    { to: cropsPath, label: "What I Produce", icon: <Sprout /> },
     { to: negotiationsPath, label: "Negotiations", icon: <MessagesSquare /> },
     { to: ordersPath, label: "Orders", icon: <Handshake /> },
     { to: "/deliveries", label: "Deliveries", icon: <Truck /> },

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type * as LeafletNamespace from "leaflet";
+import { followContainerSize } from "../../lib/map-resize";
 import { useLanguage } from "../language-context";
+import { useMapResize } from "../../hooks/use-map-resize";
 import type { BoundaryFeature } from "../../lib/geo-boundaries";
 import { BANGLADESH_BOUNDS, BANGLADESH_CENTER, BOUNDARY_ATTRIBUTION, type TileSource } from "../../lib/map-config";
 import { colorOf, NO_DATA_COLOR, tradeRadius, type Scale } from "../../lib/intelligence-format";
@@ -74,6 +76,8 @@ export function GeoMap({
   useEffect(() => {
     select.current = onSelect;
   });
+  // Re-measure when the panels around the map open, close or the screen turns.
+  useMapResize(el, map, ready);
 
   // Create the map once; Leaflet and its CSS load only with this component.
   useEffect(() => {
@@ -86,6 +90,7 @@ export function GeoMap({
         map.current = lib
           .map(el.current, { minZoom: 6, maxZoom: 18, zoomSnap: 0.25, maxBounds: BANGLADESH_BOUNDS, worldCopyJump: false })
           .setView(BANGLADESH_CENTER, 7);
+        followContainerSize(map.current);
         map.current.attributionControl.setPrefix(false);
         map.current.attributionControl.addAttribution(BOUNDARY_ATTRIBUTION);
         setReady(true);

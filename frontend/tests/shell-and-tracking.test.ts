@@ -30,16 +30,18 @@ test("each role gets its own menu; unknown roles get none", () => {
   assert.equal(nav.navFor("superuser"), null);
   const farmer = nav.navFor("farmer")!;
   // origin/main regrouped the farmer menu into four sections, each with sub-tabs.
-  assert.deepEqual(nav.bottomItems(farmer).map((i) => i.id), ["home", "sell", "orders", "crops"]);
+  assert.deepEqual(nav.bottomItems(farmer).map((i) => i.id), ["home", "sell", "orders", "finance"]);
   assert.equal(farmer.action?.id, "new-listing");
   assert.equal(nav.navFor("buyer")!.action, undefined); // only farmers create listings
   assert.equal(nav.bottomItems(nav.navFor("admin")!).length, 0); // moderators work on desktop
-  // origin/main dropped the "More" sheet: the phone's bottom bar holds every section (its sub-tabs
-  // show in the top bar), so nothing in the menu is out of reach on a phone.
+  // Nothing in the menu is out of reach on a phone: either the bottom bar holds every section, or
+  // the top bar offers the menu drawer (the farmer's sidebar now has more sections than four tabs).
   for (const role of ["farmer", "buyer", "driver"]) {
     const menu = nav.navFor(role)!;
     const all = nav.allItems(menu).map((i) => i.id);
-    assert.deepEqual(nav.bottomItems(menu).map((i) => i.id).sort(), [...all].sort(), role);
+    const bottom = nav.bottomItems(menu).map((i) => i.id);
+    if (all.every((id) => bottom.includes(id))) assert.equal(nav.needsMenuSheet(menu), false, role);
+    else assert.equal(nav.needsMenuSheet(menu), true, role);
   }
 });
 

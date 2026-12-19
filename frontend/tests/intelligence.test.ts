@@ -332,7 +332,8 @@ test("every Milestone 6 string has a Bangla translation", () => {
 test("crop selector lists the catalogue with both names and an all-crops option", () => {
   const html = render(h(CropSelector, { crops: [potato, cauliflower, rice], value: 2, onChange: noop }));
   const body = text(html);
-  assert.match(body, /All crops/);
+  // Broader marketplace: the "all" option now reads "All Products" (crops, fish, meat, eggs).
+  assert.match(body, /All Products/);
   assert.match(body, /Cauliflower ফুলকপি/);
   assert.match(html, /aria-selected="true"[^>]*><button[^>]*>.*Cauliflower/s);
   assert.match(body, /Grain/);
