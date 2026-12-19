@@ -8,6 +8,7 @@ import { tradeApi } from "../../lib/trade-api";
 import { formatDateTime, roleLabel } from "../../lib/trade-format";
 import type { Sample } from "../../lib/trade-types";
 import { ActionError, Detail, ListingRefSummary, PartyLine, TradeStatusBadge } from "./TradeBits";
+import { SampleDeliveryInfo } from "./SampleDeliveryInfo";
 
 /**
  * One sample request. Approve / Reject appear only when the server allows them (the
@@ -63,6 +64,7 @@ export function SampleCard({
           <span className="text-muted-foreground">{t("Feedback")}:</span> {sample.feedback}
         </p>
       )}
+      {sample.delivery && <SampleDeliveryInfo delivery={sample.delivery} />}
       {sample.status === "cancelled" && (
         <p className="text-xs text-muted-foreground">{t("Closed because the listing was cancelled.")}</p>
       )}

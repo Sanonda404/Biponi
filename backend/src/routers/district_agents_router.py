@@ -24,7 +24,8 @@ from src.schemas.district_agent import (
 )
 from src.schemas.district_agent import PendingListingResponse
 from src.services import district_agent_services as service
-from src.services import agent_provisioning
+from src.services import agent_provisioning, sample_delivery_services
+from src.schemas.sample_delivery import AgentSampleOut, SampleDriverIn, SampleStageIn
 
 router = APIRouter(prefix="/api/district-agents", tags=["District Agents"])
 
@@ -239,3 +240,34 @@ def admin_review_listing_endpoint(
         reject_reason=payload.reject_reason,
         admin=admin,  # recorded on the listing and in the audit trail
     )
+
+
+# --- Sample deliveries by a company-provided driver (migration 017) ---------------------------
+
+@router.get("/samples", response_model=list[AgentSampleOut])
+def list_district_samples_endpoint(
+    status_filter: str | None = Query(default=None, alias="status"),
+    current_agent: DistrictAgent = Depends(get_current_agent),
+    db: Session = Depends(get_db),
+):
+    return sample_delivery_services.list_agent_samples(db, current_agent, status_filter)
+
+
+@router.put("/samples/{sample_id}/driver", response_model=AgentSampleOut)
+def assign_sample_driver_endpoint(
+    sample_id: UUID,
+    body: SampleDriverIn,
+    current_agent: DistrictAgent = Depends(get_current_agent),
+    db: Session = Depends(get_db),
+):
+    return sample_delivery_services.assign_driver(db, current_agent, sample_id, body)
+
+
+@router.post("/samples/{sample_id}/stage", response_model=AgentSampleOut)
+def update_sample_stage_endpoint(
+    sample_id: UUID,
+    body: SampleStageIn,
+    current_agent: DistrictAgent = Depends(get_current_agent),
+    db: Session = Depends(get_db),
+):
+    return sample_delivery_services.update_stage(db, current_agent, sample_id, body)

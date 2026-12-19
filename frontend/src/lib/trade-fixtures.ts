@@ -247,6 +247,7 @@ export const fixtureSampleBuyer: Sample = {
   requested_at: "2026-12-12T10:00:00+06:00",
   delivered_at: null,
   feedback: null,
+  delivery: null,
   permissions: { can_approve: false, can_reject: false },
 };
 

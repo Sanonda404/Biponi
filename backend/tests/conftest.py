@@ -25,6 +25,7 @@ import src.core.security as security
 from src.core.database import Base, get_db
 from src.main import app
 from src.models.district_agents import DistrictAgent
+import src.models.sample_deliveries  # noqa: F401  (registers the migration 017 table)
 from src.models.models import BuyerProfile, DriverProfile, FarmerProfile, User
 
 # PostgreSQL ARRAY has no SQLite equivalent; store the list as JSON in tests only.
