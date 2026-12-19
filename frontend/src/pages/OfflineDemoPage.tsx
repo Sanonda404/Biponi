@@ -2,7 +2,7 @@
 import { useState } from "react";
 import {
   ArrowRight,
-  Backspace,
+  Delete,
   Bot,
   Phone,
   PhoneOff,
@@ -96,7 +96,7 @@ export function OfflineDemoPage() {
             className="rounded-full bg-zinc-600 p-4 text-white"
             aria-label="Backspace"
           >
-            <Backspace />
+            <Delete />
           </button>
 
           <button
