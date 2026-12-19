@@ -333,7 +333,7 @@ def get_buy_request_detail(request_id: UUID, current_user: User, db: Session) ->
     if req.buyer_id == current_user.user_id:
         bids = db.scalars(
             select(Bid)
-            .where(Bid.request_id == request_id)
+            .where(Bid.request_id == request_id, Bid.status != "withdrawn")
             .order_by(Bid.price_per_kg.asc(), Bid.created_at.asc())
         ).all()
     else:
@@ -447,7 +447,7 @@ def list_bids_for_request(request_id: UUID, current_user: User, db: Session) -> 
     if req.buyer_id == current_user.user_id:
         rows = db.scalars(
             select(Bid)
-            .where(Bid.request_id == request_id)
+            .where(Bid.request_id == request_id, Bid.status == "withdrawn")
             .order_by(Bid.price_per_kg.asc(), Bid.created_at.asc())
         ).all()
     else:

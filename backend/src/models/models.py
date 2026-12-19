@@ -511,40 +511,6 @@ class ChatMessage(Base):
 # Legacy pooling tables from 000. Nothing writes them any more (Group Deals use the tables
 # below, migration 007), but orders.group_deal_id and fee_ledger.group_deal_id still point
 # at group_deals, so they stay mapped and their rows are kept.
-class GroupDeal(Base):
-    __tablename__ = "group_deals"
-
-    __table_args__ = (
-        CheckConstraint("target_qty > 0", name="ck_group_deals_target_qty"),
-        CheckConstraint("num_nonnulls(crop_id, input_id) = 1", name="ck_group_deals_crop_xor_input"),
-    )
-
-    group_deal_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
-    deal_type: Mapped[Optional[GroupDealDealType]] = mapped_column(pg_enum(GroupDealDealType))
-    crop_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("crops.crop_id", ondelete="SET NULL"))
-    input_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("input_items.input_id", ondelete="SET NULL"))
-    created_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"))
-    district_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("districts.district_id", ondelete="SET NULL"))
-    target_qty: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2))
-    current_qty: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2))
-    unit_price: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2))
-    deadline: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
-    status: Mapped[Optional[GroupDealStatus]] = mapped_column(pg_enum(GroupDealStatus), server_default=text("'forming'"))
-
-
-class GroupDealMember(Base):
-    __tablename__ = "group_deal_members"
-
-    __table_args__ = (
-        CheckConstraint("committed_qty > 0", name="ck_group_deal_members_committed_qty"),
-    )
-
-    group_deal_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("group_deals.group_deal_id", ondelete="CASCADE"), primary_key=True)
-    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True)
-    committed_qty: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2))
-    status: Mapped[Optional[GroupDealMemberStatus]] = mapped_column(pg_enum(GroupDealMemberStatus), server_default=text("'joined'"))
-    joined_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), server_default=func.now())
-
 
 # Group Deals (migration 007). A selling group pools other farmers' produce behind one
 # farmer's own listing; a buying group pools buyers' demand for another farmer's listing.
@@ -691,7 +657,6 @@ class Order(Base):
     farmer_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"))
     buyer_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"))
     accepted_offer_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("offers.offer_id", ondelete="SET NULL"))
-    group_deal_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("group_deals.group_deal_id", ondelete="SET NULL"))
     is_sample_order: Mapped[Optional[bool]] = mapped_column(Boolean, server_default=text("false"))
     quantity_kg: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2))
     price_per_kg: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2))
@@ -920,14 +885,12 @@ class FeeLedger(Base):
     __table_args__ = (
         CheckConstraint("rate_pct BETWEEN 0 AND 100", name="ck_fee_ledger_rate_pct"),
         CheckConstraint("amount >= 0", name="ck_fee_ledger_amount"),
-        CheckConstraint("num_nonnulls(order_id, job_id, group_deal_id) >= 1", name="ck_fee_ledger_has_reference"),
     )
 
     fee_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
     fee_type: Mapped[Optional[FeeLedgerFeeType]] = mapped_column(pg_enum(FeeLedgerFeeType))
     order_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("orders.order_id", ondelete="SET NULL"))
     job_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("transport_jobs.job_id", ondelete="SET NULL"))
-    group_deal_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("group_deals.group_deal_id", ondelete="SET NULL"))
     charged_to: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"))
     rate_pct: Mapped[Optional[Decimal]] = mapped_column(Numeric(4, 2))
     amount: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2))

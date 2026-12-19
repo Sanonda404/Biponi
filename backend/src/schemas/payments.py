@@ -45,7 +45,6 @@ class FeeLedgerCreate(BaseModel):
     fee_type: FeeLedgerFeeType | None = None
     order_id: UUID | None = None
     job_id: UUID | None = None
-    group_deal_id: UUID | None = None
     rate_pct: Decimal | None = Field(None, max_digits=4, decimal_places=2, ge=0, le=100)
     amount: Decimal | None = Field(None, max_digits=10, decimal_places=2, ge=0)
 class FeeLedger(BaseModel):
@@ -54,7 +53,6 @@ class FeeLedger(BaseModel):
     fee_type: FeeLedgerFeeType | None = None
     order_id: UUID | None = None
     job_id: UUID | None = None
-    group_deal_id: UUID | None = None
     charged_to: UUID
     rate_pct: Decimal | None = None
     amount: Decimal | None = None

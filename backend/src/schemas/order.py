@@ -13,7 +13,6 @@ class OrderCreate(BaseModel):
     listing_id: UUID
     farmer_id: UUID
     accepted_offer_id: UUID | None = None
-    group_deal_id: UUID | None = None
     is_sample_order: bool | None = False
     quantity_kg: Decimal | None = Field(None, max_digits=10, decimal_places=2, gt=0)
     price_per_kg: Decimal | None = Field(None, max_digits=10, decimal_places=2, ge=0)
@@ -31,7 +30,6 @@ class Order(BaseModel):
     farmer_id: UUID
     buyer_id: UUID
     accepted_offer_id: UUID | None = None
-    group_deal_id: UUID | None = None
     is_sample_order: bool | None = None
     quantity_kg: Decimal | None = None
     price_per_kg: Decimal | None = None

@@ -265,11 +265,6 @@ def request_transport(db: Session, me: UserModel, order_id: UUID, body: Transpor
         listing = db.execute(
             select(Listing.selling_unit, Listing.union_id).where(Listing.listing_id == order.listing_id)
         ).one()
-        # listings.location is not mapped on the model (it is only ever copied as-is), so plain SQL.
-        listing_has_point = db.execute(
-            text("SELECT location IS NOT NULL FROM listings WHERE listing_id = :listing"),
-            {"listing": order.listing_id},
-        ).scalar_one()
         # Drivers are found around the farmer's union (main, 17 Dec), else around the listing's union.
         pickup_union_id = farmer.union_id if farmer.union_id is not None else listing.union_id
         if value(listing.selling_unit) == SellingUnit.PIECE.value:
@@ -292,24 +287,13 @@ def request_transport(db: Session, me: UserModel, order_id: UUID, body: Transpor
             ).returning(TransportJob.job_id)
         ).scalar_one()
 
-        # Pickup point: the listing's own stored point when it has one (plain SQL copies it as-is, no
-        # geometry conversion round trip). A listing without one gets a point inside the farmer's
-        # union, else inside the farmer's upazila (main, 17 Dec), worked out like every other area
-        # point (geometry.py), so no PostGIS function is needed here.
-        if listing_has_point:
-            db.execute(
-                text("INSERT INTO transport_job_orders (job_id, order_id, pickup_sequence, pickup_location)"
-                     " SELECT :job, :order, 1, l.location FROM listings l WHERE l.listing_id = :listing"),
-                {"job": job_id, "order": order_id, "listing": order.listing_id},
-            )
-        else:
-            area = _farmer_area_point(db, farmer.union_id, farmer.upazila_id)
-            db.execute(
-                text("INSERT INTO transport_job_orders (job_id, order_id, pickup_sequence, pickup_location)"
-                     " VALUES (:job, :order, 1, ST_GeogFromText(:point))"),
-                {"job": job_id, "order": order_id,
-                 "point": f"SRID=4326;POINT({area[0]!r} {area[1]!r})" if area else None},
-            )
+        area = _farmer_area_point(db, farmer.union_id, farmer.upazila_id)
+        db.execute(
+            text("INSERT INTO transport_job_orders (job_id, order_id, pickup_sequence, pickup_location)"
+                 " VALUES (:job, :order, 1, ST_GeogFromText(:point))"),
+            {"job": job_id, "order": order_id,
+             "point": f"SRID=4326;POINT({area[0]!r} {area[1]!r})" if area else None},
+        )
 
         crop = crop_name(db, job_id)
         notify(db, [order.buyer_id, order.farmer_id], exclude=me.user_id, type=NotificationType.ORDER_UPDATE,
