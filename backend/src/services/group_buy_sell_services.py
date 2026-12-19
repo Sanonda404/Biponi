@@ -34,7 +34,7 @@ from decimal import Decimal
 from typing import Any, Optional
 from uuid import UUID
 
-from sqlalchemy import and_, exists, func, not_, select
+from sqlalchemy import and_, exists, func, not_, select, exc
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -252,7 +252,7 @@ def _listing(db: Session, listing_id: UUID) -> Listing:
 def _check_listing_open(db: Session, listing: Listing) -> None:
     status = _value(listing.status) or ListingStatus.ACTIVE.value
     expired = listing.expires_at is not None and listing.expires_at <= db_clock(db)
-    if status != ListingStatus.ACTIVE.value or expired or (listing.available_qty_kg or ZERO) <= 0:
+    if (status != ListingStatus.ACTIVE.value and status != ListingStatus.PENDING_REVIEW.value) or expired or (listing.available_qty_kg or ZERO) <= 0:
         raise conflict(E_LISTING_UNAVAILABLE)
     if (_value(listing.selling_unit) or SellingUnit.KG.value) != SellingUnit.KG.value:
         raise invalid(E_KG_ONLY)
@@ -318,6 +318,7 @@ def _commit_or_conflict(db: Session, work, duplicate: str):
         with write_transaction(db):
             result = work()
     except IntegrityError:
+        print("DB IntegrityError:", repr(exc.orig))
         raise conflict(duplicate) from None
     return result
 
@@ -333,8 +334,6 @@ def create_group_sell(payload: GroupSellCreate, user: User, db: Session) -> Grou
         if listing.farmer_id != user.user_id:
             raise forbidden(E_NOT_OWN_LISTING)
         _check_listing_open(db, listing)
-        if db.scalar(select(GroupSell.group_id).where(GroupSell.listing_id == listing.listing_id)) is not None:
-            raise conflict(E_SELL_EXISTS)
         row = GroupSell(
             listing_id=listing.listing_id,
             creator_id=user.user_id,
