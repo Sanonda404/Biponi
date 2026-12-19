@@ -105,7 +105,6 @@ const NAV: Record<NavRole, RoleNav> = {
               { to: "/", label: "Overview" },
               { to: "/wallet", label: "Wallet" },
               { to: "/baki", label: "Baki" },
-              { to: "/reputation", label: "My Badge" },
               { to: "/help", label: "Help"}
             ],
           },
@@ -117,7 +116,7 @@ const NAV: Record<NavRole, RoleNav> = {
             icon: Package,
             subItems: [
               { to: "/listings", label: "My Posts" },
-              { to: "/buy-demands/eligible", label: "Buyer Demands", matchPrefixes: ["/buy-demands"] },
+              { to: "/buy-demands/eligible", label: "Buy Posts", matchPrefixes: ["/buy-demands"] },
               { to: "/group-deals", label: "Group Selling" },
             ],
           },
@@ -172,7 +171,7 @@ const NAV: Record<NavRole, RoleNav> = {
             icon: ShoppingBasket,
             subItems: [
               { to: "/", label: "Marketplace" },
-              { to: "/buy-requests", label: "Bulk Demands" },
+              { to: "/buy-requests", label: "Buy Posts" },
               { to: "/group-deals", label: "Group Buying" },
             ],
           },

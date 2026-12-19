@@ -5,10 +5,8 @@ import {
   BadgeCheck,
   CalendarClock,
   CheckCircle2,
-  Flame,
   Handshake,
   Layers,
-  Leaf,
   MapPin,
   MessageSquarePlus,
   Monitor,
@@ -17,13 +15,11 @@ import {
   PlusCircle,
   ShieldCheck,
   ShoppingBasket,
-  Sparkles,
   Sprout,
   Star,
   Sun,
   Truck,
   Users,
-  Wheat,
 } from "lucide-react";
 import { LanguageSelect, useLanguage } from "../components/language-context";
 import { Button } from "../components/ui/button";
@@ -48,12 +44,12 @@ const THEME_STORAGE_KEY = "biponi:theme";
 const THEME_CYCLE: ThemeMode[] = ["system", "light", "dark"];
 
 const QUICK_CATEGORIES = [
-  { key: "rice", en: "Rice & Grains", bn: "চাল ও শস্য", query: "Rice", icon: Wheat },
-  { key: "veg", en: "Vegetables", bn: "শাকসবজি", query: "Potato", icon: Leaf },
-  { key: "onion", en: "Onion & Garlic", bn: "পেঁয়াজ ও রসুন", query: "Onion", icon: Sprout },
-  { key: "spice", en: "Spices", bn: "মসলা", query: "Chili", icon: Flame },
-  { key: "fruit", en: "Fresh Fruits", bn: "তাজা ফল", query: "Mango", icon: Sparkles },
-  { key: "all", en: "All Crops", bn: "সব ফসল", query: "", icon: ShoppingBasket },
+  { key: "all", en: "All Crops", bn: "সব ফসল", query: "" },
+  { key: "rice", en: "Rice & Grains", bn: "চাল ও শস্য", query: "Rice" },
+  { key: "veg", en: "Vegetables", bn: "শাকসবজি", query: "Potato" },
+  { key: "onion", en: "Onion & Garlic", bn: "পেঁয়াজ ও রসুন", query: "Onion" },
+  { key: "spice", en: "Spices", bn: "মসলা", query: "Chili" },
+  { key: "fruit", en: "Fresh Fruits", bn: "তাজা ফল", query: "Mango" },
 ] as const;
 
 function parseTab(raw: string | null): PublicHubTab {
@@ -297,34 +293,23 @@ export function GuestMarketHub() {
     theme === "dark" ? t("Dark") : theme === "light" ? t("Light") : t("System");
 
   return (
-    <div className="min-h-dvh bg-background text-foreground">
-      {/* Slim Announcement Strip */}
-      <div className="bg-emerald-900 px-3 py-1.5 text-center text-[11px] font-medium text-emerald-50 sm:text-xs">
-        <span className="inline-flex items-center gap-1.5">
-          <Sprout className="size-3.5 text-emerald-300" aria-hidden />
-          {t("Direct farm trade across Bangladesh")} —{" "}
-          <span className="font-bold text-amber-300">
-            {t("Zero middlemen • Fair prices")}
-          </span>
-        </span>
-      </div>
-
-      {/* Storefront Sticky Header */}
-      <header className="sticky top-0 z-30 border-b bg-background/95 pt-safe backdrop-blur-md">
+    <div className="min-h-dvh bg-background text-foreground animate-page-in">
+      {/* Top Bar: warm paper + hairline border */}
+      <header className="sticky top-0 z-30 border-b bg-card/95 pt-safe backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:px-6 sm:py-3 lg:px-8">
           <Link
             to="/?tab=marketplace"
             className="flex shrink-0 items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <span className="flex size-10 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-600 to-emerald-800 text-white shadow-sm">
+            <span className="flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-soft">
               <Sprout className="size-5" aria-hidden />
             </span>
             <div className="leading-tight">
-              <span className="block font-display text-lg font-extrabold tracking-tight sm:text-xl">
+              <span className="block font-display text-lg font-bold tracking-tight text-foreground sm:text-xl">
                 {t("Biponi")}
               </span>
-              <span className="hidden text-[10px] font-semibold uppercase tracking-wider text-muted-foreground sm:block">
-                {isBn ? "কৃষি মার্কেটপ্লেস" : "Agri Marketplace"}
+              <span className="hidden text-[11px] font-medium text-muted-foreground sm:block">
+                {isBn ? "সরাসরি কৃষি বাজার" : "Direct Farm Ledger"}
               </span>
             </div>
           </Link>
@@ -335,12 +320,12 @@ export function GuestMarketHub() {
               onClick={cycleTheme}
               aria-label={`${t("Theme")}: ${themeLabel}`}
               title={`${t("Theme")}: ${themeLabel}`}
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-input bg-card px-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted sm:px-3 sm:text-sm"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-input bg-background px-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted sm:px-3 sm:text-sm"
             >
               {theme === "dark" ? (
                 <Moon className="size-4 text-primary" aria-hidden />
               ) : theme === "light" ? (
-                <Sun className="size-4 text-amber-500" aria-hidden />
+                <Sun className="size-4 text-clay" aria-hidden />
               ) : (
                 <Monitor className="size-4 text-muted-foreground" aria-hidden />
               )}
@@ -352,7 +337,7 @@ export function GuestMarketHub() {
             <Button
               type="button"
               onClick={() => redirectToLogin("view_listing")}
-              className="min-h-10 rounded-xl bg-emerald-700 px-3 text-xs font-bold text-white shadow-xs hover:bg-emerald-800 sm:px-4 sm:text-sm"
+              className="min-h-10 rounded-xl px-3 text-xs font-bold sm:px-4 sm:text-sm"
             >
               <span className="sm:hidden">{t("Sign In")}</span>
               <span className="hidden sm:inline">{t("Sign In / Register")}</span>
@@ -361,145 +346,74 @@ export function GuestMarketHub() {
         </div>
       </header>
 
-      {/* Lush Agricultural Storefront Hero */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-emerald-950 via-emerald-900 to-teal-900 text-white">
-        {/* Subtle decorative glow */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -right-24 -top-24 size-96 rounded-full bg-emerald-400/15 blur-3xl"
-        />
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -bottom-24 left-1/4 size-80 rounded-full bg-amber-300/10 blur-3xl"
-        />
-
-        <div className="relative mx-auto grid max-w-7xl gap-6 px-4 pb-12 pt-7 sm:px-6 sm:pb-14 sm:pt-10 lg:grid-cols-12 lg:items-center lg:gap-8 lg:px-8 lg:pb-16 lg:pt-12">
-          <div className="space-y-4 lg:col-span-7">
-            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-400/15 px-3 py-1 text-xs font-semibold text-emerald-100 backdrop-blur-sm">
-              <BadgeCheck className="size-3.5 text-amber-300" aria-hidden />
+      {/* Editorial Harvest Hero */}
+      <section className="border-b bg-secondary/45">
+        <div className="mx-auto max-w-7xl px-4 pb-12 pt-7 sm:px-6 sm:pb-14 sm:pt-10 lg:px-8 lg:pb-16 lg:pt-12">
+          <div className="max-w-3xl space-y-4">
+            <div className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-card px-3 py-1 text-xs font-semibold text-primary shadow-soft">
+              <BadgeCheck className="size-3.5" aria-hidden />
               {t("Direct farm trade across Bangladesh")}
             </div>
 
-            <h1 className="font-display text-3xl font-extrabold leading-[1.1] tracking-tight sm:text-4xl lg:text-5xl">
-              {t("Fair farm prices, zero middlemen")}
-            </h1>
+            <div className="space-y-1.5">
+              <h1 className="font-display text-4xl font-bold leading-[1.08] tracking-tight text-foreground sm:text-5xl lg:text-6xl">
+                {t("Biponi")}
+              </h1>
+              <p className="font-display text-xl font-semibold text-primary sm:text-2xl lg:text-3xl">
+                {t("Fair farm prices, zero middlemen")}
+              </p>
+            </div>
 
-            <p className="max-w-xl text-sm leading-relaxed text-emerald-100/90 sm:text-base lg:text-lg">
+            <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base lg:text-lg">
               {t(
                 "Browse fresh harvests from verified farmers or check bulk buyer demands before signing in.",
               )}
             </p>
 
-            {/* Trust pills */}
-            <div className="flex flex-wrap gap-2 pt-1 text-xs font-medium text-emerald-50">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 backdrop-blur-xs">
-                <ShieldCheck className="size-3.5 text-amber-300" aria-hidden />
-                {isBn ? "যাচাইকৃত কৃষক" : "Verified Farmers"}
+            <div className="flex flex-wrap gap-2 pt-1 text-xs font-medium text-secondary-foreground">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5">
+                <ShieldCheck className="size-3.5 text-primary" aria-hidden />
+                {isBn ? "যাচাইকৃত কৃষক" : "Verified Growers"}
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 backdrop-blur-xs">
-                <Handshake className="size-3.5 text-amber-300" aria-hidden />
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5">
+                <Handshake className="size-3.5 text-clay" aria-hidden />
                 {isBn ? "সরাসরি দরদাম" : "Direct Negotiation"}
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 backdrop-blur-xs">
-                <Truck className="size-3.5 text-amber-300" aria-hidden />
-                {isBn ? "সারা বাংলাদেশে" : "Nationwide Trade"}
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5">
+                <Truck className="size-3.5 text-primary" aria-hidden />
+                {isBn ? "সারা বাংলাদেশে" : "Nationwide Dispatch"}
               </span>
             </div>
-          </div>
 
-          {/* Right Quick-Action Storefront Card */}
-          <div className="lg:col-span-5">
-            <div className="rounded-3xl border border-white/15 bg-white/10 p-5 shadow-xl backdrop-blur-md">
-              <div className="flex items-center justify-between border-b border-white/15 pb-3">
-                <span className="text-xs font-bold uppercase tracking-wider text-emerald-200">
-                  {isBn ? "আজকের বাজার" : "Live Market Pulse"}
-                </span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[11px] font-bold text-amber-200">
-                  <span className="size-1.5 animate-pulse rounded-full bg-amber-300" />
-                  {activeCountLabel}
-                </span>
-              </div>
-
-              <div className="mt-4 grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => updateQuery({ tab: "marketplace", page: 1 })}
-                  className={cn(
-                    "flex flex-col items-start gap-1 rounded-2xl border p-3.5 text-left transition-all",
-                    tab === "marketplace"
-                      ? "border-amber-300/60 bg-white text-emerald-950 shadow-sm"
-                      : "border-white/15 bg-white/5 text-white hover:bg-white/15",
-                  )}
-                >
-                  <ShoppingBasket className="size-5 text-emerald-600" aria-hidden />
-                  <span className="text-sm font-bold">{t("Marketplace")}</span>
-                  <span
-                    className={cn(
-                      "text-[11px]",
-                      tab === "marketplace"
-                        ? "text-emerald-800/80"
-                        : "text-emerald-100/75",
-                    )}
-                  >
-                    {isBn ? "তাজা ফসল কিনুন" : "Shop fresh harvests"}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => updateQuery({ tab: "buy-requests", page: 1 })}
-                  className={cn(
-                    "flex flex-col items-start gap-1 rounded-2xl border p-3.5 text-left transition-all",
-                    tab === "buy-requests"
-                      ? "border-amber-300/60 bg-white text-emerald-950 shadow-sm"
-                      : "border-white/15 bg-white/5 text-white hover:bg-white/15",
-                  )}
-                >
-                  <Layers className="size-5 text-amber-500" aria-hidden />
-                  <span className="text-sm font-bold">{t("Buy Requests")}</span>
-                  <span
-                    className={cn(
-                      "text-[11px]",
-                      tab === "buy-requests"
-                        ? "text-emerald-800/80"
-                        : "text-emerald-100/75",
-                    )}
-                  >
-                    {isBn ? "পাইকারি চাহিদা দেখুন" : "Bid on bulk orders"}
-                  </span>
-                </button>
-              </div>
-
-              <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-                <Button
-                  type="button"
-                  size="lg"
-                  onClick={() => redirectToLogin("post_buy_request")}
-                  className="min-h-11 flex-1 gap-2 rounded-xl bg-amber-400 font-bold text-emerald-950 hover:bg-amber-300"
-                >
-                  <PlusCircle className="size-4" aria-hidden />
-                  {t("Post Buy Request")}
-                </Button>
-                <Button
-                  type="button"
-                  size="lg"
-                  variant="outline"
-                  onClick={() => redirectToLogin("view_listing")}
-                  className="min-h-11 gap-2 rounded-xl border-white/30 bg-transparent font-semibold text-white hover:bg-white/15 hover:text-white"
-                >
-                  {t("Sign In")}
-                  <ArrowRight className="size-4" aria-hidden />
-                </Button>
-              </div>
+            <div className="flex flex-wrap gap-2.5 pt-2">
+              <Button
+                type="button"
+                size="lg"
+                onClick={() => redirectToLogin("post_buy_request")}
+                className="min-h-11 gap-2 rounded-xl bg-clay px-5 font-bold text-clay-foreground hover:bg-clay/90"
+              >
+                <PlusCircle className="size-4" aria-hidden />
+                {t("Post Buy Request")}
+              </Button>
+              <Button
+                type="button"
+                size="lg"
+                variant="outline"
+                onClick={() => redirectToLogin("view_listing")}
+                className="min-h-11 gap-2 rounded-xl bg-card px-5 font-semibold"
+              >
+                {t("Sign In / Register")}
+                <ArrowRight className="size-4" aria-hidden />
+              </Button>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Main Shopping Area */}
-      <main className="mx-auto max-w-7xl space-y-6 px-3 pb-12 sm:px-6 lg:px-8">
-        {/* Overlapping Search & Location Bar */}
-        <div className="-mt-7 relative z-10 rounded-3xl border bg-card p-3 shadow-lg shadow-emerald-950/5 sm:p-4">
+      {/* Main Content */}
+      <main className="mx-auto max-w-7xl space-y-6 px-3 pb-14 sm:px-6 lg:px-8">
+        {/* Overlapping Search, Location & Category Strip */}
+        <div className="relative z-10 -mt-7 rounded-2xl border bg-card p-3 shadow-raised sm:p-4">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
             <div className="min-w-0 flex-1">
               <SearchForm
@@ -550,10 +464,8 @@ export function GuestMarketHub() {
             </div>
           </div>
 
-          {/* Quick Category Pills */}
-          <div className="mt-3 flex items-center gap-2 overflow-x-auto pb-1 pt-1">
+          <div className="h-scroller no-scrollbar mt-3 gap-2 pt-1">
             {QUICK_CATEGORIES.map((cat) => {
-              const Icon = cat.icon;
               const isSelected =
                 cat.query === ""
                   ? q.trim() === ""
@@ -564,13 +476,12 @@ export function GuestMarketHub() {
                   type="button"
                   onClick={() => handleSearch(cat.query)}
                   className={cn(
-                    "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors sm:text-sm",
+                    "inline-flex items-center rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors sm:text-sm",
                     isSelected
-                      ? "border-emerald-700 bg-emerald-700 text-white"
-                      : "border-border bg-background text-foreground hover:border-emerald-500/50 hover:bg-emerald-50 dark:hover:bg-emerald-950/40",
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border bg-background text-foreground hover:bg-secondary/60",
                   )}
                 >
-                  <Icon className="size-3.5 shrink-0" aria-hidden />
                   {isBn ? cat.bn : cat.en}
                 </button>
               );
@@ -583,7 +494,7 @@ export function GuestMarketHub() {
           <div
             role="tablist"
             aria-label={t("Public trade sections")}
-            className="grid w-full grid-cols-2 rounded-2xl border bg-card p-1 shadow-2xs sm:inline-flex sm:w-fit"
+            className="grid w-full grid-cols-2 rounded-xl border bg-card p-1 shadow-soft sm:inline-flex sm:w-fit"
           >
             <button
               type="button"
@@ -591,9 +502,9 @@ export function GuestMarketHub() {
               aria-selected={tab === "marketplace"}
               onClick={() => updateQuery({ tab: "marketplace", page: 1 })}
               className={cn(
-                "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition-all",
+                "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-bold transition-colors",
                 tab === "marketplace"
-                  ? "bg-emerald-700 text-white shadow-xs"
+                  ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -606,9 +517,9 @@ export function GuestMarketHub() {
               aria-selected={tab === "buy-requests"}
               onClick={() => updateQuery({ tab: "buy-requests", page: 1 })}
               className={cn(
-                "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition-all",
+                "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-bold transition-colors",
                 tab === "buy-requests"
-                  ? "bg-amber-500 text-emerald-950 shadow-xs"
+                  ? "bg-clay text-clay-foreground"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -618,14 +529,16 @@ export function GuestMarketHub() {
           </div>
 
           <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground sm:justify-end">
-            <p className="font-semibold text-foreground">{activeCountLabel}</p>
+            <p className="font-semibold text-foreground tabular">
+              {activeCountLabel}
+            </p>
             {hasFilters && (
               <button
                 type="button"
                 onClick={() =>
                   updateQuery({ division: null, district: null, q: "", page: 1 })
                 }
-                className="font-bold text-emerald-700 underline-offset-4 hover:underline dark:text-emerald-400"
+                className="font-bold text-primary underline-offset-4 hover:underline"
               >
                 {t("Clear filters")}
               </button>
@@ -633,9 +546,9 @@ export function GuestMarketHub() {
           </div>
         </div>
 
-        {/* Listings / Buy Requests Grid */}
+        {/* Listings / Buy Requests */}
         {error ? (
-          <div className="space-y-3 rounded-3xl border border-destructive/30 bg-destructive/10 p-8 text-center">
+          <div className="space-y-3 rounded-2xl border border-destructive/30 bg-destructive/10 p-8 text-center">
             <p className="text-sm font-semibold text-destructive">{error}</p>
             <Button
               type="button"
@@ -650,7 +563,7 @@ export function GuestMarketHub() {
             {Array.from({ length: 6 }).map((_, idx) => (
               <div
                 key={idx}
-                className="h-[26rem] animate-pulse rounded-3xl border bg-card/70"
+                className="skeleton h-[26rem] rounded-2xl border border-border"
               />
             ))}
           </div>
@@ -694,9 +607,8 @@ export function GuestMarketHub() {
                   return (
                     <article
                       key={item.listing_id}
-                      className="group flex flex-col overflow-hidden rounded-3xl border bg-card shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-500/40 hover:shadow-lg"
+                      className="group flex flex-col overflow-hidden rounded-2xl border bg-card shadow-soft transition-shadow duration-200 hover:shadow-raised animate-rise-in"
                     >
-                      {/* Product Photo Banner */}
                       <Link
                         to={`/listings/${encodeURIComponent(item.listing_id)}`}
                         className="relative block h-52 w-full overflow-hidden bg-muted"
@@ -706,31 +618,27 @@ export function GuestMarketHub() {
                             src={photoUrl}
                             alt={cropTitle}
                             loading="lazy"
-                            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                           />
                         ) : (
-                          <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-emerald-50 to-emerald-100/60 text-emerald-700/50 dark:from-emerald-950/50 dark:to-background">
-                            <Package className="size-10" aria-hidden />
+                          <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-secondary/40 text-muted-foreground">
+                            <Package className="size-10 opacity-50" aria-hidden />
                           </div>
                         )}
 
-                        {/* Gradient scrim for legible badges */}
-                        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/60 to-transparent" />
+                        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/65 to-transparent" />
 
-                        {/* Floating Verified / Rating badges */}
-                        <div className="absolute left-3 top-3 flex items-center gap-1.5">
-                          {item.farmer.is_verified && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-700/95 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm backdrop-blur-xs">
-                              <BadgeCheck className="size-3.5" aria-hidden />
-                              {t("Verified")}
-                            </span>
-                          )}
-                        </div>
+                        {item.farmer.is_verified && (
+                          <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-[11px] font-bold text-primary-foreground shadow-soft">
+                            <BadgeCheck className="size-3.5" aria-hidden />
+                            {t("Verified")}
+                          </span>
+                        )}
 
                         {rating !== null && Number.isFinite(rating) && (
-                          <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-black/65 px-2.5 py-1 text-xs font-bold text-white backdrop-blur-xs">
+                          <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-card/90 px-2.5 py-1 text-xs font-bold text-foreground shadow-soft tabular">
                             <Star
-                              className="size-3.5 fill-amber-400 text-amber-400"
+                              className="size-3.5 fill-clay text-clay"
                               aria-hidden
                             />
                             {rating.toFixed(1)}
@@ -738,24 +646,23 @@ export function GuestMarketHub() {
                         )}
 
                         {placeLine && (
-                          <p className="absolute bottom-2.5 left-3 right-3 flex items-center gap-1 truncate text-xs font-medium text-white drop-shadow-xs">
-                            <MapPin className="size-3.5 shrink-0 text-emerald-300" aria-hidden />
+                          <p className="absolute bottom-2.5 left-3 right-3 flex items-center gap-1 truncate text-xs font-medium text-white">
+                            <MapPin className="size-3.5 shrink-0" aria-hidden />
                             <span className="truncate">{placeLine}</span>
                           </p>
                         )}
                       </Link>
 
-                      {/* Card Body */}
                       <div className="flex flex-1 flex-col justify-between gap-4 p-4 sm:p-5">
                         <div className="space-y-3">
                           <div className="flex items-start justify-between gap-3">
                             <div className="min-w-0 space-y-1">
-                              <h2 className="truncate font-display text-xl font-extrabold leading-tight text-foreground">
+                              <h2 className="truncate font-display text-xl font-bold leading-tight text-foreground">
                                 {cropTitle}
                               </h2>
                               <p className="flex items-center gap-1.5 truncate text-xs font-medium text-muted-foreground sm:text-sm">
                                 <Sprout
-                                  className="size-3.5 shrink-0 text-emerald-600"
+                                  className="size-3.5 shrink-0 text-primary"
                                   aria-hidden
                                 />
                                 <span className="truncate">
@@ -764,23 +671,23 @@ export function GuestMarketHub() {
                               </p>
                             </div>
 
-                            <div className="shrink-0 rounded-2xl bg-emerald-50 px-3 py-1.5 text-right dark:bg-emerald-950/60">
-                              <p className="text-xl font-extrabold leading-none text-emerald-700 dark:text-emerald-400">
+                            <div className="shrink-0 rounded-xl bg-secondary px-3 py-1.5 text-right tabular">
+                              <p className="text-xl font-extrabold leading-none text-secondary-foreground">
                                 ৳
                                 {Number(item.asking_price_per_kg).toLocaleString(
                                   isBn ? "bn-BD" : "en-BD",
                                 )}
                               </p>
-                              <p className="mt-0.5 text-[11px] font-semibold text-emerald-800/70 dark:text-emerald-300/70">
+                              <p className="mt-0.5 text-[11px] font-medium text-muted-foreground">
                                 /{unitText}
                               </p>
                             </div>
                           </div>
 
-                          <div className="flex items-center justify-between rounded-xl border border-emerald-500/20 bg-emerald-500/8 px-3 py-2 text-xs font-bold text-foreground sm:text-sm">
+                          <div className="flex items-center justify-between rounded-xl border bg-muted/60 px-3 py-2 text-xs font-bold text-foreground tabular sm:text-sm">
                             <span className="inline-flex items-center gap-1.5">
                               <CheckCircle2
-                                className="size-4 text-emerald-600"
+                                className="size-4 text-success"
                                 aria-hidden
                               />
                               {Number(item.available_qty_kg).toLocaleString(
@@ -794,7 +701,7 @@ export function GuestMarketHub() {
                         <div className="space-y-2 border-t pt-3">
                           <Link
                             to={`/listings/${encodeURIComponent(item.listing_id)}`}
-                            className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-3 text-sm font-bold text-white shadow-xs transition-colors hover:bg-emerald-800"
+                            className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-primary px-3 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90"
                           >
                             {t("View & buy")}
                             <ArrowRight className="size-4" aria-hidden />
@@ -806,10 +713,10 @@ export function GuestMarketHub() {
                               onClick={() =>
                                 redirectToLogin("negotiate", String(item.listing_id))
                               }
-                              className="inline-flex min-h-9 items-center justify-center gap-1 rounded-xl border bg-background px-2 text-xs font-bold text-foreground transition-colors hover:border-emerald-500/50 hover:bg-muted"
+                              className="inline-flex min-h-9 items-center justify-center gap-1 rounded-xl border bg-background px-2 text-xs font-bold text-foreground transition-colors hover:bg-muted"
                             >
                               <MessageSquarePlus
-                                className="size-3.5 shrink-0 text-emerald-600"
+                                className="size-3.5 shrink-0 text-primary"
                                 aria-hidden
                               />
                               <span className="truncate">{t("Negotiate")}</span>
@@ -819,7 +726,7 @@ export function GuestMarketHub() {
                               onClick={() =>
                                 redirectToLogin("sample", String(item.listing_id))
                               }
-                              className="inline-flex min-h-9 items-center justify-center rounded-xl border bg-background px-2 text-xs font-semibold text-foreground transition-colors hover:border-emerald-500/50 hover:bg-muted"
+                              className="inline-flex min-h-9 items-center justify-center rounded-xl border bg-background px-2 text-xs font-semibold text-foreground transition-colors hover:bg-muted"
                             >
                               <span className="truncate">{t("Sample")}</span>
                             </button>
@@ -828,10 +735,10 @@ export function GuestMarketHub() {
                               onClick={() =>
                                 redirectToLogin("group_buy", String(item.listing_id))
                               }
-                              className="inline-flex min-h-9 items-center justify-center gap-1 rounded-xl border bg-background px-2 text-xs font-semibold text-foreground transition-colors hover:border-emerald-500/50 hover:bg-muted"
+                              className="inline-flex min-h-9 items-center justify-center gap-1 rounded-xl border bg-background px-2 text-xs font-semibold text-foreground transition-colors hover:bg-muted"
                             >
                               <Users
-                                className="size-3.5 shrink-0 text-emerald-600"
+                                className="size-3.5 shrink-0 text-primary"
                                 aria-hidden
                               />
                               <span className="truncate">{t("Group Buy")}</span>
@@ -854,7 +761,7 @@ export function GuestMarketHub() {
                   >
                     {t("Previous")}
                   </Button>
-                  <span className="text-sm font-semibold">
+                  <span className="text-sm font-semibold tabular">
                     {page} / {listingsPages}
                   </span>
                   <Button
@@ -903,16 +810,16 @@ export function GuestMarketHub() {
               return (
                 <article
                   key={req.request_id}
-                  className="flex flex-col justify-between gap-4 overflow-hidden rounded-3xl border border-amber-500/25 bg-card p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-500/60 hover:shadow-lg"
+                  className="flex flex-col justify-between gap-4 overflow-hidden rounded-2xl border border-clay/30 bg-card p-5 shadow-soft transition-shadow duration-200 hover:shadow-raised animate-rise-in"
                 >
                   <div className="space-y-3.5">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 space-y-0.5">
-                        <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-clay">
                           <Layers className="size-3.5" aria-hidden />
                           {isBn ? "পাইকারি চাহিদা" : "Bulk Buy Request"}
                         </span>
-                        <h2 className="truncate font-display text-xl font-extrabold text-foreground">
+                        <h2 className="truncate font-display text-xl font-bold text-foreground">
                           {cropTitle}
                         </h2>
                         <p className="truncate text-xs font-medium text-muted-foreground">
@@ -921,16 +828,16 @@ export function GuestMarketHub() {
                             t("Wholesale buyer")}
                         </p>
                       </div>
-                      <span className="shrink-0 rounded-full bg-amber-500/15 px-3 py-1 text-[11px] font-extrabold uppercase text-amber-700 dark:text-amber-300">
+                      <span className="shrink-0 rounded-full bg-accent px-3 py-1 text-[11px] font-bold uppercase text-accent-foreground">
                         {t(req.status)}
                       </span>
                     </div>
 
-                    <div className="rounded-2xl border border-amber-500/20 bg-amber-50/70 px-3.5 py-2.5 dark:bg-amber-950/30">
-                      <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-800/70 dark:text-amber-300/80">
+                    <div className="rounded-xl border bg-accent/55 px-3.5 py-2.5 tabular">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                         {t("Target")}
                       </p>
-                      <p className="text-lg font-extrabold text-emerald-950 dark:text-amber-100">
+                      <p className="text-lg font-extrabold text-foreground">
                         {req.quantity_kg} {unitText}
                       </p>
                     </div>
@@ -939,7 +846,7 @@ export function GuestMarketHub() {
                       {areaText && (
                         <p className="flex items-center gap-2">
                           <MapPin
-                            className="size-4 shrink-0 text-amber-600"
+                            className="size-4 shrink-0 text-clay"
                             aria-hidden
                           />
                           <span className="truncate">{areaText}</span>
@@ -949,7 +856,7 @@ export function GuestMarketHub() {
                       {deadline && (
                         <p className="flex items-center gap-2">
                           <CalendarClock
-                            className="size-4 shrink-0 text-amber-600"
+                            className="size-4 shrink-0 text-clay"
                             aria-hidden
                           />
                           <span className="truncate font-medium text-foreground/90">
@@ -964,7 +871,7 @@ export function GuestMarketHub() {
                     <Button
                       type="button"
                       onClick={() => redirectToLogin("submit_bid", req.request_id)}
-                      className="min-h-11 w-full rounded-xl bg-amber-500 text-sm font-bold text-emerald-950 shadow-xs hover:bg-amber-400"
+                      className="min-h-11 w-full rounded-xl bg-clay text-sm font-bold text-clay-foreground hover:bg-clay/90"
                     >
                       {t("Submit Bid")}
                       <ArrowRight className="ml-1.5 size-4" aria-hidden />
@@ -976,10 +883,10 @@ export function GuestMarketHub() {
           </div>
         )}
 
-        {/* Storefront "How It Works" Trust Strip */}
-        <section className="mt-10 rounded-3xl border bg-muted/40 p-5 sm:p-8">
+        {/* How Biponi Works */}
+        <section className="mt-10 rounded-2xl border bg-card p-5 shadow-soft sm:p-8">
           <div className="mb-5 text-center">
-            <h2 className="font-display text-xl font-extrabold text-foreground sm:text-2xl">
+            <h2 className="font-display text-xl font-bold text-foreground sm:text-2xl">
               {isBn ? "বিপনী কীভাবে কাজ করে" : "How Biponi Works"}
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -989,8 +896,8 @@ export function GuestMarketHub() {
             </p>
           </div>
           <div className="grid gap-4 sm:grid-cols-3">
-            <div className="rounded-2xl border bg-card p-4 text-center shadow-2xs">
-              <div className="mx-auto mb-2.5 flex size-10 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+            <div className="rounded-xl border bg-background p-4 text-center">
+              <div className="mx-auto mb-2.5 flex size-10 items-center justify-center rounded-xl bg-secondary text-secondary-foreground">
                 <ShoppingBasket className="size-5" aria-hidden />
               </div>
               <h3 className="font-bold text-foreground">
@@ -1002,8 +909,8 @@ export function GuestMarketHub() {
                   : "Filter verified harvests and open wholesale requests by division and district."}
               </p>
             </div>
-            <div className="rounded-2xl border bg-card p-4 text-center shadow-2xs">
-              <div className="mx-auto mb-2.5 flex size-10 items-center justify-center rounded-2xl bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+            <div className="rounded-xl border bg-background p-4 text-center">
+              <div className="mx-auto mb-2.5 flex size-10 items-center justify-center rounded-xl bg-accent text-accent-foreground">
                 <Handshake className="size-5" aria-hidden />
               </div>
               <h3 className="font-bold text-foreground">
@@ -1015,8 +922,8 @@ export function GuestMarketHub() {
                   : "Request samples, negotiate prices directly, join group buys, or submit bids."}
               </p>
             </div>
-            <div className="rounded-2xl border bg-card p-4 text-center shadow-2xs">
-              <div className="mx-auto mb-2.5 flex size-10 items-center justify-center rounded-2xl bg-teal-100 text-teal-700 dark:bg-teal-950 dark:text-teal-300">
+            <div className="rounded-xl border bg-background p-4 text-center">
+              <div className="mx-auto mb-2.5 flex size-10 items-center justify-center rounded-xl bg-secondary text-secondary-foreground">
                 <Truck className="size-5" aria-hidden />
               </div>
               <h3 className="font-bold text-foreground">
@@ -1047,8 +954,8 @@ function EmptyGuestState({
   signInLabel: string;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-3 rounded-3xl border border-dashed bg-card/60 px-6 py-12 text-center">
-      <div className="flex size-12 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-700">
+    <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed bg-card px-6 py-12 text-center shadow-soft">
+      <div className="flex size-12 items-center justify-center rounded-xl bg-secondary text-secondary-foreground">
         <Sprout className="size-6" aria-hidden />
       </div>
       <p className="text-base font-bold text-foreground">{title}</p>
@@ -1056,7 +963,7 @@ function EmptyGuestState({
       <Button
         type="button"
         onClick={onSignIn}
-        className="mt-1 min-h-11 rounded-xl bg-emerald-700 px-5 font-bold text-white hover:bg-emerald-800"
+        className="mt-1 min-h-11 rounded-xl px-5 font-bold"
       >
         {signInLabel}
       </Button>
