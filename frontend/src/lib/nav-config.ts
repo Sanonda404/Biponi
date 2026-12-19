@@ -232,7 +232,8 @@ const NAV: Record<NavRole, RoleNav> = {
             short: "Market",
             icon: MapPinned,
             subItems: [
-              { to: "/agricultural-intelligence", label: "Market Intelligence", matchPrefixes: ["/price-advisor", "/crop-map"] },
+              { to: "/agricultural-intelligence", label: "Market Intelligence", matchPrefixes: ["/crop-map"] },
+               { to: "/buyer/price-advisor", label: "Price Advisor" },
               { to: "/reputation", label: "Review & Reputation" },
             ],
           },

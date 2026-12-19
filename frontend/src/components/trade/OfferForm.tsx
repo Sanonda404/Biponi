@@ -140,12 +140,7 @@ export function OfferForm({
 
     return nearMembers
       .filter((m) => !chosenIds.has(m.user_id))
-      .filter((m) =>
-        q
-          ? m.full_name.toLowerCase().includes(q) ||
-            m.user_id.toLowerCase().includes(q)
-          : true,
-      )
+      .filter((m) => (q ? m.full_name.toLowerCase().includes(q) : true))
       .slice(0, 8);
   }, [nearMembers, memberSearch, selectedMembers]);
 
@@ -592,13 +587,10 @@ export function OfferForm({
                         e.preventDefault();
                         handleAddMember(m);
                       }}
-                      className="flex w-full items-center justify-between px-3 py-2 text-left text-xs transition-colors hover:bg-muted"
+                      className="flex w-full items-center px-3 py-2 text-left text-xs transition-colors hover:bg-muted"
                     >
                       <span className="font-medium text-foreground">
                         {m.full_name}
-                      </span>
-                      <span className="font-mono text-[11px] text-muted-foreground">
-                        {m.user_id.slice(0, 8)}…
                       </span>
                     </button>
                   ))
@@ -619,12 +611,9 @@ export function OfferForm({
                     key={member.user_id}
                     className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2 text-xs"
                   >
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium">{member.full_name}</p>
-                      <p className="font-mono text-[11px] text-muted-foreground">
-                        {member.user_id}
-                      </p>
-                    </div>
+                    <p className="min-w-0 flex-1 truncate font-medium">
+                      {member.full_name}
+                    </p>
 
                     <div className="flex items-center gap-2">
                       <label className="flex items-center gap-1.5 text-xs">

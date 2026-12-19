@@ -440,7 +440,7 @@ export function GroupDetailPanel({
               )}
             </div>
             <h2 className="mt-1.5 text-xl font-bold">
-              {t("Pool")} #{detail.group_id.slice(0, 8)}
+              {t("Pool")}
             </h2>
           </div>
 

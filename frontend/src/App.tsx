@@ -60,6 +60,7 @@ import { OfflineDemoPage } from "./pages/OfflineDemoPage";
 
 import { GuestMarketHub } from "./pages/GuestMarketHub";
 import { useAuth } from "./hooks/use-auth";
+import BuyerPriceAdvisor from "./pages/BuyerPriceAdvisorPage";
 
 // Milestone 7: the moderation dashboard is only for moderators; load it on demand.
 const AdminReviewsPage = lazy(() =>
@@ -413,6 +414,7 @@ export default function App() {
               </Route>
               {/*Buyer's only*/}
               <Route element={<BuyerOnly />}>
+               <Route element={<AppLayout></AppLayout>}>
                 <Route
                   path="/buy-requests/new"
                   element={<CreateBuyRequestPage></CreateBuyRequestPage>}
@@ -421,6 +423,8 @@ export default function App() {
                   path="/buy-requests"
                   element={<MyBuyRequestsPage></MyBuyRequestsPage>}
                 ></Route>
+                <Route path="/buyer/price-advisor" element={<BuyerPriceAdvisor></BuyerPriceAdvisor>}/>
+              </Route>
               </Route>
             </Route>
             {/* Milestone 7: review moderation (admin accounts only; the backend checks every request) */}
