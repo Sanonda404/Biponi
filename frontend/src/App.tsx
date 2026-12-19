@@ -50,6 +50,7 @@ import { AgentOnly } from "./components/guard/AgentsOnly";
 import { AgentDashboardPage } from "./pages/agent/AgentDashboardPage";
 import { AgentFarmersPage } from "./pages/agent/AgentFarmersPage";
 import { AgentBuyersPage } from "./pages/agent/AgentBuyersPage";
+import { AgentSamplesPage } from "./pages/agent/AgentSamplesPage";
 import { AgentMessagesPage } from "./pages/agent/AgentMessagesPage";
 import { AgentReviewListingsPage } from "./pages/agent/AgentReviewListingPage";
 import { AgentActivityPage } from "./pages/agent/AgentActivityPage";
@@ -196,6 +197,7 @@ export default function App() {
                 <Route path="/agent" element={<AgentDashboardPage />} />
                 <Route path="/agent/farmers" element={<AgentFarmersPage />} />
                 <Route path="/agent/buyers" element={<AgentBuyersPage />} />
+                <Route path="/agent/samples" element={<AgentSamplesPage />} />
                 <Route path="/agent/listings" element={<AgentReviewListingsPage />} />
                 <Route path="/agent/messages" element={<AgentMessagesPage />} />
                 <Route path="/agent/activity" element={<AgentActivityPage />} />

@@ -19,6 +19,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, PlainSerialize
 from src.schemas.enums import ListingGrade, SellingUnit
 from src.schemas.marketplace import CropSummary, ListingLocation, ListingPhoto, clean_description
 from src.schemas.media import MediaOut
+from src.schemas.sample_delivery import SampleDeliveryOut
 
 T = TypeVar("T")
 
@@ -437,6 +438,7 @@ class SampleOut(_Out):
     delivered_at: datetime | None = None
     feedback: str | None = None
     permissions: SamplePermissions
+    delivery: SampleDeliveryOut | None = None  # migration 017: company-provided driver
 
 
 class Page(_Out, Generic[T]):

@@ -10,7 +10,10 @@ import type {
   ListingReviewResult,
   MessageStatus,
   PendingListingItem,
+  AgentSample,
+  SampleDriverBody,
 } from "../types/districtAgent";
+import type { SampleDeliveryStage } from "../lib/trade-types";
 
 const BASE = "/api/district-agents";
 
@@ -63,6 +66,22 @@ export const districtAgentApi = {
 
   async verifyBuyer(buyerId: string): Promise<DistrictFarmerSummary> {
     const { data } = await api.post<DistrictFarmerSummary>(`${BASE}/buyers/${buyerId}/verify`);
+    return data;
+  },
+
+  /** Sample requests of the agent's district (company-provided drivers, migration 017). */
+  async listSamples(): Promise<AgentSample[]> {
+    const { data } = await api.get<AgentSample[]>(`${BASE}/samples`);
+    return Array.isArray(data) ? data : [];
+  },
+
+  async assignSampleDriver(sampleId: string, body: SampleDriverBody): Promise<AgentSample> {
+    const { data } = await api.put<AgentSample>(`${BASE}/samples/${sampleId}/driver`, body);
+    return data;
+  },
+
+  async updateSampleStage(sampleId: string, stage: Exclude<SampleDeliveryStage, "assigned">): Promise<AgentSample> {
+    const { data } = await api.post<AgentSample>(`${BASE}/samples/${sampleId}/stage`, { stage });
     return data;
   },
 
