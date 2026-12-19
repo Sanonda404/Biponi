@@ -52,6 +52,8 @@ import { AgentMessagesPage } from "./pages/agent/AgentMessagesPage";
 import { AgentReviewListingsPage } from "./pages/agent/AgentReviewListingPage";
 import { AgentActivityPage } from "./pages/agent/AgentActivityPage";
 import { FarmerHelpPage } from "./pages/FarmerHelpPage";
+import { OfflineDemoPage } from "./pages/OfflineDemoPage";
+
 import { GuestMarketHub } from "./pages/GuestMarketHub";
 import { useAuth } from "./hooks/use-auth";
 
@@ -376,6 +378,15 @@ export default function App() {
                     </FarmersOnly>
                   }
                 />
+                <Route
+  path="/offline-demo"
+  element={
+    <FarmersOnly>
+      <OfflineDemoPage />
+    </FarmersOnly>
+  }
+/>
+                
               </Route>
               {/*Buyer's only*/}
               <Route element={<BuyerOnly />}>
