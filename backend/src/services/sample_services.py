@@ -15,6 +15,7 @@ from src.models.models import Crop, Listing, SampleRequest
 from src.models.models import User as UserModel
 from src.schemas.enums import SampleRequestStatus, SellingUnit
 from src.schemas.trade import Page, SampleOut, SamplePermissions, SampleRequestIn
+from src.services.sample_delivery_services import deliveries_for
 from src.services.trade_common import (
     E_LISTING,
     E_SAMPLE,
@@ -69,6 +70,7 @@ def sample_views(db: Session, me: UUID, sample_ids: list[UUID]) -> list[SampleOu
     now = db_clock(db)
     people = parties(db, [row.listing_farmer_id if row.buyer_id == me else row.buyer_id for row in rows])
     photos = cover_photos(db, [row.listing_id for row in rows])
+    deliveries = deliveries_for(db, list(by_id))
     views = []
     for sample_id in sample_ids:
         row = by_id.get(sample_id)
@@ -88,6 +90,7 @@ def sample_views(db: Session, me: UUID, sample_ids: list[UUID]) -> list[SampleOu
             requested_at=row.requested_at,
             delivered_at=row.delivered_at,
             feedback=row.feedback,
+            delivery=deliveries.get(row.sample_id),
             permissions=SamplePermissions(
                 can_approve=answerable and is_listing_available(row, now),
                 can_reject=answerable,

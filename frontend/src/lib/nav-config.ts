@@ -378,6 +378,7 @@ const NAV: Record<NavRole, RoleNav> = {
           { id: "dashboard", to: "/agent", label: "Dashboard", short: "Home", icon: LayoutDashboard },
           { id: "farmers", to: "/agent/farmers", label: "Farmers", short: "Farmers", icon: Users },
           { id: "buyers", to: "/agent/buyers", label: "Buyer verification", short: "Buyers", icon: BadgeCheck },
+          { id: "samples", to: "/agent/samples", label: "Sample deliveries", short: "Samples", icon: Truck },
           { id: "listings", to: "/agent/listings", label: "Review Listings", short: "Review", icon: ClipboardCheck,
             attention: ["agent_listings_pending"] },
           { id: "help", to: "/agent/messages", label: "Help Farmers", short: "Help", icon: LifeBuoy,

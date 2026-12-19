@@ -191,6 +191,22 @@ export interface Sample {
   delivered_at: string | null;
   feedback: string | null;
   permissions: { can_approve: boolean; can_reject: boolean };
+  /** Company-provided driver entered by the district agent (absent until one is assigned). */
+  delivery?: SampleDelivery | null;
+}
+
+export type SampleDeliveryStage = "assigned" | "picked_up" | "in_transit" | "delivered";
+
+export interface SampleDelivery {
+  driver_name: string;
+  driver_phone: string;
+  vehicle_type: string;
+  vehicle_reg_no: string | null;
+  stage: SampleDeliveryStage;
+  assigned_at: string;
+  picked_up_at: string | null;
+  in_transit_at: string | null;
+  delivered_at: string | null;
 }
 
 export interface Page<T> {

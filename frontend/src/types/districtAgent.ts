@@ -1,3 +1,4 @@
+import type { SampleDelivery, SampleDeliveryStage } from "../lib/trade-types";
 import type { ListingPhoto } from "../lib/marketplace-types";
 
 export type ListingModerationDecision = "active" | "rejected";
@@ -201,4 +202,36 @@ export interface FarmerMessageItem {
 export interface FarmerMessageReplyPayload {
   reply: string;
   status?: MessageStatus;
+}
+/** A sample request of the agent's district and its company-provided driver (migration 017). */
+export interface AgentSampleParty {
+  user_id: string;
+  full_name: string;
+  phone?: string | null;
+  business_name?: string | null;
+}
+
+export interface AgentSample {
+  sample_id: string;
+  status: string;
+  requested_at: string | null;
+  quantity_kg: string | null;
+  note: string | null;
+  listing_id: string;
+  product_en: string;
+  product_bn: string;
+  buyer: AgentSampleParty;
+  farmer: AgentSampleParty;
+  pickup_location: string;
+  delivery_address: string;
+  delivery: SampleDelivery | null;
+  can_assign: boolean;
+  next_stages: SampleDeliveryStage[];
+}
+
+export interface SampleDriverBody {
+  driver_name: string;
+  driver_phone: string;
+  vehicle_type: string;
+  vehicle_reg_no?: string | null;
 }

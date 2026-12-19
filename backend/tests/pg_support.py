@@ -54,6 +54,8 @@ MEDIA_MIGRATION = MIGRATIONS / "013_media_and_chat_attachments.sql"
 MEDIA_ROLLBACK = MIGRATIONS / "013_media_and_chat_attachments_rollback.sql"
 HANDOVER_MIGRATION = MIGRATIONS / "014_agent_invites_and_delivery_handover.sql"
 HANDOVER_ROLLBACK = MIGRATIONS / "014_agent_invites_and_delivery_handover_rollback.sql"
+SAMPLE_DELIVERIES_MIGRATION = MIGRATIONS / "017_sample_deliveries.sql"
+SAMPLE_DELIVERIES_ROLLBACK = MIGRATIONS / "017_sample_deliveries_rollback.sql"
 # The tables migration 009 adds.
 PAYMENT_TABLES = frozenset({
     "finance_settings", "order_payments", "payment_events", "cod_collections", "refunds",
@@ -148,6 +150,7 @@ def build_database(
     apply_admin_terms_migration: bool | None = None,
     apply_media_migration: bool | None = None,
     apply_handover_migration: bool | None = None,
+    apply_sample_deliveries_migration: bool | None = None,
 ) -> None:
     """Fresh schema: 000 initial schema, seed rows, then 001 (firebase_uid), 002 (trade),
     003 (listing description, selling unit, photo metadata), 004 (transport and delivery),
@@ -213,8 +216,12 @@ def build_database(
         media = media if apply_media_migration is None else apply_media_migration
         if media:
             conn.execute(MEDIA_MIGRATION.read_text(encoding="utf-8"))
-        if media if apply_handover_migration is None else apply_handover_migration:
+        handover = media if apply_handover_migration is None else apply_handover_migration
+        if handover:
             conn.execute(HANDOVER_MIGRATION.read_text(encoding="utf-8"))
+        # 017 (company-provided drivers of sample deliveries) follows 014.
+        if handover if apply_sample_deliveries_migration is None else apply_sample_deliveries_migration:
+            conn.execute(SAMPLE_DELIVERIES_MIGRATION.read_text(encoding="utf-8"))
     finally:
         _release(raw)
 
