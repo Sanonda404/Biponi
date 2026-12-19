@@ -33,6 +33,7 @@ import type {
   PublicHubTab,
   PublicReturnTo,
   GeoOption,
+  GeoDistrict
 } from "../types/publicHub";
 import type { ListingCard } from "../lib/marketplace-types";
 import type { BuyRequestItem } from "../types/buyRequests";
@@ -133,7 +134,7 @@ export function GuestMarketHub() {
   const page = Math.max(1, Number(params.get("page") || "1") || 1);
 
   const [divisions, setDivisions] = useState<GeoOption[]>([]);
-  const [districts, setDistricts] = useState<GeoOption[]>([]);
+  const [districts, setDistricts] = useState<GeoDistrict[]>([]);
 
   const [listings, setListings] = useState<ListingCard[]>([]);
   const [listingsTotal, setListingsTotal] = useState(0);

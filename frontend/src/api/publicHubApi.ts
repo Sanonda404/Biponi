@@ -4,6 +4,7 @@ import type {
   PublicBuyRequestsResponse,
   GeoOption,
   PublicListingsResponse,
+  GeoDistrict
 } from "../types/publicHub";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
@@ -68,8 +69,8 @@ export const publicHubApi = {
   async listDistricts(
     divisionId?: string | null,
     signal?: AbortSignal,
-  ): Promise<GeoOption[]> {
-    const data = await getPublicJson<GeoOption[]>(
+  ): Promise<GeoDistrict[]> {
+    const data = await getPublicJson<GeoDistrict[]>(
       "/api/geography/districts",
       { division_id: divisionId },
       signal,

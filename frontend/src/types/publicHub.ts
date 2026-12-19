@@ -9,6 +9,13 @@ export interface GeoOption {
   bn: string;
 }
 
+export interface GeoDistrict {
+  id: number | string;
+  en: string;
+  bn: string;
+  division_id : number | string;
+}
+
 export type PublicActionIntent =
   | "view_listing"
   | "negotiate"

@@ -30,7 +30,6 @@ import { BuyerTradeActions } from "../components/buyer/BuyerTradeActions";
 import { ListingImageGallery } from "../components/listing/ListingImageGallery";
 import { ListingPhoto } from "../components/buyer/ListingPhoto";
 import { PostMediaSection } from "../components/media/PostMediaSection";
-import { ThreadListItem } from "../components/trade/TradeListItems";
 import { TradePageFrame } from "../components/trade/TradePageFrame";
 import { useApiResource } from "../hooks/use-api-resource";
 import { ApiError } from "../lib/api";
@@ -50,6 +49,11 @@ import { marketplaceApi } from "../lib/marketplace-api";
 import { backToMarketplace, formatTaka, isListingId } from "../lib/marketplace-query";
 import { tradeApi } from "../lib/trade-api";
 import type { FarmerListing, ListingStatus } from "../types/farmer";
+import { useLiveResource } from "../hooks/use-live-resource";
+import { paymentApi } from "../lib/payment-api";
+import { useMemo } from "react";
+import { OrderListItem } from "../components/trade/TradeListItems";
+import { SampleCard } from "../components/trade/SampleCard";
 
 const THREADS_SHOWN = 10;
 
@@ -172,6 +176,38 @@ function FarmerListingDetail() {
     tradeApi.negotiations({ listing_id: id, page_size: THREADS_SHOWN }, signal),
   );
 
+  // Three-tab state for farmer listing activity
+  const [activeTab, setActiveTab] = useState<"offers" | "orders" | "samples">("offers");
+  const [offerSort, setOfferSort] = useState<"price_rating" | "rating_price">("price_rating");
+
+  const ordersResource = useLiveResource(
+    valid && activeTab === "orders" ? `listing-orders:${id}` : null,
+    async (signal) => {
+      const res = await tradeApi.orders({ status: null, page: 1 }, signal);
+      const filtered = res.items.filter((order) => order.listing?.listing_id === id);
+      return { ...res, items: filtered, total: filtered.length };
+    },
+  );
+
+  const orderIds =
+    ordersResource.state.status === "success"
+      ? ordersResource.state.data.items.map((o) => o.order_id)
+      : [];
+  const orderBadges = useApiResource(
+    orderIds.length ? orderIds.join(",") : null,
+    (signal) => paymentApi.badges(orderIds, signal),
+  );
+
+  const samplesResource = useLiveResource(
+    valid && activeTab === "samples" ? `listing-samples:${id}` : null,
+    async (signal) => {
+      const res = await tradeApi.samples({ status: null, page: 1 }, signal);
+      const filtered = res.items.filter((sample) => sample.listing?.listing_id === id);
+      return { ...res, items: filtered, total: filtered.length };
+    },
+    { pollMs: 60_000 },
+  );
+
   // Local overrides after editing price/description or photos without losing scroll
   const [editedListing, setEditedListing] = useState<FarmerListing | null>(null);
   const [photoListOverride, setPhotoListOverride] = useState<FarmerPhotoList | null>(null);
@@ -202,6 +238,40 @@ function FarmerListingDetail() {
     policy.state.status === "success"
       ? policy.state.data.enabled && photos.length < maxPhotos
       : photos.length < maxPhotos;
+
+  const sortedOffers = useMemo(() => {
+    if (threads.state.status !== "success") return [];
+    const parseNum = (val: string | number | null | undefined): number | null => {
+      if (val === null || val === undefined) return null;
+      const n = Number(val);
+      return Number.isFinite(n) ? n : null;
+    };
+
+    const rows = threads.state.data.items.map((thread) => {
+      const offer = thread.latest_offer;
+      return {
+        thread,
+        offerPerKg: parseNum(offer?.price_per_kg),
+        qtyKg: parseNum(offer?.quantity_kg),
+        totalAmount: parseNum(offer?.total_amount),
+        buyerRating: parseNum(thread.counterparty?.avg_rating),
+      };
+    });
+
+    return rows.sort((a, b) => {
+      const priceA = a.offerPerKg ?? -Infinity;
+      const priceB = b.offerPerKg ?? -Infinity;
+      const ratingA = a.buyerRating ?? -Infinity;
+      const ratingB = b.buyerRating ?? -Infinity;
+
+      if (offerSort === "rating_price") {
+        if (ratingB !== ratingA) return ratingB - ratingA;
+        return priceB - priceA;
+      }
+      if (priceB !== priceA) return priceB - priceA;
+      return ratingB - ratingA;
+    });
+  }, [threads.state, offerSort]);
 
   function startEditing() {
     if (!listing) return;
@@ -345,8 +415,8 @@ function FarmerListingDetail() {
     const createdDateText = formatLongDate(listing.created_at, language);
     const canEdit = listing.permissions?.can_edit ?? true;
     const price = Number(listing.asking_price_per_kg);
+    const unitLabel = t(listing.selling_unit === "piece" ? "piece" : "kg");
 
-    // The same media buyers see: keep each item's type so a video plays instead of a broken image.
     const mediaType = (p: object): "photo" | "video" | null =>
       ((p as { media_type?: "photo" | "video" | null }).media_type ?? null);
     const galleryPhotos = photos.map((p, idx) => ({
@@ -356,38 +426,15 @@ function FarmerListingDetail() {
       position: p.position ?? idx,
     }));
 
-    let threadList;
-    if (threads.state.status === "loading") {
-      threadList = <Skeleton className="h-28 w-full rounded-2xl" />;
-    } else if (threads.state.status === "error") {
-      threadList = (
-        <ErrorNotice error={threads.state.error} onRetry={threads.reload} title="Could not load negotiations" />
-      );
-    } else if (threads.state.data.items.length === 0) {
-      threadList = (
-        <p className="rounded-xl border border-dashed bg-muted/20 p-5 text-center text-base text-muted-foreground">
-          {t("No buyer has sent an offer on this post yet.")}
-        </p>
-      );
-    } else {
-      threadList = (
-        <div className="space-y-3">
-          {threads.state.data.items.map((thread) => (
-            <ThreadListItem key={thread.thread_id} thread={thread} />
-          ))}
-        </div>
-      );
-    }
-
     const moreThreads =
       threads.state.status === "success" &&
       threads.state.data.total > threads.state.data.items.length;
 
     content = (
       <div className="space-y-6">
-        {/* Top grid matching buyer view: photos on left, crop details & edit on right */}
+        {/* Top grid matching buyer view */}
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-start lg:gap-8">
-          {/* Left column: Photos + simple Add / Remove / Main photo controls */}
+          {/* Left column: Photos */}
           <section
             aria-label={t("Crop photos")}
             className="space-y-4 rounded-2xl border bg-card p-4 shadow-xs sm:p-5"
@@ -395,7 +442,7 @@ function FarmerListingDetail() {
             <ListingImageGallery
               photos={galleryPhotos}
               alt={cropPrimary}
-              category={listing.crop.category??"other"}
+              category={listing.crop.category ?? "other"}
             />
 
             <div className="space-y-3 border-t pt-4">
@@ -523,15 +570,13 @@ function FarmerListingDetail() {
               )}
             </div>
 
-            {/* The post's videos: the same section buyers see, with your add / remove controls. */}
             <div className="border-t pt-4">
               <PostMediaSection kind="listing" postId={listing.listing_id} title="Videos" hideWhenEmpty />
             </div>
           </section>
 
-          {/* Right column: Plain-English status, crop title, price & description with edit */}
+          {/* Right column: Status, title, price & description */}
           <div className="space-y-4">
-            {/* Plain-language status card */}
             <section
               aria-label={t("Post status")}
               className={`space-y-1.5 rounded-2xl border p-4 ${friendlyStatus.panelClass}`}
@@ -552,7 +597,6 @@ function FarmerListingDetail() {
               )}
             </section>
 
-            {/* Title, price, description & plain-language edit form */}
             <section className="space-y-4 rounded-2xl border bg-card p-5 shadow-xs">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -594,7 +638,7 @@ function FarmerListingDetail() {
                     <p className="text-sm font-medium text-muted-foreground">
                       {t("Your asking price")}
                     </p>
-                    <p className="mt-1 text-3xl font-bold text-primary">
+                    <p className="mt-1 text-3xl font-bold text-primary tabular">
                       ৳
                       {Number.isFinite(price)
                         ? price.toLocaleString(locale)
@@ -683,17 +727,16 @@ function FarmerListingDetail() {
                 </form>
               )}
 
-              {/* Stock, dates & location facts in plain words */}
               <dl className="grid grid-cols-2 gap-4 rounded-xl border bg-muted/20 p-4 text-sm">
                 <div>
                   <dt className="text-muted-foreground">{t("Left to sell")}</dt>
-                  <dd className="mt-0.5 text-base font-bold text-foreground">
+                  <dd className="mt-0.5 text-base font-bold text-foreground tabular">
                     {t(quantityText(listing.available_qty_kg, listing))}
                   </dd>
                 </div>
                 <div>
                   <dt className="text-muted-foreground">{t("Total harvest")}</dt>
-                  <dd className="mt-0.5 text-base font-bold text-foreground">
+                  <dd className="mt-0.5 text-base font-bold text-foreground tabular">
                     {t(quantityText(listing.quantity_kg, listing))}
                   </dd>
                 </div>
@@ -783,25 +826,283 @@ function FarmerListingDetail() {
           </section>
         )}
 
-        {/* Buyer negotiation threads */}
-        <section className="space-y-3 rounded-2xl border bg-card p-5 shadow-xs sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-xl font-bold">{t("Offers from buyers")}</h2>
-              <p className="text-sm text-muted-foreground">
-                {t("Tap any buyer below to reply to their price offer.")}
-              </p>
+        {/* Three-tab section: Offers from buyers | Orders | Samples */}
+        <section className="space-y-4 rounded-2xl border bg-card p-5 shadow-xs sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div
+              role="tablist"
+              aria-label={t("Listing activity")}
+              className="inline-flex flex-wrap gap-1.5 rounded-xl border bg-muted/40 p-1"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "offers"}
+                onClick={() => setActiveTab("offers")}
+                className={`rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors ${
+                  activeTab === "offers"
+                    ? "bg-primary text-primary-foreground shadow-2xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {t("Offers from buyers")}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "orders"}
+                onClick={() => setActiveTab("orders")}
+                className={`rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors ${
+                  activeTab === "orders"
+                    ? "bg-primary text-primary-foreground shadow-2xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {t("Orders")}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "samples"}
+                onClick={() => setActiveTab("samples")}
+                className={`rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors ${
+                  activeTab === "samples"
+                    ? "bg-primary text-primary-foreground shadow-2xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {t("Samples")}
+              </button>
             </div>
-            {moreThreads && (
-              <Button variant="outline" size="lg" asChild className="min-h-11 rounded-xl">
-                <Link to="/negotiations">
-                  {t("See all offers")}
-                  <ArrowUpRight className="size-4" />
-                </Link>
-              </Button>
+
+            {activeTab === "offers" && (
+              <label className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                <span>{t("Order by")}</span>
+                <select
+                  value={offerSort}
+                  onChange={(e) =>
+                    setOfferSort(e.target.value as "price_rating" | "rating_price")
+                  }
+                  className="h-10 rounded-xl border border-input bg-background px-3 text-sm font-semibold text-foreground"
+                >
+                  <option value="price_rating">
+                    {t("Highest offer/kg (tie: buyer review)")}
+                  </option>
+                  <option value="rating_price">
+                    {t("Highest buyer review (tie: offer/kg)")}
+                  </option>
+                </select>
+              </label>
             )}
           </div>
-          {threadList}
+
+          {activeTab === "offers" && (
+            <>
+              {threads.state.status === "loading" ? (
+                <Skeleton className="h-28 w-full rounded-2xl" />
+              ) : threads.state.status === "error" ? (
+                <ErrorNotice
+                  error={threads.state.error}
+                  onRetry={threads.reload}
+                  title="Could not load negotiations"
+                />
+              ) : sortedOffers.length === 0 ? (
+                <p className="rounded-xl border border-dashed bg-muted/20 p-5 text-center text-base text-muted-foreground">
+                  {t("No buyer has sent an offer on this post yet.")}
+                </p>
+              ) : (
+                <div className="space-y-3">
+                {sortedOffers.map(({ thread, offerPerKg, qtyKg, totalAmount, buyerRating }, idx) => {
+                  const offer = thread.latest_offer;
+                  const isTopOffer = idx === 0 && offerPerKg !== null;
+                  const reviewCount = thread.counterparty?.review_count ?? 0;
+
+                  return (
+                    <div
+                      key={thread.thread_id}
+                      className="flex flex-col gap-4 rounded-2xl border bg-card p-4 shadow-soft transition-colors hover:border-primary/35 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+                    >
+                      {/* Left: Highlighted numbers (Offer/kg & Quantity) */}
+                      <div className="flex shrink-0 items-center gap-3">
+                        <div
+                          className={`min-w-[6.75rem] rounded-xl border px-3.5 py-2 text-center ${
+                            isTopOffer
+                              ? "border-primary/40 bg-primary/10"
+                              : "border-primary/20 bg-secondary/50"
+                          }`}
+                        >
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-primary">
+                            {t("Offer per kg")}
+                          </p>
+                          <p className="mt-0.5 text-2xl font-extrabold leading-none text-primary tabular">
+                            {offerPerKg !== null ? `৳${offerPerKg.toLocaleString(locale)}` : "—"}
+                          </p>
+                        </div>
+
+                        <div className="min-w-[6rem] rounded-xl border bg-muted/60 px-3.5 py-2 text-center">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                            {t("Wants to buy")}
+                          </p>
+                          <p className="mt-0.5 text-lg font-bold leading-none text-foreground tabular">
+                            {qtyKg !== null ? `${qtyKg.toLocaleString(locale)} ${unitLabel}` : "—"}
+                          </p>
+                        </div>
+                      </div>
+
+        {/* Middle: Buyer identity, rating, total & status */}
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-md bg-muted px-1.5 py-0.5 text-xs font-bold text-muted-foreground tabular">
+              #{idx + 1}
+            </span>
+            <h3 className="truncate font-display text-lg font-bold text-foreground">
+              {thread.counterparty?.full_name || t("Buyer")}
+            </h3>
+
+            {/* Buyer rating badge — rendered right next to the buyer's name */}
+            <span className="inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-0.5 text-xs font-bold text-accent-foreground tabular">
+              <Star
+                className={`size-3 ${
+                  buyerRating !== null ? "fill-clay text-clay" : "text-muted-foreground"
+                }`}
+                aria-hidden
+              />
+              {buyerRating !== null
+                ? `${buyerRating.toFixed(1)}${reviewCount > 0 ? ` (${reviewCount})` : ""}`
+                : t("No reviews yet")}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+            {totalAmount !== null && (
+              <span className="font-semibold text-foreground tabular">
+                {t("Total")}: {formatTaka(totalAmount)}
+              </span>
+            )}
+            <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold text-secondary-foreground">
+              {t(thread.status)}
+            </span>
+            {offer?.status && (
+              <span className="text-xs font-medium">{t(offer.status)}</span>
+            )}
+            {thread.last_activity_at && (
+              <span className="text-xs">
+                {t("Last activity")}: {formatLongDate(thread.last_activity_at, language)}
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Right: Single clear action */}
+        <div className="shrink-0">
+          <Button asChild className="min-h-11 w-full rounded-xl px-5 font-bold sm:w-auto">
+            <Link to={`/negotiations/${encodeURIComponent(thread.thread_id)}`}>
+              {t("Open chat")}
+              <ArrowUpRight className="ml-1.5 size-4" aria-hidden />
+            </Link>
+          </Button>
+        </div>
+      </div>
+    );
+  })}
+</div>
+              )}
+
+              {moreThreads && (
+                <div className="pt-1">
+                  <Button variant="outline" size="lg" asChild className="min-h-11 rounded-xl">
+                    <Link to="/negotiations">
+                      {t("See all offers")}
+                      <ArrowUpRight className="size-4" />
+                    </Link>
+                  </Button>
+                </div>
+              )}
+            </>
+          )}
+
+          {activeTab === "orders" && (
+            ordersResource.state.status === "loading" ? (
+              <Skeleton className="h-28 w-full rounded-2xl" />
+            ) : ordersResource.state.status === "error" ? (
+              <ErrorNotice
+                error={ordersResource.state.error}
+                onRetry={ordersResource.reload}
+                title="Could not load orders"
+              />
+            ) : ordersResource.state.data.items.length === 0 ? (
+              <p className="rounded-xl border border-dashed bg-muted/20 p-5 text-center text-base text-muted-foreground">
+                {t("No orders placed on this listing yet.")}
+              </p>
+            ) : (
+              <ul className="space-y-3">
+                {ordersResource.state.data.items.map((order) => {
+                  const payment =
+                    orderBadges.state.status === "success"
+                      ? orderBadges.state.data.find((b) => b.order_id === order.order_id)
+                      : undefined;
+                  const orderQty = Number(order.quantity_kg);
+                  const orderPrice = Number(order.price_per_kg);
+                  const orderTotal = Number(order.total_amount);
+
+                  return (
+                    <li
+                      key={order.order_id}
+                      className="space-y-2.5 rounded-2xl border bg-background p-3.5"
+                    >
+                      <div className="flex flex-wrap items-center gap-2.5 px-1">
+                        <span className="rounded-xl bg-primary/10 px-3 py-1 text-base font-extrabold text-primary tabular">
+                          {Number.isFinite(orderTotal) ? formatTaka(orderTotal) : order.total_amount}
+                        </span>
+                        <span className="rounded-xl bg-secondary px-3 py-1 text-sm font-bold text-secondary-foreground tabular">
+                          {Number.isFinite(orderQty)
+                            ? `${orderQty.toLocaleString(locale)} ${unitLabel}`
+                            : order.quantity_kg}
+                        </span>
+                        <span className="text-xs font-semibold text-muted-foreground tabular">
+                          ৳{Number.isFinite(orderPrice) ? orderPrice.toLocaleString(locale) : order.price_per_kg}/{unitLabel}
+                        </span>
+                        {order.payment_terms && (
+                          <span className="rounded-full bg-accent px-2.5 py-0.5 text-xs font-semibold text-accent-foreground">
+                            {t(order.payment_terms)}
+                          </span>
+                        )}
+                      </div>
+                      <OrderListItem order={order} payment={payment} />
+                    </li>
+                  );
+                })}
+              </ul>
+            )
+          )}
+
+          {activeTab === "samples" && (
+            samplesResource.state.status === "loading" ? (
+              <Skeleton className="h-28 w-full rounded-2xl" />
+            ) : samplesResource.state.status === "error" ? (
+              <ErrorNotice
+                error={samplesResource.state.error}
+                onRetry={samplesResource.reload}
+                title="Could not load samples"
+              />
+            ) : samplesResource.state.data.items.length === 0 ? (
+              <p className="rounded-xl border border-dashed bg-muted/20 p-5 text-center text-base text-muted-foreground">
+                {t("No sample requests on this listing yet.")}
+              </p>
+            ) : (
+              <ul className="grid gap-3 md:grid-cols-2">
+                {samplesResource.state.data.items.map((sample) => (
+                  <li key={sample.sample_id}>
+                    <SampleCard
+                      sample={sample}
+                      onChange={samplesResource.refresh}
+                      onConflict={samplesResource.refresh}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )
+          )}
         </section>
       </div>
     );
@@ -813,7 +1114,6 @@ function FarmerListingDetail() {
     </TradePageFrame>
   );
 }
-
 /**
  * /listings/:listingId — buyers see the listing with trade actions; farmers see their own
  * post with photo/price/description editing and sales summary.
