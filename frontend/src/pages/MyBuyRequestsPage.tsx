@@ -1,12 +1,21 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Loader2, MapPin, PlusCircle } from "lucide-react";
+import { ArrowLeft, Loader2, MapPin, PlusCircle, Truck } from "lucide-react";
 import { BuyerShell } from "../components/buyer/BuyerShell";
 import { Button } from "../components/ui/button";
 import { useLanguage } from "../components/language-context";
 import { useAuth } from "../hooks/use-auth";
 import { buyRequestsApi } from "../api/buyRequestsApi";
 import type { BuyRequestItem } from "../types/buyRequests";
+import { PostMediaThumb } from "../components/media/PostMediaSection";
+
+const STATUS_LABEL: Record<string, { label: string; tone: string }> = {
+  open: { label: "Open", tone: "bg-primary/10 text-primary" },
+  full: { label: "Full", tone: "bg-amber-500/15 text-amber-800 dark:text-amber-300" },
+  closed: { label: "Closed", tone: "bg-muted text-muted-foreground" },
+  fulfilled: { label: "Fulfilled", tone: "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300" },
+  cancelled: { label: "Cancelled", tone: "bg-destructive/10 text-destructive" },
+};
 
 export function MyBuyRequestsPage() {
   const { t, language } = useLanguage();
@@ -114,6 +123,13 @@ export function MyBuyRequestsPage() {
                 language === "bn"
                   ? post.crop_name_bn || post.crop_name_en || ""
                   : post.crop_name_en || post.crop_name_bn || "";
+              const deliveryTitle =
+                language === "bn"
+                  ? post.delivery_union_bn || post.delivery_union_en || ""
+                  : post.delivery_union_en || post.delivery_union_bn || "";
+              const total = Number(post.quantity_kg) || 0;
+              const filledPct = total > 0 ? Math.min(100, Math.round((Number(post.filled_qty_kg) / total) * 100)) : 0;
+              const status = STATUS_LABEL[post.status] ?? { label: post.status, tone: "bg-secondary" };
               const catchmentTitle =
                 language === "bn"
                   ? post.catchment_label_bn || post.catchment_label_en || ""
@@ -125,19 +141,29 @@ export function MyBuyRequestsPage() {
                   className="space-y-4 rounded-lg border bg-card p-5 shadow-sm"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
+                    <div className="flex min-w-0 flex-1 items-start gap-3">
+                    <PostMediaThumb kind="buy_request" postId={post.request_id} />
+                    <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <h2 className="text-lg font-bold">{cropTitle}</h2>
-                        <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold uppercase">
-                          {t(post.status)}
+                        <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${status.tone}`}>
+                          {t(status.label)}
                         </span>
                       </div>
+                      {deliveryTitle && (
+                        <p className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground">
+                          <Truck className="size-3.5 text-primary" aria-hidden />
+                          {t("Delivery")}: {deliveryTitle}
+                          {post.delivery_address ? ` · ${post.delivery_address}` : ""}
+                        </p>
+                      )}
                       {catchmentTitle && (
                         <p className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground">
                           <MapPin className="size-3.5 text-primary" />
                           {t("Catchment")}: {catchmentTitle}
                         </p>
                       )}
+                    </div>
                     </div>
 
                     <Link to={`/buy-requests/${post.request_id}`}>
@@ -181,6 +207,16 @@ export function MyBuyRequestsPage() {
                       </dd>
                     </div>
                   </dl>
+                  <div
+                    role="progressbar"
+                    aria-label={t("Filled")}
+                    aria-valuenow={filledPct}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    className="h-2 w-full overflow-hidden rounded-full bg-muted"
+                  >
+                    <div className="h-full rounded-full bg-primary" style={{ width: `${filledPct}%` }} />
+                  </div>
                 </article>
               );
             })}

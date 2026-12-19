@@ -23,6 +23,7 @@ from src.models.models import User as UserModel
 from src.schemas.enums import UserRole
 from src.schemas.user import BD_PHONE_PATTERN, FirebaseIdentity
 from src.models.district_agents import DistrictAgent
+from src.core.verification import E_VERIFICATION_PENDING, farmer_verification_pending
 from src.services.user_services import resolve_user_from_claims, get_agent
 
 logger = logging.getLogger(__name__)
@@ -155,8 +156,18 @@ def get_current_agent(
         )
     return agent
 
-def require_roles(*roles: UserRole | str) -> Callable[..., UserModel]:
+def get_active_user(user: UserModel = Depends(get_current_user)) -> UserModel:
+    """get_current_user, refusing a farmer still waiting for agent verification (403)."""
+    if farmer_verification_pending(user):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=E_VERIFICATION_PENDING)
+    return user
+
+
+def require_roles(*roles: UserRole | str, allow_pending: bool = False) -> Callable[..., UserModel]:
     """Dependency factory: allow only users whose role is one of `roles`.
+
+    A farmer waiting for agent verification is refused (403) unless `allow_pending` (only the
+    endpoints for reaching their district agent).
 
     Usage: `user: UserModel = Depends(require_roles(UserRole.FARMER))`
     """
@@ -170,6 +181,8 @@ def require_roles(*roles: UserRole | str) -> Callable[..., UserModel]:
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="You do not have permission to perform this action.",
             )
+        if not allow_pending and farmer_verification_pending(user):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=E_VERIFICATION_PENDING)
         return user
 
     return role_dependency

@@ -138,6 +138,17 @@ class FakeVerifier:
         raise firebase_auth.InvalidIdTokenError("Invalid token")
 
 
+@pytest.fixture(autouse=True)
+def _farmer_verification_legacy(monkeypatch):
+    """Test accounts are created "now": keep them exempt from mandatory agent verification
+    (src/core/verification.py), as accounts registered before the cutoff are. Tests of the
+    verification workflow move the cutoff back themselves."""
+    from datetime import datetime, timezone
+
+    from src.core import verification
+    monkeypatch.setattr(verification, "FARMER_VERIFICATION_REQUIRED_SINCE", datetime.max.replace(tzinfo=timezone.utc))
+
+
 @pytest.fixture
 def db_session():
     with engine.begin() as connection:

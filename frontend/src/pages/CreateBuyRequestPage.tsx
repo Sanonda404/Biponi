@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { MediaPicker, type PendingMedia } from "../components/media/MediaPicker";
 import { DEFAULT_RULES } from "../lib/media-rules";
 import { uploadPending } from "../lib/media-upload";
+import { BuyerVerificationCard } from "../components/verification/BuyerVerificationCard";
 
 interface GeoOption {
   id: number | string;
@@ -188,6 +189,20 @@ export function CreateBuyRequestPage() {
         <main className="mx-auto max-w-2xl px-4 py-8">
           <p className="rounded-xl bg-destructive/10 p-4 text-sm font-medium text-destructive">
             {t("Only buyers can create wholesale buy requests.")}
+          </p>
+        </main>
+      </BuyerShell>
+    );
+  }
+
+  // Publishing needs Premium Verification (users.is_verified); the server refuses others too.
+  if (state.status === "authenticated" && !state.user.is_verified) {
+    return (
+      <BuyerShell>
+        <main className="mx-auto max-w-2xl space-y-4 px-4 py-8">
+          <BuyerVerificationCard verified={false} />
+          <p className="text-sm text-muted-foreground">
+            {t("Only Premium Verified buyers can publish purchase posts. Your district agent can verify your business.")}
           </p>
         </main>
       </BuyerShell>

@@ -6,10 +6,51 @@ import { Button } from "../ui/button";
 import { Skeleton } from "../ui/skeleton";
 import { ActionError } from "../trade/TradeBits";
 import { useLiveResource } from "../../hooks/use-live-resource";
-import { mediaApi, type MediaItem, type PostKind } from "../../lib/media-api";
+import { mediaApi, mediaSrc, type MediaItem, type PostKind } from "../../lib/media-api";
+import { cn } from "../../lib/utils";
 import { uploadPending } from "../../lib/media-upload";
 import { MediaGallery } from "./MediaViewer";
 import { MediaPicker, type PendingMedia } from "./MediaPicker";
+
+/** A post's photos and videos, read-only (shown to everyone; nothing when there are none). */
+export function PostMediaGallery({ kind, postId, title }: { kind: PostKind; postId: string; title?: string }) {
+  const { t } = useLanguage();
+  const resource = useLiveResource(`post-media-${kind}-${postId}`, (signal) => mediaApi.list(kind, postId, signal));
+  if (resource.state.status !== "success" || resource.state.data.items.length === 0) return null;
+  return (
+    <div className="space-y-2">
+      {title && (
+        <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <Images className="size-4" aria-hidden />
+          {t(title)} ({t(String(resource.state.data.items.length))})
+        </p>
+      )}
+      <MediaGallery items={resource.state.data.items} />
+    </div>
+  );
+}
+
+/** A post card's thumbnail: its first photo (or a video's poster), with the count; nothing if none. */
+export function PostMediaThumb({ kind, postId, className }: { kind: PostKind; postId: string; className?: string }) {
+  const { t } = useLanguage();
+  const resource = useLiveResource(`post-media-${kind}-${postId}`, (signal) => mediaApi.list(kind, postId, signal));
+  if (resource.state.status !== "success") return null;
+  const items = resource.state.data.items;
+  const first = items.find((m) => m.kind === "image") ?? items.find((m) => m.kind === "video" && m.poster_url);
+  if (!first) return null;
+  const src = mediaSrc(first.kind === "image" ? first.url : first.poster_url);
+  if (!src) return null;
+  return (
+    <div className={cn("relative size-20 shrink-0 overflow-hidden rounded-xl border bg-muted sm:size-24", className)}>
+      <img src={src} alt={t("Photo")} loading="lazy" className="size-full object-cover" />
+      {items.length > 1 && (
+        <span className="absolute bottom-1 right-1 rounded-md bg-black/60 px-1.5 py-0.5 text-[11px] font-semibold text-white">
+          +{t(String(items.length - 1))}
+        </span>
+      )}
+    </div>
+  );
+}
 
 /**
  * A post's photos and videos (a listing's videos, a buy request's photos and videos): everyone

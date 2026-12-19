@@ -9,6 +9,7 @@ import {
   GuestOnly,
   MarketplaceAccess,
   RegistrationOnly,
+  VerificationPendingRoute,
   TradeAccess,
   TransportAccess,
 } from "./components/guard/auth-guards";
@@ -48,6 +49,7 @@ import PriceAdvisor from "./pages/PriceAdvisorPage";
 import { AgentOnly } from "./components/guard/AgentsOnly";
 import { AgentDashboardPage } from "./pages/agent/AgentDashboardPage";
 import { AgentFarmersPage } from "./pages/agent/AgentFarmersPage";
+import { AgentBuyersPage } from "./pages/agent/AgentBuyersPage";
 import { AgentMessagesPage } from "./pages/agent/AgentMessagesPage";
 import { AgentReviewListingsPage } from "./pages/agent/AgentReviewListingPage";
 import { AgentActivityPage } from "./pages/agent/AgentActivityPage";
@@ -193,6 +195,7 @@ export default function App() {
               <Route element={<AppLayout />}>
                 <Route path="/agent" element={<AgentDashboardPage />} />
                 <Route path="/agent/farmers" element={<AgentFarmersPage />} />
+                <Route path="/agent/buyers" element={<AgentBuyersPage />} />
                 <Route path="/agent/listings" element={<AgentReviewListingsPage />} />
                 <Route path="/agent/messages" element={<AgentMessagesPage />} />
                 <Route path="/agent/activity" element={<AgentActivityPage />} />
@@ -210,6 +213,9 @@ export default function App() {
               {/* No catch-all here: it would outrank the not-found page below for everyone.
                   Signed-in agents who open a marketplace page are sent to /agent by MarketplaceAccess. */}
             </Route>
+
+            {/* A new farmer or farm waiting for their district agent: this page only */}
+            <Route path="/verification-pending" element={<VerificationPendingRoute />} />
 
             {/* Verified phone, no Biponi account yet */}
             <Route element={<RegistrationOnly />}>

@@ -20,6 +20,7 @@ from src.schemas.district_agent import (
     MessageStatus,
     AgentActivityItem,
     AgentOverview,
+    VerificationRejectRequest,
 )
 from src.schemas.district_agent import PendingListingResponse
 from src.services import district_agent_services as service
@@ -28,7 +29,8 @@ from src.services import agent_provisioning
 router = APIRouter(prefix="/api/district-agents", tags=["District Agents"])
 
 # Messages to the district agent come from farmers (farmer_messages.farmer_id).
-farmers_only = require_roles(UserRole.FARMER)
+# Pending farmers may still reach their district agent (help messages, my district).
+farmers_only = require_roles(UserRole.FARMER, allow_pending=True)
 
 
 @router.post(
@@ -74,6 +76,34 @@ def verify_farmer_endpoint(
     db: Session = Depends(get_db),
 ):
     return service.verify_farmer(db, current_agent, farmer_id)
+
+
+@router.get("/buyers", response_model=list[FarmerSummaryResponse])
+def get_district_buyers_endpoint(
+    verified_only: bool | None = Query(default=None),
+    current_agent: DistrictAgentResponse = Depends(get_current_agent),
+    db: Session = Depends(get_db),
+):
+    return service.list_district_buyers(db, current_agent, verified_only=verified_only)
+
+
+@router.post("/buyers/{buyer_id}/verify", response_model=FarmerSummaryResponse)
+def verify_buyer_endpoint(
+    buyer_id: UUID,
+    current_agent: DistrictAgent = Depends(get_current_agent),
+    db: Session = Depends(get_db),
+):
+    return service.verify_buyer(db, current_agent, buyer_id)
+
+
+@router.post("/accounts/{user_id}/reject")
+def reject_verification_endpoint(
+    user_id: UUID,
+    body: VerificationRejectRequest,
+    current_agent: DistrictAgent = Depends(get_current_agent),
+    db: Session = Depends(get_db),
+):
+    return service.reject_verification(db, current_agent, user_id, body.reason)
 
 
 @router.get("/overview", response_model=AgentOverview)

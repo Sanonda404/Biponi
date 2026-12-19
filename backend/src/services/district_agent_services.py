@@ -6,7 +6,10 @@ from fastapi import HTTPException, status
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
-from src.models.models import Crop, District, Listing, Union, Upazila, User
+from src.models.models import BuyerProfile, Crop, District, Listing, Union, Upazila, User
+from src.core.verification import VERIFICATION_REF
+from src.schemas.enums import NotificationType
+from src.services.notification_services import notify
 from src.schemas.enums import UserRole
 from src.models.district_agents import DistrictAgent, FarmerMessage
 from src.schemas.enums import ListingStatus
@@ -252,9 +255,79 @@ def verify_farmer(
         )
 
     farmer.is_verified = True
+    notify(db, [farmer.user_id], type=NotificationType.SYSTEM, title="Your account has been verified.",
+           body="Your district agent verified your account. You can now use Biponi.",
+           ref_type=VERIFICATION_REF, ref_id=None)
     db.commit()
     db.refresh(farmer)
     return _build_farmer_summary(farmer, upazila, district, union)
+
+
+# --- Buyers: Premium Verification (users.is_verified on a buyer account) ------------------------
+def _buyer_summary(user: User, profile: BuyerProfile | None, upazila, district, union) -> FarmerSummaryResponse:
+    return _build_farmer_summary(user, upazila, district, union).model_copy(update={
+        "role": "buyer",
+        "business_name": profile.business_name if profile else None,
+        "buyer_type": getattr(profile.buyer_type, "value", profile.buyer_type) if profile else None,
+        "trade_license_no": profile.trade_license_no if profile else None,
+        "delivery_address": profile.delivery_address if profile else None,
+    })
+
+
+def _district_buyers_stmt(district_id: int):
+    return (
+        select(User, BuyerProfile, Upazila, District, Union)
+        .join(Upazila, User.upazila_id == Upazila.upazila_id)
+        .join(District, Upazila.district_id == District.district_id)
+        .outerjoin(Union, User.union_id == Union.union_id)
+        .outerjoin(BuyerProfile, BuyerProfile.user_id == User.user_id)
+        .where(District.district_id == district_id, User.role == UserRole.BUYER)
+    )
+
+
+def list_district_buyers(db: Session, agent, verified_only: bool | None = None) -> list[FarmerSummaryResponse]:
+    """Buyers whose upazila is in the agent's district (the same matching as farmers)."""
+    stmt = _district_buyers_stmt(agent.district_id).order_by(User.created_at.desc())
+    if verified_only is not None:
+        stmt = stmt.where(User.is_verified.is_(verified_only))
+    return [_buyer_summary(u, p, up, d, un) for u, p, up, d, un in db.execute(stmt).all()]
+
+
+def verify_buyer(db: Session, agent: DistrictAgent, buyer_id: UUID) -> FarmerSummaryResponse:
+    """Premium Verification: lets the buyer publish buy requests. Own district only."""
+    row = db.execute(_district_buyers_stmt(agent.district_id).where(User.user_id == buyer_id)).first()
+    if not row:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Buyer not found in your district.")
+    user, profile, upazila, district, union = row
+    user.is_verified = True
+    notify(db, [user.user_id], type=NotificationType.SYSTEM, title="Your business is now Premium Verified.",
+           body="You can now publish purchase posts and wholesale buying requirements.",
+           ref_type=VERIFICATION_REF, ref_id=None)
+    db.commit()
+    db.refresh(user)
+    return _buyer_summary(user, profile, upazila, district, union)
+
+
+def reject_verification(db: Session, agent: DistrictAgent, user_id: UUID, reason: str) -> dict:
+    """Not approved this time: the account stays unverified (never suspended) and its holder is
+    told why, so they can correct their details; it stays in the agent's pending list."""
+    row = db.execute(
+        select(User, District)
+        .join(Upazila, User.upazila_id == Upazila.upazila_id)
+        .join(District, Upazila.district_id == District.district_id)
+        .where(User.user_id == user_id, User.role.in_([UserRole.FARMER, UserRole.BUYER]))
+    ).first()
+    if not row:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Account not found.")
+    user, district = row
+    if district.district_id != agent.district_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This account belongs to a different district.")
+    if user.is_verified:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This account is already verified.")
+    notify(db, [user.user_id], type=NotificationType.SYSTEM, title="Verification not approved yet",
+           body=reason.strip(), ref_type=VERIFICATION_REF, ref_id=None)
+    db.commit()
+    return {"user_id": str(user.user_id), "is_verified": False, "reason": reason.strip()}
 
 
 def _status_text(value) -> str:

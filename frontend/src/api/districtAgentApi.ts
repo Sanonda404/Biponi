@@ -53,6 +53,24 @@ export const districtAgentApi = {
     return data;
   },
 
+  /** Buyers of the agent's district; verifying one is Premium Verification. */
+  async listBuyers(verifiedOnly?: boolean): Promise<DistrictFarmerSummary[]> {
+    const { data } = await api.get<DistrictFarmerSummary[]>(`${BASE}/buyers`, {
+      params: verifiedOnly === undefined ? undefined : { verified_only: verifiedOnly },
+    });
+    return Array.isArray(data) ? data : [];
+  },
+
+  async verifyBuyer(buyerId: string): Promise<DistrictFarmerSummary> {
+    const { data } = await api.post<DistrictFarmerSummary>(`${BASE}/buyers/${buyerId}/verify`);
+    return data;
+  },
+
+  /** Not approved: the account stays unverified and its holder is notified with the reason. */
+  async rejectVerification(userId: string, reason: string): Promise<void> {
+    await api.post(`${BASE}/accounts/${userId}/reject`, { reason });
+  },
+
   async listPendingListings(): Promise<PendingListingItem[]> {
     const { data } = await api.get<PendingListingItem[]>(`${BASE}/listings/pending`);
     return Array.isArray(data) ? data : [];
