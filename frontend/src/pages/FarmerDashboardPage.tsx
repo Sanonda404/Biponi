@@ -20,7 +20,6 @@ import { DashboardStatsGrid } from "../components/farmer/dashboard/DashboardStat
 import { RecentListingsCard } from "../components/farmer/dashboard/RecentListingsCard";
 import { ExternalServicesCard } from "../components/external/ExternalServicesCard";
 import { RecentOrdersCard } from "../components/farmer/dashboard/RecentOrdersCard";
-import { MarketPricesCard } from "../components/farmer/dashboard/MarketPricesCard";
 import { PageHeader } from "../components/kit/PageHeader";
 import { ErrorState, SkeletonCards, SkeletonRows } from "../components/kit/States";
 import { HScroller } from "../components/kit/HScroller";
@@ -291,8 +290,6 @@ export function FarmerDashboardPage() {
         <RecentListingsCard listings={data.recent_listings} />
         <RecentOrdersCard orders={data.recent_orders} />
       </div>
-
-      <MarketPricesCard prices={data.market_prices} />
 
       {/* Partner services (BRAC): loans, savings, seeds and fertilizers */}
       <ExternalServicesCard audience="farmer" />
