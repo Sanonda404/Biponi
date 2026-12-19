@@ -318,7 +318,6 @@ def _commit_or_conflict(db: Session, work, duplicate: str):
         with write_transaction(db):
             result = work()
     except IntegrityError:
-        print("DB IntegrityError:", repr(exc.orig))
         raise conflict(duplicate) from None
     return result
 

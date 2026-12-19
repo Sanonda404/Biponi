@@ -125,7 +125,7 @@ class PendingListingResponse(BaseModel):
     # media (the same photos buyers would see; videos come from the post-media endpoint).
     crop_category: str | None = None
     harvest_date: date | None = None
-    available_from: date | None = None
+    available_from: datetime | None = None
     expires_at: datetime | None = None
     reject_reason: str | None = None
     reviewed_at: datetime | None = None

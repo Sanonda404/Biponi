@@ -143,7 +143,7 @@ export function ListingGroupDealsSection({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold">
-            {t(isFarmerRole ? "Group Sell Pools" : "Group Buy Pools")}
+            {t(isFarmerRole ? "Group Sell" : "Group Buy")}
           </h2>
           <p className="text-xs text-muted-foreground">
             {t(
