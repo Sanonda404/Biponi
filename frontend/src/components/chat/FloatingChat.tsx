@@ -1,12 +1,10 @@
-// The chat panel, opened from the menu's "Messages" entry (AppShell: the sidebar on computers,
-// the top bar and menu sheet on phones and tablets), which shows the unread count. It is a
-// right-hand panel from tablet width up and full screen on phones, so it never sits on top of
-// the navigation it was opened from. Farmers and buyers get their negotiation conversations
+// The floating chat: a button at the bottom right of every signed-in page (with the unread
+// count) that opens a small chat window. Farmers and buyers get their negotiation conversations
 // (the same ChatPanel as the conversation page: text, photos, videos, voice); district agents
 // get their farmers' help requests. No new backend and no extra polling: the unread count comes
 // from the app shell's existing poll, the list loads only while the window is open, and an open
 // conversation refreshes itself the way it does on its own page.
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   ArrowLeft,
@@ -14,6 +12,7 @@ import {
   ExternalLink,
   Loader2,
   Maximize2,
+  MessageCircle,
   Minimize2,
   Phone,
   Send,
@@ -40,26 +39,19 @@ import type { FarmerMessageItem, MessageStatus } from "../../types/districtAgent
 
 export type FloatingChatMode = "trade" | "help";
 
-/** Closes the chat panel; the conversation list uses it for its phone-only back button. */
-const CloseChat = createContext<(() => void) | null>(null);
-
 export function FloatingChat({
   mode,
   unread,
   onSeen,
-  open,
-  onOpenChange,
 }: {
   mode: FloatingChatMode;
   /** Unread messages (trade) or open help requests (help), from the shell's poll; null = unknown. */
   unread: number | null;
   /** Ask the shell to refresh its count (after messages were read or a request answered). */
   onSeen: () => void;
-  /** Whether the panel is open (the shell's menu entry and top-bar button open it). */
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
 }) {
-  const setOpen = onOpenChange;
+  const { t } = useLanguage();
+  const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [thread, setThread] = useState<Thread | null>(null);
   const [request, setRequest] = useState<FarmerMessageItem | null>(null);
@@ -67,32 +59,23 @@ export function FloatingChat({
   const [previous, setPrevious] = useState<Thread | null>(null);
   const titleId = useId();
   const { pathname } = useLocation();
-  const panel = useRef<HTMLElement>(null);
-  // Where focus was when the panel opened (the menu entry), to return it on close.
-  const opener = useRef<HTMLElement | null>(null);
+  const launcher = useRef<HTMLButtonElement>(null);
 
   const openThread = useCallback((next: Thread) => {
     setThread(next);
     setPrevious(next);
     setOpen(true);
-  }, [setOpen]);
+  }, []);
   const openRequest = useCallback((next: FarmerMessageItem) => {
     setRequest(next);
     setOpen(true);
-  }, [setOpen]);
+  }, []);
 
   const close = useCallback(() => {
     setOpen(false);
     onSeen();
-    opener.current?.focus?.();
-  }, [onSeen, setOpen]);
-
-  // Opening moves focus into the panel (its title), so keyboard and screen-reader users land there.
-  useEffect(() => {
-    if (!open) return;
-    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    panel.current?.querySelector<HTMLElement>("h2")?.focus();
-  }, [open]);
+    launcher.current?.focus();
+  }, [onSeen]);
 
   // Escape closes the window.
   useEffect(() => {
@@ -107,7 +90,7 @@ export function FloatingChat({
   // Leaving a page closes nothing, but a conversation's own page replaces the window.
   useEffect(() => {
     if (thread && pathname === `/negotiations/${thread.thread_id}`) setOpen(false);
-  }, [pathname, thread, setOpen]);
+  }, [pathname, thread]);
 
   useIncomingToasts({
     mode,
@@ -119,25 +102,43 @@ export function FloatingChat({
     onOpenRequest: openRequest,
   });
 
+  const badge = unreadLabel(unread);
+  const label = t(mode === "help" ? "Help requests" : "Messages");
+
   return (
     <>
+      {!open && (
+        <button
+          ref={launcher}
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label={badge ? `${label}: ${t(badge)} ${t(mode === "help" ? "open help requests" : "unread messages")}` : label}
+          className="chat-launcher fixed right-4 z-40 flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform duration-150 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        >
+          <MessageCircle className="size-6" aria-hidden />
+          {badge && (
+            <span
+              aria-hidden
+              className="absolute -right-0.5 -top-0.5 inline-flex min-w-6 items-center justify-center rounded-full border-2 border-background bg-clay px-1.5 py-0.5 text-xs font-bold text-clay-foreground tabular"
+            >
+              {t(badge)}
+            </span>
+          )}
+        </button>
+      )}
+
       {open && (
         <section
-          ref={panel}
-          id="chat-panel"
           role="dialog"
           aria-modal="false"
           aria-labelledby={titleId}
           className={cn(
-            // Phones: the whole screen (above the tab bar), with a back/close button on top.
-            // Tablets and computers: a panel on the right, under the top bar (so the menu, the
-            // notifications and the account menu stay usable), wider when expanded.
-            "chat-window fixed inset-0 z-50 flex h-dvh flex-col overflow-hidden bg-card pt-safe pb-safe",
-            "sm:bottom-0 sm:left-auto sm:right-0 sm:top-14 sm:h-auto sm:border-l sm:pt-0 sm:shadow-2xl lg:top-16",
-            expanded ? "sm:w-[min(48rem,100vw)]" : "sm:w-[min(26rem,100vw)]",
+            "chat-window fixed inset-x-2 z-40 flex flex-col overflow-hidden rounded-2xl border bg-card shadow-2xl sm:inset-x-auto sm:right-4",
+            expanded
+              ? "top-16 sm:top-20 sm:w-[min(48rem,calc(100vw-2rem))]"
+              : "h-[min(36rem,calc(100dvh_-_7rem))] sm:w-[24rem]",
           )}
         >
-          <CloseChat.Provider value={close}>
           {mode === "trade" ? (
             <TradeWindow
               titleId={titleId}
@@ -165,7 +166,6 @@ export function FloatingChat({
               chrome={<WindowButtons expanded={expanded} onExpand={() => setExpanded((v) => !v)} onClose={close} />}
             />
           )}
-          </CloseChat.Provider>
         </section>
       )}
     </>
@@ -180,7 +180,7 @@ function WindowButtons({ expanded, onExpand, onClose }: { expanded: boolean; onE
         type="button"
         variant="ghost"
         size="icon"
-        className="hidden size-9 sm:inline-flex"
+        className="size-9"
         onClick={onExpand}
         aria-label={t(expanded ? "Make smaller" : "Make larger")}
         aria-pressed={expanded}
@@ -212,15 +212,8 @@ function WindowHeader({
   extra?: ReactNode;
 }) {
   const { t } = useLanguage();
-  const exit = useContext(CloseChat);
   return (
     <header className="flex shrink-0 items-center gap-2 border-b bg-secondary/40 px-2 py-2">
-      {/* Phones (full screen): the list's back arrow returns to the page. */}
-      {!onBack && exit && (
-        <Button type="button" variant="ghost" size="icon" className="size-9 shrink-0 sm:hidden" onClick={exit} aria-label={t("Back to the page")}>
-          <ArrowLeft className="size-4" />
-        </Button>
-      )}
       {onBack && (
         <Button type="button" variant="ghost" size="icon" className="size-9 shrink-0" onClick={onBack} aria-label={t("All conversations")}>
           <ArrowLeft className="size-4" />
@@ -232,7 +225,7 @@ function WindowHeader({
         </span>
       )}
       <div className={cn("min-w-0 flex-1", !onBack && avatar === undefined && "pl-2")}>
-        <h2 id={titleId} tabIndex={-1} className="truncate text-sm font-semibold outline-none">
+        <h2 id={titleId} className="truncate text-sm font-semibold">
           {title}
         </h2>
         {subtitle && <p className="truncate text-xs text-muted-foreground">{subtitle}</p>}

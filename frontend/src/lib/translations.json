@@ -2716,10 +2716,5 @@
   ["Failed to reorder photos.", "ছবির ক্রম পরিবর্তন করতে ব্যর্থ হয়েছে।"],
   ["Sole Sell", "একক বিক্রি"],
   ["Update address", "ঠিকানা হালনাগাদ"],
-  ["Current address", "বর্তমান ঠিকানা"],
-  ["Could not load products", "পণ্য লোড করা যায়নি"],
-  ["No products match your search", "আপনার খোঁজের সাথে কোনো পণ্য মেলেনি"],
-  ["No products are listed yet", "এখনো কোনো পণ্য তালিকায় নেই"],
-  ["All (Default)", "সব (ডিফল্ট)"],
-  ["Expiry date: Soonest first", "মেয়াদ: আগে শেষ হবে যেগুলো"]
+  ["Current address", "বর্তমান ঠিকানা"]
 ]

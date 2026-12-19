@@ -1,6 +1,5 @@
 import type { DistrictAgentProfile } from "../types/districtAgent";
 import { auth } from "./firebase";
-import type { SellerPayload, SellerType, VerificationStatus } from "./seller-verification";
 
 // ---------------------------------------------------------------------------
 // Types mirroring backend/src/schemas/user.py
@@ -35,11 +34,6 @@ export interface FarmerProfile {
   land_size_decimal: string | null;
   main_crops: string[] | null;
   uses_informal_credit: boolean | null;
-  /** Migration 017 (optional only for older servers). */
-  seller_type?: SellerType;
-  farm_name?: string | null;
-  farm_type?: string | null;
-  verification_status?: VerificationStatus;
 }
 
 export interface BuyerProfile {
@@ -113,7 +107,7 @@ interface RegistrationBase {
 
 /** Phone and Firebase UID are never sent: the backend reads them from the verified token. */
 export type RegisterRequest =
-  | (RegistrationBase & { role: "farmer"; profile?: FarmerProfileInput; seller?: SellerPayload })
+  | (RegistrationBase & { role: "farmer"; profile?: FarmerProfileInput })
   | (RegistrationBase & { role: "buyer"; profile?: BuyerProfileInput })
   | (RegistrationBase & { role: "driver"; profile?: DriverProfileInput });
 
@@ -136,7 +130,6 @@ export type ApiErrorKind =
   | "forbidden"
   | "conflict"
   | "validation"
-  | "not_found"
   | "unavailable"
   | "server";
 
@@ -157,7 +150,6 @@ function kindForStatus(status: number): ApiErrorKind {
   if (status === 403) return "forbidden";
   if (status === 409) return "conflict";
   if (status === 400 || status === 422) return "validation";
-  if (status === 404) return "not_found";
   if (status === 502 || status === 503 || status === 504) return "unavailable";
   return "server";
 }
@@ -169,7 +161,6 @@ const DEFAULT_MESSAGES: Record<ApiErrorKind, string> = {
   forbidden: "You do not have permission to perform this action.",
   conflict: "Some of these details are already registered to another account.",
   validation: "Please check your details and try again.",
-  not_found: "This item could not be found. It may have been removed or is no longer available.",
   // Every API call uses this client, not just sign-in: say what is actually unavailable.
   unavailable: "The Biponi server is temporarily unavailable. Please try again in a moment.",
   server: "Something went wrong. Please try again.",

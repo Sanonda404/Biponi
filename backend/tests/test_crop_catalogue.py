@@ -76,7 +76,7 @@ def test_catalogue_names_are_stored_normalised():
 # ---------------------------------------------------------------------------
 @pytest.fixture
 def api(pg_engine, pg_client_factory):
-    build_database(pg_engine, SEED, keep_product_seed=False)  # this file loads its own catalogue
+    build_database(pg_engine, SEED)
     with pg_engine.begin() as conn:
         conn.execute(
             text("INSERT INTO crops (crop_id, name_en, name_bn, category, default_unit) OVERRIDING SYSTEM VALUE"
@@ -169,7 +169,7 @@ def test_dashboard_search_parameter_and_full_crop_fields(api):
     crop, = get(client, "/api/crops", F, search="cauliflower").json()
     assert crop == {"crop_id": 56, "name_en": "Cauliflower", "name_bn": "ফুলকপি", "category": "vegetable",
                     "default_unit": "piece", "season_start_month": None, "season_end_month": None,
-                    "perishability_days": None, "product_group": "crops"}  # product_group: migration 016
+                    "perishability_days": None}
     # every crop, alphabetically by English name
     assert ids(get(client, "/api/crops", B)) == [56, 104, 9, 31, 45, 46]
 
@@ -187,7 +187,7 @@ def test_listing_with_a_real_crop_id_keeps_it_after_refresh(api):
     assert created.status_code == 201, created.text
     listing = created.json()
     assert listing["crop"] == {"crop_id": 56, "name_en": "Cauliflower", "name_bn": "ফুলকপি",
-                               "category": "vegetable", "default_unit": "piece", "product_group": "crops"}
+                               "category": "vegetable", "default_unit": "piece"}
     assert listing["quantity_kg"] == "300.00" and listing["asking_price_per_kg"] == "30.00"
     listing_id = listing["listing_id"]
 

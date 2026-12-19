@@ -31,7 +31,7 @@ export function AgentActivityPage() {
       <PageHeader
         eyebrow={t("District agent")}
         title={t("My Activity")}
-        description={t("The product posts you reviewed and the help requests you answered.")}
+        description={t("The crop posts you reviewed and the help requests you answered.")}
         actions={
           <Button type="button" variant="outline" size="sm" onClick={activity.reload}>
             <RefreshCw aria-hidden />

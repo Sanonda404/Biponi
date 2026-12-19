@@ -91,7 +91,7 @@ export function AgentFarmersPage() {
       <PageHeader
         eyebrow={t("District agent")}
         title={t("Farmers")}
-        description={t("Farmers registered in your district, their product posts and help requests.")}
+        description={t("Farmers registered in your district, their crop posts and help requests.")}
         actions={
           <Button type="button" variant="outline" size="sm" onClick={farmers.reload}>
             <RefreshCw aria-hidden />
@@ -312,7 +312,7 @@ function FarmerPanel({
         <p className="text-xs text-muted-foreground">
           {farmer.last_listing_at
             ? `${t("Last post")}: ${formatWhen(farmer.last_listing_at, language)}`
-            : t("No product posts yet")}
+            : t("No crop posts yet")}
         </p>
       </Section>
 

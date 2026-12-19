@@ -33,7 +33,6 @@ from src.routers.buy_requests_router import router as buy_requests_router
 from src.routers.district_agents_router import router as agent_router
 from src.routers.admin_router import disputes_router, router as admin_router
 from src.routers.media_router import router as media_router
-from src.routers.verification_router import router as verification_router
 
 logger = logging.getLogger(__name__)
 config = get_config()
@@ -48,12 +47,6 @@ async def lifespan(_: FastAPI):
         logger.error("Firebase Admin is not configured; authentication is disabled: %s", exc)
     # Read-only: logs any table or column the code uses that the database lacks.
     log_schema_status(engine, Base.metadata)
-    # Chat photos and voice messages, post videos and verification documents need storage that
-    # outlives a request. Say so at startup instead of failing on every upload.
-    if config.media_unavailable_reason:
-        logger.error("Media uploads are OFF: %s.", config.media_unavailable_reason)
-    elif config.MEDIA_STORAGE == "local":
-        logger.info("Media files are stored on this server's disk (development mode).")
     yield
 
 
@@ -129,4 +122,3 @@ app.include_router(agent_router)
 app.include_router(admin_router)
 app.include_router(disputes_router)
 app.include_router(media_router)
-app.include_router(verification_router)  # migration 017: seller verification

@@ -43,9 +43,7 @@ from src.services.trade_common import conflict, forbidden, invalid, not_found, w
 
 logger = logging.getLogger(__name__)
 
-# Said when the server has no file storage (e.g. a serverless deployment without MEDIA_BUCKET):
-# what does not work, and that text messages still do.
-E_STORAGE_OFF = "Photos, videos and voice messages cannot be uploaded right now because file storage is not set up on the server. Text messages still work."
+E_STORAGE_OFF = "Photo and video upload is not available right now."
 E_STORAGE_FAILED = "The file could not be saved. Please try again."
 E_NOT_OWNER = "Only the person who posted this can change its photos and videos."
 E_CLOSED = "This post is closed, so its photos and videos can no longer be changed."

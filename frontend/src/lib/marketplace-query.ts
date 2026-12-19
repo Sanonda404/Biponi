@@ -13,7 +13,6 @@ import type {
   ListingSort,
   Place,
 } from "./marketplace-types";
-import type { ProductGroup } from "./product-groups";
 
 export type Language = "en" | "bn";
 export type NearScope = "district" | "division" | "upazila";
@@ -40,9 +39,6 @@ export const SORTS: readonly { value: ListingSort; label: string }[] = [
 
 export interface MarketQuery {
   q: string;
-  /** Crops, fish, meat or eggs (null: every product). */
-  group: ProductGroup | null;
-  /** A crop category (vegetables, fruits, ...); only with the crops group or none. */
   category: CropCategory | null;
   districtId: number | null;
   upazilaId: number | null;
@@ -55,7 +51,6 @@ export interface MarketQuery {
 
 export const DEFAULT_QUERY: MarketQuery = Object.freeze({
   q: "",
-  group: null,
   category: null,
   districtId: null,
   upazilaId: null,
@@ -67,18 +62,6 @@ export const DEFAULT_QUERY: MarketQuery = Object.freeze({
 });
 
 const CATEGORY_VALUES = new Set<string>(CATEGORIES.map((c) => c.value));
-// Same values as PRODUCT_GROUPS (lib/product-groups.ts); type-only import keeps this module
-// loadable by plain node --test without the TypeScript import hooks.
-const GROUP_VALUES = new Set<string>(["crops", "fish", "meat", "eggs"] satisfies ProductGroup[]);
-
-/** The catalogue category of a one-category group (fish, meat, eggs), for crop-name search. */
-export function searchCategory(query: Pick<MarketQuery, "group" | "category">): CropCategory | null {
-  if (query.category) return query.category;
-  if (query.group === "fish") return "fish";
-  if (query.group === "meat") return "meat";
-  if (query.group === "eggs") return "egg";
-  return null;
-}
 const SORT_VALUES = new Set<string>(SORTS.map((s) => s.value));
 const NEAR_VALUES = new Set<string>(["district", "division", "upazila"]);
 
@@ -94,19 +77,11 @@ function positiveInt(value: string | null, max = 2_147_483_647): number | null {
 
 export function parseMarketQuery(params: URLSearchParams): MarketQuery {
   const category = params.get("category");
-  const group = params.get("group");
   const sort = params.get("sort");
   const near = params.get("near");
-  const groupValue = group && GROUP_VALUES.has(group) ? (group as ProductGroup) : null;
-  // A crop category belongs to the crops group: with fish, meat or eggs it is dropped.
-  const categoryValue =
-    category && CATEGORY_VALUES.has(category) && (groupValue === null || groupValue === "crops")
-      ? (category as CropCategory)
-      : null;
   return {
     q: normalizeSearch(params.get("q")),
-    group: groupValue,
-    category: categoryValue,
+    category: category && CATEGORY_VALUES.has(category) ? (category as CropCategory) : null,
     districtId: positiveInt(params.get("district")),
     upazilaId: positiveInt(params.get("upazila")),
     unionId: positiveInt(params.get("union")),
@@ -120,7 +95,6 @@ export function parseMarketQuery(params: URLSearchParams): MarketQuery {
 export function toSearchParams(query: MarketQuery): URLSearchParams {
   const params = new URLSearchParams();
   if (query.q) params.set("q", query.q);
-  if (query.group) params.set("group", query.group);
   if (query.category) params.set("category", query.category);
   if (query.districtId) params.set("district", String(query.districtId));
   if (query.upazilaId) params.set("upazila", String(query.upazilaId));
@@ -135,7 +109,6 @@ export function toSearchParams(query: MarketQuery): URLSearchParams {
 export function toApiParams(query: MarketQuery, pageSize = PAGE_SIZE): URLSearchParams {
   const params = new URLSearchParams();
   if (query.q) params.set("q", query.q);
-  if (query.group) params.set("group", query.group);
   if (query.category) params.set("category", query.category);
   if (query.districtId) params.set("district_id", String(query.districtId));
   if (query.upazilaId) params.set("upazila_id", String(query.upazilaId));
@@ -151,9 +124,6 @@ export function toApiParams(query: MarketQuery, pageSize = PAGE_SIZE): URLSearch
 export function updateQuery(query: MarketQuery, patch: Partial<MarketQuery>): MarketQuery {
   const next: MarketQuery = { ...query, ...patch };
   if ("q" in patch) next.q = normalizeSearch(patch.q);
-  // Choosing fish, meat or eggs clears a crop category; choosing a crop category means crops.
-  if ("group" in patch && patch.group !== "crops" && !("category" in patch)) next.category = null;
-  if ("category" in patch && patch.category && !("group" in patch)) next.group = "crops";
   if ("districtId" in patch && patch.districtId !== query.districtId) {
     if (!("upazilaId" in patch)) next.upazilaId = null;
     if (!("unionId" in patch)) next.unionId = null;
@@ -170,7 +140,6 @@ export function updateQuery(query: MarketQuery, patch: Partial<MarketQuery>): Ma
 export function hasActiveFilters(query: MarketQuery): boolean {
   return Boolean(
     query.q ||
-      query.group ||
       query.category ||
       query.districtId ||
       query.upazilaId ||
@@ -206,9 +175,6 @@ export function locationLabel(location: ListingLocation | null | undefined, lang
 }
 
 export function categoryLabel(category: CropCategory | null | undefined): string {
-  if (category === "fish") return "Fish";
-  if (category === "meat") return "Meat";
-  if (category === "egg") return "Eggs";
   return CATEGORIES.find((c) => c.value === category)?.label ?? "Other";
 }
 

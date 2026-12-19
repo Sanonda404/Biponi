@@ -43,7 +43,7 @@ export function SamplesPage() {
     </Button>
   ) : (
     <Button asChild>
-      <Link to="/">{t("Browse products")}</Link>
+      <Link to="/">{t("Browse crops")}</Link>
     </Button>
   );
 

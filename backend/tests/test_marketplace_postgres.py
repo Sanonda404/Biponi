@@ -139,7 +139,6 @@ def test_card_shape_and_public_farmer_information(market):
 
     assert potato["crop"] == {
         "crop_id": 1, "name_en": "Potato", "name_bn": "আলু", "category": "vegetable", "default_unit": "kg",
-        "product_group": "crops",  # migration 016
     }
     assert (potato["asking_price_per_kg"], potato["available_qty_kg"], potato["quantity_kg"]) == ("25.00", "500.00", "800.00")
     # listings.grade is no longer mapped (commit 15b348d): the API reports no grade even when the row has one.
@@ -155,8 +154,7 @@ def test_card_shape_and_public_farmer_information(market):
 
     # Only the farmer's public profile: no phone, user id or Firebase UID anywhere.
     assert potato["farmer"] == {"full_name": "Rahim Uddin", "is_verified": True, "avg_rating": "4.50",
-                                "review_count": 0, "community_badges": [],  # Milestone 7 reputation
-                                "seller_type": "individual", "farm_name": None, "farm_type": None}  # migration 017
+                                "review_count": 0, "community_badges": []}  # Milestone 7 reputation
     body = json.dumps(get_listings(client, page_size=48).json())
     for private in (FARMER_PHONE, "+8801722000010", FARMER_1, FARMER_2, "uid-farmer", "firebase_uid", "phone"):
         assert private not in body
@@ -327,7 +325,6 @@ def test_listing_detail(market):
         "full_name": "Rahim Uddin", "is_verified": True, "avg_rating": "4.50",
         "member_since": "2026-01-15", "active_listings": 3,
         "review_count": 0, "community_badges": [],  # Milestone 7 reputation
-        "seller_type": "individual", "farm_name": None, "farm_type": None,  # migration 017
     }
     assert FARMER_PHONE not in response.text and FARMER_1 not in response.text
 

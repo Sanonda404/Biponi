@@ -187,7 +187,7 @@ def test_start_negotiation_returns_thread_detail(trade):
     assert thread["my_role"] == "buyer"
     # review_count and community_badges: Milestone 7 reputation (counted reviews, earned badges).
     assert thread["counterparty"] == {"full_name": "Rahima Khatun", "is_verified": True, "avg_rating": "4.50",
-                                      "review_count": 0, "community_badges": [], "seller_type": "individual", "farm_name": None, "farm_type": None}
+                                      "review_count": 0, "community_badges": []}
     assert thread["listing"]["listing_id"] == POTATO
     assert thread["listing"]["photo_url"] == "https://cdn.example.com/potato.jpg"
     assert thread["listing"]["is_available"] is True
@@ -622,8 +622,7 @@ def test_crops_for_any_registered_user(trade):
     client, _ = trade
     for token in (F, B, D):
         crops = call(client, "GET", "/api/crops", token).json()
-        # this file's two crops, plus migration 016's fish, meat and egg products
-        assert [c["name_en"] for c in crops if c["product_group"] == "crops"] == ["Onion", "Potato"]
+        assert [c["name_en"] for c in crops] == ["Onion", "Potato"]
     assert call(client, "GET", "/api/crops").status_code == 401
 
 

@@ -14,7 +14,6 @@ from sqlalchemy.orm import Session
 from src.core.database import get_db
 from src.core.security import get_current_user, require_roles
 from src.models.models import User as UserModel
-from src.core.products import ProductGroup
 from src.schemas.enums import CropCategory, UserRole
 from src.schemas.marketplace import (
     DEFAULT_PAGE_SIZE,
@@ -47,7 +46,6 @@ PositiveId = Annotated[int | None, Query(gt=0, le=2_147_483_647)]
 def list_listings(
     q: Annotated[str | None, Query(max_length=MAX_SEARCH_LENGTH, description="Crop name, English or Bangla")] = None,
     category: CropCategory | None = None,
-    group: Annotated[ProductGroup | None, Query(description="crops, fish, meat or eggs")] = None,
     division_id: PositiveId = None,
     district_id: PositiveId = None,
     upazila_id: PositiveId = None,
@@ -63,7 +61,6 @@ def list_listings(
     filters = ListingFilters(
         q=normalize_search(q),
         category=category,
-        group=group,
         division_id=division_id,
         district_id=district_id,
         upazila_id=upazila_id,

@@ -463,12 +463,6 @@ def register_user(
         # User row first because the profile foreign key
         # references the users table.
         db.add(profile)
-        if role is UserRole.FARMER:
-            # migration 017: individual farmer or registered farm, waiting for the district agent
-            from src.services.verification_services import apply_registration
-
-            db.flush()
-            apply_registration(db, user, profile, payload.seller)
         db.commit()
 
     except IntegrityError:

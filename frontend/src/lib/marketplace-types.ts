@@ -1,8 +1,7 @@
 // Types mirroring backend/src/schemas/marketplace.py (buyer marketplace, read-only).
 // Decimals arrive as strings to keep their precision ("25.00").
 
-// migration 016: fish, meat and egg join the crop categories (see lib/product-groups.ts)
-export type CropCategory = "vegetable" | "fruit" | "grain" | "pulse" | "spice" | "other" | "fish" | "meat" | "egg";
+export type CropCategory = "vegetable" | "fruit" | "grain" | "pulse" | "spice" | "other";
 export type CropUnit = "kg" | "maund" | "piece";
 /** How a listing is sold (Milestone 4). Quantities and prices of the listing use this unit. */
 export type SellingUnit = "kg" | "piece" | "maund";
@@ -35,8 +34,6 @@ export interface CropSummary {
   name_bn: string;
   category: CropCategory | null;
   default_unit: CropUnit | null;
-  /** crops, fish, meat or eggs (derived from the category by the server). */
-  product_group?: "crops" | "fish" | "meat" | "eggs";
 }
 
 /** The farmer's public profile only: the API never returns phone numbers or IDs. */
@@ -48,10 +45,6 @@ export interface FarmerPublic {
   review_count?: number;
   /** Community reputation badges (never identity verification). */
   community_badges?: string[];
-  /** Migration 017: an individual farmer or a registered farm (with its name and type). */
-  seller_type?: "individual" | "farm" | null;
-  farm_name?: string | null;
-  farm_type?: string | null;
 }
 
 export interface FarmerPublicDetail extends FarmerPublic {
@@ -78,8 +71,6 @@ export interface ListingCard {
   location: ListingLocation | null;
   photo_url: string | null;
   photos?: ListingPhoto[];
-  /** migration 016: how a fish, meat or egg product is kept, sourced or packed. */
-  product_details?: Record<string, string> | null;
 }
 
 export interface ListingPage {

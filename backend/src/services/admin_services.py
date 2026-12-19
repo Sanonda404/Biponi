@@ -566,10 +566,6 @@ def set_verified(db: Session, me: UserModel, user_id: UUID, verified: bool, reas
         if bool(user.is_verified) == verified:
             raise conflict(E_VERIFY_SAME)
         user.is_verified = verified
-        # migration 017: a farmer's verification status follows (verified / suspended), with history
-        from src.services.verification_services import sync_admin_verified_flag
-
-        sync_admin_verified_flag(db, me.user_id, user, verified, reason)
         audit(db, me.user_id, "user.verify" if verified else "user.unverify", "user", user_id,
               {"reason": reason, "previous": {"is_verified": not verified}, "new": {"is_verified": verified}})
     return user_detail(db, me, user_id)

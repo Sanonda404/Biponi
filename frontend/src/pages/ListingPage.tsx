@@ -60,7 +60,7 @@ export function ListingsPage() {
       setTotalListings(pageData.total);
       setCrops(cropItems);
     } catch (err) {
-      setError(getApiErrorMessage(err, t("Could not load your posts.")));
+      setError(getApiErrorMessage(err, t("Could not load your crop posts.")));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -241,11 +241,11 @@ export function ListingsPage() {
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
-              {t("My Products")}
+              {t("My Crop Posts")}
             </h1>
             <p className="mt-1 text-base text-muted-foreground">
               {loading
-                ? t("Loading your posts...")
+                ? t("Loading your crop posts...")
                 : `${t("Showing")} ${filteredListings.length.toLocaleString(locale)} ${t("of")} ${total.toLocaleString(locale)} ${t("posts")}`}
             </p>
           </div>
@@ -338,10 +338,10 @@ export function ListingsPage() {
         ) : (
           <div className="flex flex-col items-center justify-center space-y-4 rounded-2xl border bg-card p-8 text-center">
             <h2 className="text-lg font-bold">
-              {t("No posts match your filter")}
+              {t("No crop posts match your filter")}
             </h2>
             <p className="text-sm text-muted-foreground">
-              {t("Tap below to see all of your posts again.")}
+              {t("Tap below to see all of your crop posts again.")}
             </p>
             <Button
               type="button"

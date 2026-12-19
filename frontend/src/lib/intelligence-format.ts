@@ -3,9 +3,6 @@
 // No figures are made up here: every number shown comes from the API.
 
 import type { ListingSort, SellingUnit } from "./marketplace-types";
-import type { ProductGroup } from "./product-groups";
-
-const GROUP_VALUES: readonly ProductGroup[] = ["crops", "fish", "meat", "eggs"];
 import type {
   AdminView,
   AreaStat,
@@ -311,8 +308,6 @@ export function barWidth(value: string | number, max: number): number {
 // Page state in the URL (shareable, survives reloads, works with the back button)
 // ---------------------------------------------------------------------------
 export interface IntelligenceState {
-  /** Crops, fish, meat or eggs (null: every product); narrows the map, rankings and listings. */
-  group: ProductGroup | null;
   crop_id: number | null;
   unit: SellingUnit;
   window: TradeWindow;
@@ -327,7 +322,6 @@ export interface IntelligenceState {
 }
 
 export const DEFAULT_INTELLIGENCE_STATE: IntelligenceState = Object.freeze({
-  group: null,
   crop_id: null,
   unit: "kg",
   window: "365",
@@ -365,9 +359,7 @@ export function parseIntelligenceParams(params: URLSearchParams): IntelligenceSt
   }
   if (selection.upazila_id === null) selection.union_id = null;
   const page = positiveId(params.get("page"));
-  const group = params.get("group");
   return {
-    group: group && (GROUP_VALUES as readonly string[]).includes(group) ? (group as ProductGroup) : null,
     crop_id: positiveId(params.get("crop")),
     unit: oneOf(params.get("unit"), ["kg", "piece"] as const, d.unit),
     window: oneOf(params.get("window"), ["30", "90", "365", "all"] as const, d.window),
@@ -389,7 +381,6 @@ export function toIntelligenceParams(state: IntelligenceState): URLSearchParams 
   const set = (key: string, value: string | number | null, fallback: string | number | null = null) => {
     if (value !== null && value !== fallback) params.set(key, String(value));
   };
-  set("group", state.group);
   set("crop", state.crop_id);
   set("unit", state.unit, d.unit);
   set("window", state.window, d.window);

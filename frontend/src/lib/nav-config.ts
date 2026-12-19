@@ -1,7 +1,5 @@
 import {
   Activity,
-  Award,
-  BadgeCheck,
   ClipboardCheck,
   ClipboardList,
   Gavel,
@@ -18,7 +16,7 @@ import {
   ScrollText,
   ShieldCheck,
   ShoppingBasket,
-  Store,
+  Sprout,
   Truck,
   Users,
   Wallet,
@@ -90,25 +88,35 @@ export interface RoleNav {
 }
 
 const NAV: Record<NavRole, RoleNav> = {
-  // One left menu (18 Dec): the farmer's money, reputation, partner services and help are
-  // their own entries, not tabs under "Home". "Make a Post" is the menu's main button (action).
   farmer: {
     role: "farmer",
     menuLabel: "Farmer menu",
     groups: [
       {
-        label: "Main",
+        label: "My Farm",
         items: [
-          { id: "home", to: "/", label: "Dashboard", short: "Home", icon: LayoutDashboard },
+          {
+            id: "home",
+            to: "/",
+            label: "Home",
+            short: "Home",
+            icon: LayoutDashboard,
+            subItems: [
+              { to: "/", label: "Overview" },
+              { to: "/wallet", label: "Wallet" },
+              { to: "/baki", label: "Baki" },
+              { to: "/reputation", label: "My Badge" },
+              { to: "/help", label: "Help"}
+            ],
+          },
           {
             id: "sell",
             to: "/listings",
-            label: "My Products",
-            short: "Products",
+            label: "Sell Crops",
+            short: "Sell",
             icon: Package,
             subItems: [
-              { to: "/listings", label: "My Products" },
-              { to: "/crops", label: "What I Produce" },
+              { to: "/listings", label: "My Posts" },
               { to: "/buy-demands/eligible", label: "Buyer Demands", matchPrefixes: ["/buy-demands"] },
               { to: "/group-deals", label: "Group Selling" },
             ],
@@ -128,39 +136,25 @@ const NAV: Record<NavRole, RoleNav> = {
             ],
           },
           {
-            id: "market",
-            to: "/agricultural-intelligence",
-            label: "Market Intelligence",
-            short: "Market",
-            icon: MapPinned,
+            id: "crops",
+            to: "/crops",
+            label: "My Crops & Market",
+            short: "Crops",
+            icon: Sprout,
             subItems: [
-              { to: "/agricultural-intelligence", label: "Market Map", matchPrefixes: ["/crop-map"] },
-              // Crop-specific advice keeps its crop wording: it does not cover fish, meat or eggs.
+              { to: "/crops", label: "My Crops" },
+              // A "Marketplace" sub-tab linked to /marketplace, which has no route (farmers got "Page not
+              // found"); "/" is the farmer's dashboard. Add it back once there is a farmer market page.
               { to: "/crop-reco", label: "Best Crops" },
               { to: "/price-advisor", label: "Future Prices" },
+              { to: "/crop-map", label: "Crop Map", matchPrefixes: ["/agricultural-intelligence"] },
             ],
           },
         ],
       },
-      {
-        label: "Account & Finance",
-        items: [
-          { id: "wallet", to: "/wallet", label: "My Wallet", short: "Wallet", icon: Wallet },
-          { id: "reputation", to: "/reputation", label: "Review & Reputation", short: "Reviews", icon: Award },
-          // Migration 017: verification status, documents, change to a registered farm
-          { id: "verification", to: "/verification", label: "My Verification", short: "Verification", icon: ShieldCheck },
-        ],
-      },
-      {
-        label: "Support",
-        items: [
-          { id: "supplies", to: "/supplies-finance", label: "Supplies & Finance", short: "Supplies", icon: Store },
-          { id: "help", to: "/help", label: "Get Help", short: "Help", icon: LifeBuoy },
-        ],
-      },
     ],
-    bottom: ["home", "sell", "orders", "wallet"],
-    action: { id: "new-listing", label: "Make a Post" },
+    bottom: ["home", "sell", "orders", "crops"],
+    action: { id: "new-listing", label: "Post a crop" },
   },
 
   buyer: {
@@ -173,7 +167,7 @@ const NAV: Record<NavRole, RoleNav> = {
           {
             id: "buy",
             to: "/",
-            label: "Buy Products",
+            label: "Buy Crops",
             short: "Buy",
             icon: ShoppingBasket,
             subItems: [
@@ -210,12 +204,12 @@ const NAV: Record<NavRole, RoleNav> = {
           {
             id: "insights",
             to: "/agricultural-intelligence",
-            label: "Market & Reputation",
-            short: "Market",
+            label: "Prices & Badge",
+            short: "Prices",
             icon: MapPinned,
             subItems: [
-              { to: "/agricultural-intelligence", label: "Market Intelligence", matchPrefixes: ["/price-advisor", "/crop-map"] },
-              { to: "/reputation", label: "Review & Reputation" },
+              { to: "/agricultural-intelligence", label: "Crop Prices & Map", matchPrefixes: ["/price-advisor", "/crop-map"] },
+              { to: "/reputation", label: "My Badge" },
             ],
           },
         ],
@@ -259,12 +253,12 @@ const NAV: Record<NavRole, RoleNav> = {
           {
             id: "earnings",
             to: "/wallet",
-            label: "Earnings & Reputation",
+            label: "Earnings & Badge",
             short: "Earnings",
             icon: Wallet,
             subItems: [
-              { to: "/wallet", label: "My Wallet" },
-              { to: "/reputation", label: "Review & Reputation" },
+              { to: "/wallet", label: "Wallet" },
+              { to: "/reputation", label: "My Badge" },
             ],
           },
         ],
@@ -292,7 +286,6 @@ const NAV: Record<NavRole, RoleNav> = {
           { id: "users", to: "/admin/users", label: "Users", short: "Users", icon: Users },
           { id: "drivers", to: "/admin/drivers", label: "Drivers", short: "Drivers", icon: Truck, attention: ["drivers_pending"] },
           { id: "agents", to: "/admin/agents", label: "District agents", short: "Agents", icon: MapPinned },
-          { id: "verifications", to: "/admin/verifications", label: "Farmer verification", short: "Verify", icon: BadgeCheck },
         ],
       },
       {
@@ -340,7 +333,6 @@ const NAV: Record<NavRole, RoleNav> = {
         items: [
           { id: "dashboard", to: "/agent", label: "Dashboard", short: "Home", icon: LayoutDashboard },
           { id: "farmers", to: "/agent/farmers", label: "Farmers", short: "Farmers", icon: Users },
-          { id: "verifications", to: "/agent/verifications", label: "Verification Management", short: "Verify", icon: ShieldCheck },
           { id: "listings", to: "/agent/listings", label: "Review Listings", short: "Review", icon: ClipboardCheck,
             attention: ["agent_listings_pending"] },
           { id: "help", to: "/agent/messages", label: "Help Farmers", short: "Help", icon: LifeBuoy,
@@ -366,15 +358,6 @@ export function bottomItems(nav: RoleNav): NavItem[] {
   return nav.bottom
     .map((id) => items.find((item) => item.id === id))
     .filter((item): item is NavItem => !!item);
-}
-
-/**
- * True when the phone's bottom bar cannot hold every section (or the role has none), so the top
- * bar shows a menu button that opens the full menu: no section is ever out of reach on a phone.
- */
-export function needsMenuSheet(nav: RoleNav): boolean {
-  const bottom = new Set(nav.bottom);
-  return allItems(nav).some((item) => !bottom.has(item.id));
 }
 
 function splitTarget(to: string): { path: string; query: URLSearchParams } {

@@ -18,15 +18,12 @@ export function CropSelector({
   onChange,
   error,
   onRetry,
-  allLabel = "All crops",
 }: {
   crops: CropSummary[] | null;
   value: number | null;
   onChange: (cropId: number | null) => void;
   error?: string | null;
   onRetry?: () => void;
-  /** The "everything" choice: "All crops", "All products", "All fish", ... */
-  allLabel?: string;
 }) {
   const { t, language } = useLanguage();
   const id = useId();
@@ -101,7 +98,7 @@ export function CropSelector({
             <button type="button" className={option(value === null)} onClick={() => onChange(null)}>
               <span className="flex items-center gap-2">
                 <Wheat className="size-4 text-primary" />
-                {t(allLabel)}
+                {t("All crops")}
               </span>
               {value === null && <Check className="size-4 text-primary" />}
             </button>

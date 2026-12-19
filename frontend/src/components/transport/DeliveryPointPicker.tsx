@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type * as LeafletNamespace from "leaflet";
-import { followContainerSize } from "../../lib/map-resize";
 import { toast } from "sonner";
 import { Crosshair, Loader2, MapPin, Save } from "lucide-react";
 import { useLanguage } from "../language-context";
@@ -34,7 +33,6 @@ function PointMap({ point, editable, onPick }: { point: LatLng | null; editable:
       const L = ((mod as { default?: typeof LeafletNamespace }).default ?? mod) as typeof LeafletNamespace;
       lib.current = L;
       map.current = L.map(el.current, { minZoom: 6, maxZoom: 18 }).setView([23.75, 90.35], 7);
-      followContainerSize(map.current);
       L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
         maxZoom: 18,
         attribution: "Tiles © Esri — Esri, HERE, Garmin, OpenStreetMap contributors, and the GIS User Community",

@@ -26,15 +26,6 @@ import { getApiErrorMessage } from "../../../api/api";
 import { formatSeasonRange } from "../../../lib/months";
 import { PostMediaSection } from "../../media/PostMediaSection";
 import { ListingImageUploader } from "../../listing/ListingImageUploader";
-import { ProductDetailsFields, ProductGroupPicker } from "../../listing/ProductDetails";
-import {
-  DATE_LABELS,
-  GROUP_LABELS,
-  GROUP_UNITS,
-  cleanProductDetails,
-  productGroupOf,
-  type ProductGroup,
-} from "../../../lib/product-groups";
 import type { FarmerPhoto } from "../../../lib/trade-types";
 import { groupDealsApi, type NearbyScope } from "../../../api/groupBuyApi";
 import type {
@@ -112,9 +103,6 @@ export function CreateListingModal({
   const [crops, setCrops] = useState<Crop[]>([]);
   const [loadingCrops, setLoadingCrops] = useState(false);
   const [cropSearch, setCropSearch] = useState("");
-  // migration 016: crops, fish, meat or eggs, and the post's product-specific facts
-  const [group, setGroup] = useState<ProductGroup>("crops");
-  const [details, setDetails] = useState<Record<string, string>>({});
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
   const [form, setForm] = useState<CreateListingFormState>(() =>
@@ -169,8 +157,6 @@ export function CreateListingModal({
     setSelectedFarmerIds([]);
     setMemberCommittedQty({});
     setCropSearch("");
-    setGroup("crops");
-    setDetails({});
 
     farmerApi
       .listCrops(undefined, controller.signal)
@@ -215,14 +201,11 @@ export function CreateListingModal({
     [crops, form.crop_id],
   );
 
-  // Only the chosen group's products are offered (fish never appear under Crops).
-  const groupCrops = useMemo(() => crops.filter((c) => productGroupOf(c) === group), [crops, group]);
-
   const filteredCrops = useMemo(() => {
     const q = cropSearch.trim().toLowerCase();
-    if (!q) return groupCrops;
+    if (!q) return crops;
 
-    const startsWithMatches = groupCrops.filter(
+    const startsWithMatches = crops.filter(
       (c) =>
         c.name_en.toLowerCase().startsWith(q) ||
         c.name_bn.toLowerCase().startsWith(q),
@@ -232,12 +215,12 @@ export function CreateListingModal({
       return startsWithMatches;
     }
 
-    return groupCrops.filter(
+    return crops.filter(
       (c) =>
         c.name_en.toLowerCase().includes(q) ||
         c.name_bn.toLowerCase().includes(q),
     );
-  }, [groupCrops, cropSearch]);
+  }, [crops, cropSearch]);
 
   const exactMatchCrop = useMemo(() => {
     const q = cropSearch.trim().toLowerCase();
@@ -251,23 +234,8 @@ export function CreateListingModal({
     );
   }, [crops, cropSearch]);
 
-  function handleChangeGroup(next: ProductGroup) {
-    setGroup(next);
-    setDetails({});
-    setCropSearch("");
-    setForm((prev) => ({
-      ...prev,
-      crop_id: "",
-      custom_crop_name_en: "",
-      custom_crop_name_bn: "",
-      selling_unit: GROUP_UNITS[next][0],
-    }));
-  }
-
   function handleSelectCrop(crop: Crop) {
-    const allowed = GROUP_UNITS[productGroupOf(crop)];
-    const preferred: SellingUnit = crop.default_unit === "piece" ? "piece" : "kg";
-    const unit: SellingUnit = allowed.includes(preferred) ? preferred : allowed[0];
+    const unit: SellingUnit = crop.default_unit === "piece" ? "piece" : "kg";
     setForm((prev) => ({
       ...prev,
       crop_id: crop.crop_id,
@@ -380,7 +348,7 @@ export function CreateListingModal({
       } else {
         // The crop catalogue is maintained centrally by Biponi: a listing always uses
         // an existing crop, never one created from this form.
-        setError(t("Products are maintained centrally by Biponi. Choose the closest product from the list."));
+        setError(t("Crops are maintained centrally by Biponi. Choose the closest crop from the list."));
         setSubmitting(false);
         return;
       }
@@ -399,7 +367,6 @@ export function CreateListingModal({
         harvest_date: form.harvest_date.trim() || null,
         available_from: normalizeOptionalDatetime(form.available_from),
         expires_at: normalizeOptionalDatetime(form.expires_at),
-        product_details: cleanProductDetails(group, details),
       };
 
       const created = await farmerApi.createListing(listingPayload);
@@ -579,14 +546,14 @@ export function CreateListingModal({
           <DialogDescription>
             {step === "details"
               ? t(
-                  "Choose Sole Sell or Group Sell, select a product, and enter your listing details.",
+                  "Choose Sole Sell or Group Sell, select a crop, and enter your listing details.",
                 )
               : step === "group_setup"
                 ? t(
                     "Listing created. Configure group sell terms and invite nearby farmers.",
                   )
                 : t(
-                    "Upload product photos now or skip to finish.",
+                    "Upload crop photos now or skip to finish.",
                   )}
           </DialogDescription>
         </DialogHeader>
@@ -629,22 +596,14 @@ export function CreateListingModal({
             </div>
 
             <form onSubmit={handleCreateListingSubmit} className="space-y-4">
-              {/* What kind of product: crops, fish, meat or eggs (migration 016) */}
-              <ProductGroupPicker
-                value={group}
-                onChange={(next) => next && handleChangeGroup(next)}
-                label="What are you selling?"
-                name="new-post-group"
-              />
-
-              {/* Searchable product dropdown (the catalogue is maintained centrally) */}
+              {/* Searchable crop dropdown (the catalogue is maintained centrally) */}
               <div className="relative">
                 <div className="flex items-center justify-between gap-2">
                   <label
                     htmlFor="crop-search-input"
                     className="block text-sm font-medium"
                   >
-                    {t(group === "crops" ? "Crop" : GROUP_LABELS[group])}
+                    {t("Crop")}
                   </label>
                 </div>
 
@@ -659,13 +618,13 @@ export function CreateListingModal({
                     placeholder={
                       loadingCrops
                         ? t("Loading crops...")
-                        : t("Search products (English or Bangla)...")
+                        : t("Search crops (English or Bangla)...")
                     }
                     className={`${field} pr-9`}
                   />
                   <button
                     type="button"
-                    aria-label={t("Toggle product suggestions")}
+                    aria-label={t("Toggle crop suggestions")}
                     onClick={() => setDropdownOpen((prev) => !prev)}
                     className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
                   >
@@ -676,7 +635,7 @@ export function CreateListingModal({
                 {dropdownOpen && (
                   <div
                     role="listbox"
-                    aria-label={t("Product suggestions")}
+                    aria-label={t("Crop suggestions")}
                     className="mt-1 max-h-52 overflow-y-auto rounded-lg border bg-popover p-1 shadow-md"
                   >
                     {loadingCrops ? (
@@ -686,10 +645,10 @@ export function CreateListingModal({
                     ) : filteredCrops.length === 0 ? (
                       <div className="space-y-1.5 px-3 py-2 text-xs">
                         <p className="text-muted-foreground">
-                          {t("No matching product found.")}
+                          {t("No matching crop found.")}
                         </p>
                         <p className="text-muted-foreground">
-                          {t("Products are maintained centrally by Biponi. Choose the closest product from the list.")}
+                          {t("Crops are maintained centrally by Biponi. Choose the closest crop from the list.")}
                         </p>
                       </div>
                     ) : (
@@ -776,8 +735,8 @@ export function CreateListingModal({
                     }
                     className={`${field} mt-1`}
                   >
-                    {GROUP_UNITS[group].includes("kg") && <option value="kg">{t("Kilogram (kg)")}</option>}
-                    {GROUP_UNITS[group].includes("piece") && <option value="piece">{t("Piece (piece)")}</option>}
+                    <option value="kg">{t("Kilogram (kg)")}</option>
+                    <option value="piece">{t("Piece (piece)")}</option>
                   </select>
                 </label>
 
@@ -837,13 +796,10 @@ export function CreateListingModal({
                 />
               </label>
 
-              {/* Fish, meat and egg facts (nothing for crops) */}
-              <ProductDetailsFields group={group} values={details} onChange={setDetails} fieldClassName={field} />
-
               {/* Dates */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <label className="block text-xs font-medium">
-                  {t(group === "crops" ? "Harvest Date" : DATE_LABELS[group])}
+                  {t("Harvest Date")}
                   <input
                     type="date"
                     value={form.harvest_date}

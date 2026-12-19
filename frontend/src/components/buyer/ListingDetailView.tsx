@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import {
+  BadgeCheck,
   ExternalLink,
   MapPin,
   Package,
@@ -8,8 +9,6 @@ import {
   Warehouse,
 } from "lucide-react";
 import { useLanguage } from "../language-context";
-import { ProductDetailsList } from "../listing/ProductDetails";
-import { DATE_LABELS, productGroupOf } from "../../lib/product-groups";
 import { Skeleton } from "../ui/skeleton";
 import {
   categoryLabel,
@@ -28,7 +27,6 @@ import { ListingStatusBadge } from "../listing/ListingStatusBadge";
 import { PostMediaSection } from "../media/PostMediaSection";
 import { ReputationDialog } from "../reviews/ReputationPanel";
 import { TrustBadges } from "../reviews/TrustBadge";
-import { SellerName } from "../verification/SellerBadge";
 
 const mapUrl = ({ lat, lng }: Coordinates) =>
   `https://www.google.com/maps/search/?api=1&query=${lat.toFixed(6)},${lng.toFixed(6)}`;
@@ -74,7 +72,6 @@ function Fact({ label, value }: { label: string; value: ReactNode }) {
  * `actions` is the buying panel (offer, sample, history), supplied by the page.
  */
 export function ListingDetailView({ listing, actions }: { listing: ListingDetail; actions?: ReactNode }) {
-  const group = productGroupOf(listing.crop);
   const { t, language } = useLanguage();
   const name = cropName(listing.crop, language);
   const otherName = language === "bn" ? listing.crop.name_en : listing.crop.name_bn;
@@ -122,23 +119,16 @@ export function ListingDetailView({ listing, actions }: { listing: ListingDetail
 
         {listing.description && (
           <section aria-label={t("Description")} className="rounded-lg border bg-card p-4">
-            <h2 className="mb-1 text-sm font-semibold">{t(group === "crops" ? "About this harvest" : "About this product")}</h2>
+            <h2 className="mb-1 text-sm font-semibold">{t("About this harvest")}</h2>
             <ListingDescription text={listing.description} />
-          </section>
-        )}
-
-        {listing.product_details && (
-          <section aria-label={t("Product details")} className="rounded-lg border bg-card p-4">
-            <h2 className="mb-2 text-sm font-semibold">{t("Product details")}</h2>
-            <ProductDetailsList group={group} details={listing.product_details} />
           </section>
         )}
 
         <dl className="grid grid-cols-2 gap-4 rounded-lg border bg-card p-4">
           <Fact label={t("Available now")} value={t(formatQuantity(listing.available_qty_kg, unit))} />
-          <Fact label={t(group === "crops" ? "Total harvest" : "Total quantity")} value={t(formatQuantity(listing.quantity_kg, unit))} />
+          <Fact label={t("Total harvest")} value={t(formatQuantity(listing.quantity_kg, unit))} />
           <Fact label={t("Selling unit")} value={t(unit === "piece" ? "By the piece" : "By the kg")} />
-          <Fact label={t(DATE_LABELS[group])} value={listing.harvest_date ? t(formatDate(listing.harvest_date)) : t("Not specified")} />
+          <Fact label={t("Harvest date")} value={listing.harvest_date ? t(formatDate(listing.harvest_date)) : t("Not specified")} />
           <Fact label={t("Quality grade")} value={grade ? t(grade) : t("Not specified")} />
           {listing.available_from && (
             <Fact label={t("Available from")} value={t(formatDate(listing.available_from))} />
@@ -149,8 +139,16 @@ export function ListingDetailView({ listing, actions }: { listing: ListingDetail
       </div>
 
       <div className="min-w-0 space-y-4 lg:col-start-1 lg:row-start-2">
-        <Panel title={t(listing.farmer.seller_type === "farm" ? "Seller" : "Farmer")} icon={<Sprout className="size-4" />}>
-          <SellerName seller={listing.farmer} />
+        <Panel title={t("Farmer")} icon={<Sprout className="size-4" />}>
+          <p className="flex items-center gap-1.5 font-semibold">
+            {listing.farmer.full_name}
+            {listing.farmer.is_verified && (
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-primary">
+                <BadgeCheck className="size-4" />
+                {t("Verified farmer")}
+              </span>
+            )}
+          </p>
           <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
             {rating !== null && Number.isFinite(rating) && (
               <span className="flex items-center gap-1">

@@ -42,7 +42,7 @@ export function RecentOrdersCard({
             {t("Recent orders")}
           </h2>
           <p className="text-xs text-muted-foreground">
-            {t("Buyer orders placed on your product posts.")}
+            {t("Buyer orders placed on your crop posts.")}
           </p>
         </div>
 

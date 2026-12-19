@@ -75,12 +75,12 @@ export function ListingsFilterBar({
   }
   if (selectedCategoryLabel) {
     filterNotes.push(
-      `${t("Category")} (${selectedCategoryLabel}): ${t("Showing only posts in this category.")}`,
+      `${t("Category")} (${selectedCategoryLabel}): ${t("Showing only crop posts in this category.")}`,
     );
   }
   if (selectedCropLabel) {
     filterNotes.push(
-      `${t("Product")} (${selectedCropLabel}): ${t("Showing only posts for this crop.")}`,
+      `${t("Crop")} (${selectedCropLabel}): ${t("Showing only posts for this crop.")}`,
     );
   }
   if (searchQuery.trim() !== "") {
@@ -91,7 +91,7 @@ export function ListingsFilterBar({
 
   return (
     <section
-      aria-label={t("Filter your posts")}
+      aria-label={t("Filter your crop posts")}
       className="space-y-4 rounded-2xl border bg-card p-4 shadow-xs sm:p-5"
     >
       {/* 1. Status */}
@@ -170,7 +170,7 @@ export function ListingsFilterBar({
             onChange={(e) => onCropChange(e.target.value)}
             className="h-12 w-full rounded-xl border border-input bg-background px-3.5 text-base font-normal text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30"
           >
-            <option value="">{t("All products")}</option>
+            <option value="">{t("All crops")}</option>
             {crops.map((crop) => (
               <option key={crop.crop_id} value={String(crop.crop_id)}>
                 {language === "bn"

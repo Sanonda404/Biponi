@@ -9,7 +9,6 @@ import { statusInfo, timeLeft, type StatusKind, type Tone } from "../../lib/trad
 import type { ListingRef, Party } from "../../lib/trade-types";
 import { ListingPhoto } from "../buyer/ListingPhoto";
 import { ReputationInline } from "../reviews/ReputationInline";
-import { SellerName } from "../verification/SellerBadge";
 
 const TONES: Record<Tone, string> = {
   neutral: "bg-muted text-muted-foreground",
@@ -39,19 +38,12 @@ export function PartyLine({ party, role, reviews }: { party: Party; role: string
   return (
     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
       <span className="text-muted-foreground">{t(role)}:</span>
-      {party.seller_type ? (
-        // a farmer: their name, or the registered farm's, with "Verified Farmer" / "Verified Farm"
-        <SellerName seller={party} />
-      ) : (
-        <>
-          <span className="font-semibold">{party.full_name}</span>
-          {party.is_verified && (
-            <span className="inline-flex items-center gap-1 text-xs font-medium text-primary">
-              <BadgeCheck className="size-3.5" />
-              {t("Verified")}
-            </span>
-          )}
-        </>
+      <span className="font-semibold">{party.full_name}</span>
+      {party.is_verified && (
+        <span className="inline-flex items-center gap-1 text-xs font-medium text-primary">
+          <BadgeCheck className="size-3.5" />
+          {t("Verified")}
+        </span>
       )}
       <ReputationInline average={party.avg_rating} count={party.review_count} badges={party.community_badges} />
       {reviews}

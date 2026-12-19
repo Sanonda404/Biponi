@@ -16,7 +16,6 @@ import {
   hasActiveFilters,
   parseMarketQuery,
   placeName,
-  searchCategory,
   toApiParams,
   toSearchParams,
   updateQuery,
@@ -223,7 +222,7 @@ export function BuyerDashboard() {
               <SearchForm
                 key={query.q}
                 value={query.q}
-                category={searchCategory(query)}
+                category={query.category}
                 listCrops={farmerApi.listCrops}
                 onSearch={(q) => apply({ q })}
               />
@@ -247,7 +246,7 @@ export function BuyerDashboard() {
               )}
             </Button>
           </div>
-          <CategoryChips group={query.group} value={query.category} onChange={apply} />
+          <CategoryChips value={query.category} onChange={apply} />
           <div className="hidden lg:block">
             <LocationFilters
               query={query}

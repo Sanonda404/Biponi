@@ -265,7 +265,7 @@ export function FarmerDashboardPage() {
             className="flex min-h-12 shrink-0 snap-start items-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground shadow-xs transition-transform active:scale-[0.98]"
           >
             <Plus className="size-4" aria-hidden />
-            {t("Make a Post")}
+            {t("Post a crop")}
           </button>
           {quickActions.map(({ to, label, icon: Icon, count }) => (
             <Link

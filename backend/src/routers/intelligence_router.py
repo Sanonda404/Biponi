@@ -14,7 +14,6 @@ from sqlalchemy.orm import Session
 from src.core.database import get_db
 from src.core.security import require_roles
 from src.models.models import User as UserModel
-from src.core.products import ProductGroup
 from src.schemas.enums import UserRole
 from src.schemas.intelligence import (
     MAX_PLACE_SEARCH,
@@ -44,30 +43,27 @@ Period = Annotated[str | None, Query(pattern=r"^[0-9]{4}(-[0-9]{2})?$")]
 
 @router.get("/overview", response_model=OverviewOut)
 def read_overview(crop_id: OptionalId = None, window: TradeWindow = "365",
-                  group: Annotated[ProductGroup | None, Query(description="crops, fish, meat or eggs")] = None,
                   _: UserModel = Depends(member), db: Session = Depends(get_db)) -> OverviewOut:
     """National totals for one crop (or all crops): availability per selling unit, trades."""
-    return intelligence_services.overview(db, crop_id=crop_id, window=window, group=group)
+    return intelligence_services.overview(db, crop_id=crop_id, window=window)
 
 
 @router.get("/areas", response_model=AreaStatsOut)
 def read_areas(level: Level = "district", parent_id: OptionalId = None, crop_id: OptionalId = None,
-               window: TradeWindow = "365", group: Annotated[ProductGroup | None, Query(description="crops, fish, meat or eggs")] = None,
-               _: UserModel = Depends(member), db: Session = Depends(get_db)) -> AreaStatsOut:
+               window: TradeWindow = "365", _: UserModel = Depends(member),
+               db: Session = Depends(get_db)) -> AreaStatsOut:
     """Availability and trades per area at one level. `parent_id` limits districts to a
     division, upazilas to a district and unions to an upazila (required for unions)."""
-    return intelligence_services.area_stats(db, crop_id=crop_id, level=level, parent_id=parent_id, window=window,
-                                            group=group)
+    return intelligence_services.area_stats(db, crop_id=crop_id, level=level, parent_id=parent_id, window=window)
 
 
 @router.get("/rankings", response_model=RankingOut)
 def read_rankings(metric: RankingMetric = "availability", unit: UnitName = "kg", crop_id: OptionalId = None,
-                  window: TradeWindow = "365", period: Period = None, group: Annotated[ProductGroup | None, Query(description="crops, fish, meat or eggs")] = None,
-                  _: UserModel = Depends(member), db: Session = Depends(get_db)) -> RankingOut:
+                  window: TradeWindow = "365", period: Period = None, _: UserModel = Depends(member),
+                  db: Session = Depends(get_db)) -> RankingOut:
     """Top 5 districts by availability, trade quantity (both per unit), trade count, or
     imported historical production (tonnes)."""
-    return intelligence_services.rankings(db, crop_id=crop_id, metric=metric, unit=unit, window=window, period=period,
-                                          group=group)
+    return intelligence_services.rankings(db, crop_id=crop_id, metric=metric, unit=unit, window=window, period=period)
 
 
 @router.get("/historical", response_model=HistoricalOut)
@@ -94,7 +90,6 @@ def read_hierarchy(_: UserModel = Depends(member), db: Session = Depends(get_db)
 @router.get("/listings", response_model=ListingPage)
 def read_local_listings(
     crop_id: OptionalId = None,
-    group: Annotated[ProductGroup | None, Query(description="crops, fish, meat or eggs")] = None,
     district_id: OptionalId = None,
     upazila_id: OptionalId = None,
     union_id: OptionalId = None,
@@ -106,6 +101,6 @@ def read_local_listings(
 ) -> ListingPage:
     """Marketplace listings that can be bought now, for the selected crop and area. The same
     query and cards as GET /api/listings (no second marketplace)."""
-    return search_listings(db, ListingFilters(crop_id=crop_id, group=group, district_id=district_id, upazila_id=upazila_id,
+    return search_listings(db, ListingFilters(crop_id=crop_id, district_id=district_id, upazila_id=upazila_id,
                                               union_id=union_id, sort=sort, page=page, page_size=page_size))
 

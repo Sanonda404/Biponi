@@ -1,6 +1,4 @@
-from pydantic import BaseModel, Field, ConfigDict, computed_field
-
-from src.core.products import ProductGroup, group_of
+from pydantic import BaseModel, Field, ConfigDict
 from src.schemas.enums import(
     CropCategory,
     CropDefaultUnit,
@@ -29,11 +27,6 @@ class Crop(BaseModel):
     season_end_month: int | None = None
     perishability_days: int | None = None
     model_config = ConfigDict(from_attributes=True)
-
-    @computed_field  # migration 016: crops, fish, meat or eggs (derived from the category)
-    @property
-    def product_group(self) -> ProductGroup:
-        return group_of(self.category)
 
 class InputItemCreate(BaseModel):
     """Payload to insert into `input_items`."""

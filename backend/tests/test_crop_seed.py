@@ -45,7 +45,7 @@ def test_validation_rejects_bad_rows(change, message):
 
 @pytest.fixture
 def empty_db(pg_engine, monkeypatch):
-    build_database(pg_engine, GEOGRAPHY_ONLY, keep_product_seed=False)  # the seed script starts from an empty catalogue
+    build_database(pg_engine, GEOGRAPHY_ONLY)
     monkeypatch.setenv("SEED_TEST_DATABASE_URL", PG_URL)
     return pg_engine
 

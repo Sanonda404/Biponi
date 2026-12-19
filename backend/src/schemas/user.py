@@ -15,7 +15,6 @@ from src.schemas.enums import (
     VerifiedBadgeBadgeType
 )
 from src.schemas.grography import GeoPoint
-from src.schemas.verification import SellerApplicationIn
 
 # Bangladeshi mobile number in E.164 form, as issued by Firebase phone auth.
 BD_PHONE_PATTERN = r"^\+8801[3-9]\d{8}$"
@@ -109,11 +108,6 @@ class FarmerProfile(BaseModel):
     land_size_decimal: Decimal | None = None
     main_crops: list[str] | None = None
     uses_informal_credit: bool | None = None
-    # migration 017 (read-only here; changed through /api/me/verification)
-    seller_type: str = "individual"
-    farm_name: str | None = None
-    farm_type: str | None = None
-    verification_status: str = "pending"
     
     model_config = ConfigDict(from_attributes=True)
 
@@ -194,8 +188,6 @@ class _RegistrationBase(BaseModel):
 class FarmerRegistration(_RegistrationBase):
     role: Literal[UserRole.FARMER]
     profile: FarmerProfileFields = Field(default_factory=FarmerProfileFields)
-    # migration 017: individual farmer (the default, nothing more needed) or registered farm
-    seller: SellerApplicationIn = Field(default_factory=SellerApplicationIn)
 
 
 class BuyerRegistration(_RegistrationBase):

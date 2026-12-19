@@ -25,11 +25,6 @@ from tests.pg_support import (
     MEDIA_TABLES,
     HANDOVER_MIGRATION,
     HANDOVER_TABLES,
-    BUY_REQUEST_UNIT_MIGRATION,
-    LATER_COLUMNS,
-    PRODUCT_CATEGORIES_MIGRATION,
-    VERIFICATION_MIGRATION,
-    VERIFICATION_TABLES,
     MIGRATIONS,
     PAYMENT_TABLES,
     PAYMENTS_MIGRATION,
@@ -178,21 +173,16 @@ def test_startup_check_names_the_009_tables_until_it_runs(before_009):
     tables, columns = missing_schema(before_009, Base.metadata)
     # 010, 011, 012, 013 and 014 follow 009, so their tables and columns are missing as well.
     added = {"listings": {"reject_reason", "reviewed_at"}, "orders": {"bid_id"}}
-    for table, names in [*COLUMNS_012.items(), *MEDIA_COLUMNS.items(), *LATER_COLUMNS.items()]:
+    for table, names in [*COLUMNS_012.items(), *MEDIA_COLUMNS.items()]:
         added[table] = added.get(table, set()) | names
     later = {table: sorted(names) for table, names in added.items()}
-    assert set(tables) == (PAYMENT_TABLES | BUY_REQUEST_TABLES | AGENT_TABLES | MEDIA_TABLES | HANDOVER_TABLES
-                           | VERIFICATION_TABLES) and columns == later
+    assert set(tables) == PAYMENT_TABLES | BUY_REQUEST_TABLES | AGENT_TABLES | MEDIA_TABLES | HANDOVER_TABLES and columns == later
     run_sql_file(before_009, PAYMENTS_MIGRATION)
     tables, columns = missing_schema(before_009, Base.metadata)
-    assert set(tables) == (BUY_REQUEST_TABLES | AGENT_TABLES | MEDIA_TABLES | HANDOVER_TABLES
-                           | VERIFICATION_TABLES) and columns == later
+    assert set(tables) == BUY_REQUEST_TABLES | AGENT_TABLES | MEDIA_TABLES | HANDOVER_TABLES and columns == later
     run_sql_file(before_009, BUY_REQUESTS_MIGRATION)
     run_sql_file(before_009, AGENTS_MIGRATION)
     run_sql_file(before_009, ADMIN_TERMS_MIGRATION)
     run_sql_file(before_009, MEDIA_MIGRATION)
     run_sql_file(before_009, HANDOVER_MIGRATION)
-    run_sql_file(before_009, BUY_REQUEST_UNIT_MIGRATION)
-    run_sql_file(before_009, PRODUCT_CATEGORIES_MIGRATION)
-    run_sql_file(before_009, VERIFICATION_MIGRATION)
     assert missing_schema(before_009, Base.metadata) == ([], {})

@@ -1,5 +1,3 @@
-import { ProductDetailsList } from "../components/listing/ProductDetails";
-import { productGroupOf } from "../lib/product-groups";
 import { useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import {
@@ -310,7 +308,7 @@ function FarmerListingDetail() {
       title={t("Listing not available")}
       action={
         <Button asChild size="lg" className="min-h-12 rounded-xl px-6 text-base">
-          <Link to="/listings">{t("Back to my products")}</Link>
+          <Link to="/listings">{t("Back to my crop posts")}</Link>
         </Button>
       }
     >
@@ -609,22 +607,17 @@ function FarmerListingDetail() {
 
                   <div className="rounded-xl border bg-muted/20 p-4">
                     <p className="text-sm font-semibold text-foreground">
-                      {t(productGroupOf(listing.crop) === "crops" ? "About this harvest" : "About this product")}
+                      {t("About this harvest")}
                     </p>
                     <p className="mt-1 whitespace-pre-line text-base leading-relaxed text-foreground/90">
-                      {listing.description || t("No note added yet. Tap 'Change price or note' to describe your product.")}
+                      {listing.description || t("No note added yet. Tap 'Change price or note' to describe your crop.")}
                     </p>
-                    <ProductDetailsList
-                      group={productGroupOf(listing.crop)}
-                      details={listing.product_details}
-                      className="mt-3 border-t pt-3"
-                    />
                   </div>
                 </>
               ) : (
                 <form onSubmit={(e) => void handleSaveEdit(e)} className="space-y-4 rounded-xl border-2 border-primary/30 bg-muted/20 p-4">
                   <h2 className="text-lg font-bold text-foreground">
-                    {t("Update price and product note")}
+                    {t("Update price and crop note")}
                   </h2>
 
                   <label className="block space-y-1.5 text-base font-semibold text-foreground">
@@ -732,7 +725,7 @@ function FarmerListingDetail() {
                   <div className="col-span-2 border-t pt-3">
                     <dt className="flex items-center gap-1 text-muted-foreground">
                       <MapPin className="size-3.5 text-primary" aria-hidden />
-                      {t("Product location")}
+                      {t("Crop location")}
                     </dt>
                     <dd className="mt-0.5 font-semibold text-foreground">{locationText}</dd>
                   </div>
@@ -815,7 +808,7 @@ function FarmerListingDetail() {
   }
 
   return (
-    <TradePageFrame title="My product post details" back={{ to: "/listings", label: "Back to my products" }}>
+    <TradePageFrame title="My crop post details" back={{ to: "/listings", label: "Back to my crop posts" }}>
       {content}
     </TradePageFrame>
   );

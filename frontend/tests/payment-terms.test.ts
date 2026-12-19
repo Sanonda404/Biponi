@@ -101,9 +101,7 @@ test("overdue balances stand out, with no interest or penalty added", () => {
 test("the baki pages are in each menu", () => {
   const subs = (role: string) => nav.allItems(nav.navFor(role)!).flatMap((i) => [i.to, ...(i.subItems ?? []).map((s) => s.to)]);
   assert.ok(subs("buyer").includes("/baki"));
-  // Farmers find baki inside My Wallet (Part 6); the old /baki address sends them there.
-  assert.ok(subs("farmer").includes("/wallet") && !subs("farmer").includes("/baki"));
-  assert.match(readFileSync(new URL("../src/pages/BakiPage.tsx", import.meta.url), "utf8"), /<Navigate to="\/wallet\?tab=baki" replace/);
+  assert.ok(subs("farmer").includes("/baki"));
   assert.ok(subs("admin").includes("/admin/baki"));
   assert.ok(!subs("driver").includes("/baki"));
 });

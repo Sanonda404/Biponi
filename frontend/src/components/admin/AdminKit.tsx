@@ -161,8 +161,7 @@ export function MetricStrip({ title, metrics, action }: { title?: string; metric
           {action}
         </div>
       )}
-      {/* One row from xl (1280px): at lg the full sidebar leaves ~700px, too narrow for 5-6 figures. */}
-      <dl className="grid grid-cols-2 divide-border sm:grid-cols-3 xl:grid-flow-col xl:auto-cols-fr xl:grid-cols-none xl:divide-x">
+      <dl className="grid grid-cols-2 divide-border sm:grid-cols-3 lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none lg:divide-x">
         {metrics.map((m) => {
           const body = (
             <>

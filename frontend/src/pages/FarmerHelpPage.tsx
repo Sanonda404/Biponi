@@ -181,7 +181,7 @@ export function FarmerHelpPage() {
           </h1>
           <p className="text-sm text-muted-foreground sm:text-base">
             {t(
-              "Call or send a message to your local district agent for help with product posts, verification, or orders.",
+              "Call or send a message to your local district agent for help with crop posts, verification, or orders.",
             )}
           </p>
         </div>
@@ -234,7 +234,7 @@ export function FarmerHelpPage() {
             </h2>
             <p className="mt-0.5 text-sm text-muted-foreground">
               {t(
-                "This person supports farmers in your district and checks product posts.",
+                "This person supports farmers in your district and checks crop posts.",
               )}
             </p>
 
@@ -312,7 +312,7 @@ export function FarmerHelpPage() {
                   maxLength={200}
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
-                  placeholder={t("Example: My post approval or account verification")}
+                  placeholder={t("Example: My crop post approval or account verification")}
                   className="h-12 w-full rounded-xl border border-input bg-background px-3.5 text-base font-normal text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30"
                 />
               </label>

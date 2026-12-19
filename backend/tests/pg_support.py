@@ -54,12 +54,6 @@ MEDIA_MIGRATION = MIGRATIONS / "013_media_and_chat_attachments.sql"
 MEDIA_ROLLBACK = MIGRATIONS / "013_media_and_chat_attachments_rollback.sql"
 HANDOVER_MIGRATION = MIGRATIONS / "014_agent_invites_and_delivery_handover.sql"
 HANDOVER_ROLLBACK = MIGRATIONS / "014_agent_invites_and_delivery_handover_rollback.sql"
-BUY_REQUEST_UNIT_MIGRATION = MIGRATIONS / "015_buy_request_selling_unit.sql"
-BUY_REQUEST_UNIT_ROLLBACK = MIGRATIONS / "015_buy_request_selling_unit_rollback.sql"
-PRODUCT_CATEGORIES_MIGRATION = MIGRATIONS / "016_product_categories.sql"
-PRODUCT_CATEGORIES_ROLLBACK = MIGRATIONS / "016_product_categories_rollback.sql"
-VERIFICATION_MIGRATION = MIGRATIONS / "017_farm_registration_and_verification.sql"
-VERIFICATION_ROLLBACK = MIGRATIONS / "017_farm_registration_and_verification_rollback.sql"
 # The tables migration 009 adds.
 PAYMENT_TABLES = frozenset({
     "finance_settings", "order_payments", "payment_events", "cod_collections", "refunds",
@@ -74,15 +68,6 @@ MEDIA_TABLES = frozenset({"media_assets", "listing_media_assets", "buy_request_m
 MEDIA_COLUMNS = {"chat_messages": {"media_asset_id", "client_message_id", "deleted_at"}}
 # The table migration 014 adds (proof of delivery handover; it also relaxes district_agents).
 HANDOVER_TABLES = frozenset({"delivery_handovers"})
-# The tables migration 017 adds (farm registrations, private documents, verification history).
-VERIFICATION_TABLES = frozenset({"farm_registrations", "verification_documents", "verification_events"})
-# Columns 016 and 017 add to tables every database has (015's selling_unit is on 010's buy_requests).
-LATER_COLUMNS = {
-    "listings": {"product_details"},
-    "farmer_profiles": {"seller_type", "farm_name", "farm_type", "farm_type_other", "farm_address",
-                        "representative_title", "farming_notes", "verification_status", "verification_message",
-                        "verification_updated_at", "review_district_id"},
-}
 
 requires_postgres = pytest.mark.skipif(not PG_URL, reason="BIPONI_PG_TEST_URL not set")
 
@@ -163,10 +148,6 @@ def build_database(
     apply_admin_terms_migration: bool | None = None,
     apply_media_migration: bool | None = None,
     apply_handover_migration: bool | None = None,
-    apply_buy_request_unit_migration: bool | None = None,
-    apply_product_categories_migration: bool | None = None,
-    apply_verification_migration: bool | None = None,
-    keep_product_seed: bool = True,
 ) -> None:
     """Fresh schema: 000 initial schema, seed rows, then 001 (firebase_uid), 002 (trade),
     003 (listing description, selling unit, photo metadata), 004 (transport and delivery),
@@ -175,12 +156,10 @@ def build_database(
     milestone), 009 (payments, COD, ledger and payouts) 010 (buy requests, bids, farmer crops
     and orders.bid_id), 011 (district agents, farmer messages, listing review) and 012 (account
     suspension, payment terms, dispute handling) and 013 (photos, videos and voice messages) and 014 (agent invitations, one active agent per
-    district, delivery handover codes), 015 (the unit of a buy request) and 016 (fish, meat and egg
-    products, listings.product_details). Each of 003
+    district, delivery handover codes). Each of 003
     to 007 follows the one before it unless told otherwise; 008 follows 007 only when 004 was
     applied; 009 follows 008; 010 follows 009; 011 follows 010; 012 follows 011; 013 follows 012
-    only when 010 was applied (its buy_request_media refers to 010's buy_requests); 014 follows 013;
-    015 follows 014; 016 follows 015; 017 (farm registration and verification) follows 016."""
+    only when 010 was applied (its buy_request_media refers to 010's buy_requests); 014 follows 013."""
     assert_throwaway(engine.url.render_as_string(hide_password=False))
     raw = engine.raw_connection()
     try:
@@ -234,25 +213,8 @@ def build_database(
         media = media if apply_media_migration is None else apply_media_migration
         if media:
             conn.execute(MEDIA_MIGRATION.read_text(encoding="utf-8"))
-        handover = media if apply_handover_migration is None else apply_handover_migration
-        if handover:
+        if media if apply_handover_migration is None else apply_handover_migration:
             conn.execute(HANDOVER_MIGRATION.read_text(encoding="utf-8"))
-        unit = handover if apply_buy_request_unit_migration is None else apply_buy_request_unit_migration
-        if unit:
-            conn.execute(BUY_REQUEST_UNIT_MIGRATION.read_text(encoding="utf-8"))
-        products = unit if apply_product_categories_migration is None else apply_product_categories_migration
-        if products:
-            conn.execute(PRODUCT_CATEGORIES_MIGRATION.read_text(encoding="utf-8"))
-            if not keep_product_seed:
-                # 016 adds 22 fish, meat and egg products; in an empty catalogue they take ids 1-22.
-                # Tests that load their own catalogue with fixed ids start from the catalogue as it
-                # was before 016 (the products removed, the id sequence back where it was).
-                conn.execute("DELETE FROM crops WHERE category IN ('fish', 'meat', 'egg')")
-                conn.execute("SELECT setval(pg_get_serial_sequence('public.crops', 'crop_id'),"
-                             " COALESCE((SELECT max(crop_id) FROM crops), 0) + 1, false)")
-        verification = products if apply_verification_migration is None else apply_verification_migration
-        if verification:
-            conn.execute(VERIFICATION_MIGRATION.read_text(encoding="utf-8"))
     finally:
         _release(raw)
 

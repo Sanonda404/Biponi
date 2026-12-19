@@ -61,7 +61,7 @@ export interface FarmerDashboardQueryParams {
 // ---------------------------------------------------------------------------
 // Crops & Listing Creation Types
 // ---------------------------------------------------------------------------
-export type CropCategory = "vegetable" | "fruit" | "grain" | "pulse" | "spice" | "other" | "fish" | "meat" | "egg";
+export type CropCategory = "vegetable" | "fruit" | "grain" | "pulse" | "spice" | "other";
 export type CropDefaultUnit = "kg" | "maund" | "piece" | "bunch" | string;
 
 export interface Crop {
@@ -73,8 +73,6 @@ export interface Crop {
   season_start_month?: number | null;
   season_end_month?: number | null;
   perishability_days?: number | null;
-  /** migration 016: crops, fish, meat or eggs (derived from the category by the server). */
-  product_group?: "crops" | "fish" | "meat" | "eggs";
 }
 
 export interface CropQueryParams {
@@ -124,8 +122,6 @@ export interface CreateListingRequest {
   harvest_date?: string | null; // ISO date: YYYY-MM-DD
   available_from?: string | null; // ISO datetime string
   expires_at?: string | null; // ISO datetime string
-  /** migration 016: facts of a fish, meat or egg post (keys per product group). */
-  product_details?: Record<string, string> | null;
 }
 
 /**
@@ -399,7 +395,6 @@ export interface FarmerListing {
   permissions: FarmerListingPermissions;
   reject_reason?: string|null;
   reviewed_at: string|null;
-  product_details?: Record<string, string> | null;
 }
 
 export interface PageResponse<T> {

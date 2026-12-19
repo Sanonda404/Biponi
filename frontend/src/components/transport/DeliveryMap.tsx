@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react";
 import type * as LeafletNamespace from "leaflet";
-import { followContainerSize } from "../../lib/map-resize";
 import "leaflet/dist/leaflet.css";
 import { MapPin } from "lucide-react";
 import { useLanguage } from "../language-context";
@@ -37,7 +36,6 @@ export function DeliveryMap({ map }: { map: DeliveryMapData }) {
       const t = translate.current;
       instance = L.map(el.current, { maxZoom: 18, minZoom: 6 }).setView([23.7, 90.3], 7);
       mapRef.current = instance;
-      followContainerSize(instance);
       L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
         maxZoom: 18,
         attribution: "Imagery © Esri, Maxar, Earthstar Geographics",

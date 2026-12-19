@@ -26,7 +26,6 @@ from src.core.database import Base, get_db
 from src.main import app
 from src.models.district_agents import DistrictAgent
 from src.models.models import BuyerProfile, DriverProfile, FarmerProfile, User
-from src.models.verification import FarmRegistration, VerificationDocument, VerificationEvent
 
 # PostgreSQL ARRAY has no SQLite equivalent; store the list as JSON in tests only.
 FarmerProfile.__table__.c.main_crops.type = JSON()
@@ -38,10 +37,6 @@ AUTH_TABLES = [
     DriverProfile.__table__,
     # Migration 011: every sign-in first checks whether the Firebase uid belongs to a district agent.
     DistrictAgent.__table__,
-    # Migration 017: a farmer's registration writes their seller type and a "submitted" event.
-    FarmRegistration.__table__,
-    VerificationDocument.__table__,
-    VerificationEvent.__table__,
 ]
 
 engine = create_engine(

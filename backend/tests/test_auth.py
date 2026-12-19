@@ -153,10 +153,7 @@ def test_existing_user_login_returns_user_and_profile(client, db_session):
     assert data["user"]["full_name"] == "Rahim Uddin"
     assert data["user"]["role"] == "farmer"
     assert "firebase_uid" not in data["user"]
-    # Migration 017 adds the seller type, farm name / type and verification status.
-    assert set(data["profile"]) == {"user_id", "land_size_decimal", "main_crops", "uses_informal_credit",
-                                    "seller_type", "farm_name", "farm_type", "verification_status"}
-    assert data["profile"]["seller_type"] == "individual" and data["profile"]["verification_status"] == "pending"
+    assert set(data["profile"]) == {"user_id", "land_size_decimal", "main_crops", "uses_informal_credit"}
 
 
 def test_legacy_user_is_linked_by_verified_phone(client, db_session):

@@ -290,24 +290,15 @@ def parties(db: Session, user_ids: list[UUID]) -> dict[UUID, Party]:
     if not ids:
         return {}
     rows = db.execute(
-        select(UserModel.user_id, UserModel.full_name, UserModel.is_verified, UserModel.avg_rating, UserModel.role)
+        select(UserModel.user_id, UserModel.full_name, UserModel.is_verified, UserModel.avg_rating)
         .where(UserModel.user_id.in_(ids))
     ).all()
     brief = reputation_brief(db, ids)  # Milestone 7: review count and community badges
-    farmers = [row.user_id for row in rows if getattr(row.role, "value", row.role) == "farmer"]
-    sellers = _seller_identities(db, farmers)  # migration 017: individual farmer or registered farm
     return {
         row.user_id: Party(full_name=row.full_name, is_verified=bool(row.is_verified), avg_rating=row.avg_rating,
-                           review_count=brief[row.user_id][0], community_badges=brief[row.user_id][1],
-                           **sellers.get(row.user_id, {}))
+                           review_count=brief[row.user_id][0], community_badges=brief[row.user_id][1])
         for row in rows
     }
-
-
-def _seller_identities(db: Session, ids: list[UUID]) -> dict[UUID, dict]:
-    from src.services.verification_services import seller_identities
-
-    return seller_identities(db, ids)
 
 
 # ---------------------------------------------------------------------------

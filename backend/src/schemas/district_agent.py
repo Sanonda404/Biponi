@@ -114,13 +114,12 @@ class PendingListingResponse(BaseModel):
     # media (the same photos buyers would see; videos come from the post-media endpoint).
     crop_category: str | None = None
     harvest_date: date | None = None
-    available_from: datetime | None = None
+    available_from: date | None = None
     expires_at: datetime | None = None
     reject_reason: str | None = None
     reviewed_at: datetime | None = None
     photo_url: str | None = None
     photos: list[ListingPhoto] = Field(default_factory=list)
-    product_details: dict[str, str] | None = None  # migration 016: fish, meat and egg facts
 
 
 class ListingReviewResponse(BaseModel):
