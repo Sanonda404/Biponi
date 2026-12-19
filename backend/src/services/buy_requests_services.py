@@ -246,7 +246,7 @@ def create_buy_request(payload: BuyRequestCreate, current_user: User, db: Sessio
     if not _is_role(current_user, UserRole.BUYER):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only buyers can post buy requests.")
     if not current_user.is_verified:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only verified buyers can post buy requests.")
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only Premium Verified buyers can post buy requests. Ask your district agent to verify your account.")
     try:
         row = BuyRequest(
             buyer_id=current_user.user_id,

@@ -28,7 +28,7 @@ import type {
   BuyRequestDetail,
   CatchmentLevel,
 } from "../types/buyRequests";
-import { PostMediaSection } from "../components/media/PostMediaSection";
+import { PostMediaGallery, PostMediaSection } from "../components/media/PostMediaSection";
 
 type BidSortKey = "price_asc" | "price_desc" | "qty_desc" | "rating_desc";
 
@@ -475,6 +475,11 @@ export function BuyRequestDetailPage() {
                   </p>
                 </div>
               </div>
+
+              {/* The request's photos and videos (uploaded when it was created or in edit mode) */}
+              {!isEditingPost && (
+                <PostMediaGallery kind="buy_request" postId={detail.request_id} title="Photos and videos" />
+              )}
 
               {/* Plain neutral Quality Notes (no colored stripe) */}
               {detail.quality_notes && (

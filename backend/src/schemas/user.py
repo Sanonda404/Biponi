@@ -1,6 +1,6 @@
 from pydantic import BaseModel, Field, ConfigDict
 from typing import Any
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints, computed_field
 from typing import Annotated, Any, Literal
 from uuid import UUID
 from datetime import datetime
@@ -80,6 +80,13 @@ class User(BaseModel):
     # the account holder; every other request from a suspended account is refused (403).
     account_status: Literal["active", "suspended"] = "active"
     suspension_reason: str | None = None
+
+    @computed_field  # derived from role, is_verified and created_at (no column of its own)
+    @property
+    def verification_pending(self) -> bool:
+        """A farmer who must wait for their district agent before using Biponi."""
+        from src.core.verification import farmer_verification_pending
+        return farmer_verification_pending(self)
 
 
 # --------------------------------------------------------------------------

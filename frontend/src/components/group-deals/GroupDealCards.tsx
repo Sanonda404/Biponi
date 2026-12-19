@@ -9,6 +9,9 @@ import {
   Users,
 } from "lucide-react";
 import { useLanguage } from "../language-context";
+import { useLiveResource } from "../../hooks/use-live-resource";
+import { marketplaceApi } from "../../lib/marketplace-api";
+import { cropName } from "../../lib/marketplace-query";
 import { Button } from "../ui/button";
 import type {
   GroupBuyOut,
@@ -78,6 +81,14 @@ export function QuantityProgressBar({
             : ` (${t("Uncapped pool")})`}
         </span>
       </div>
+      {max !== null && (
+        <p className="text-xs text-muted-foreground">
+          {t("Remaining")}:{" "}
+          <span className="font-semibold text-foreground">
+            {Math.max(0, max - current).toLocaleString(locale)} {t("kg")}
+          </span>
+        </p>
+      )}
 
       {pct !== null ? (
         <div
@@ -146,6 +157,12 @@ export function GroupDealCard({
   const status = (deal.status ?? "open") as GroupStatus;
   const badgeStyle = STATUS_BADGE[status] ?? STATUS_BADGE.open;
 
+  // The group answers carry only the listing id: the product name comes from the listing itself.
+  const listing = useLiveResource(`group-listing-${deal.listing_id}`, (signal) =>
+    marketplaceApi.listing(deal.listing_id, signal),
+  );
+  const product = listing.state.status === "success" ? cropName(listing.state.data.crop, language) : null;
+
   const isSell = mode === "sell";
   const priceValue = isSell
     ? (deal as GroupSellOut).min_price
@@ -178,13 +195,15 @@ export function GroupDealCard({
 
           <div className="shrink-0 text-right">
             <span className="block text-[11px] text-muted-foreground">
-              {t(isSell ? "Group floor price" : "Group ceiling price")}
+              {t(isSell ? "Group floor price" : "Maximum acceptable price")}
             </span>
             <strong className="text-base font-bold text-primary">
               ৳{Number(priceValue).toLocaleString(locale)}/{t("kg")}
             </strong>
           </div>
         </div>
+
+        {product && <h3 className="font-display text-lg font-semibold leading-tight">{product}</h3>}
 
         <p className="text-xs text-muted-foreground">
           {t(

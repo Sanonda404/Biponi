@@ -90,7 +90,7 @@ test("agents get the shared app shell with their own menu, badges and an activit
   const agent = nav.navFor("agent")!;
   assert.ok(agent);
   const targets = nav.allItems(agent).map((item) => item.to);
-  assert.deepEqual(targets, ["/agent", "/agent/farmers", "/agent/listings", "/agent/messages", "/agent/activity"]);
+  assert.deepEqual(targets, ["/agent", "/agent/farmers", "/agent/buyers", "/agent/listings", "/agent/messages", "/agent/activity"]);
   assert.equal(nav.bottomItems(agent).length, 4);
   assert.equal(nav.activeItemId(agent, "/agent/farmers", ""), "farmers");
   assert.equal(nav.activeItemId(agent, "/agent", ""), "dashboard");

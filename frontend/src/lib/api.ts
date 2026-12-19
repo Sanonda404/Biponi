@@ -27,6 +27,8 @@ export interface ApiUser {
   /** Migration 012: an administrator can suspend an account (the reason is shown to its owner). */
   account_status?: "active" | "suspended";
   suspension_reason?: string | null;
+  /** Set by the server: a new farmer waiting for their district agent's verification. */
+  verification_pending?: boolean;
 }
 
 export interface FarmerProfile {

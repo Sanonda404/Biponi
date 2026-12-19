@@ -84,6 +84,12 @@ export interface DistrictFarmerSummary {
   listings_rejected?: number;
   last_listing_at?: string | null;
   help_open?: number;
+  /** Agent verification: "farmer" (default) or "buyer" (Premium Verification), with a buyer's business details. */
+  role?: "farmer" | "buyer";
+  business_name?: string | null;
+  buyer_type?: string | null;
+  trade_license_no?: string | null;
+  delivery_address?: string | null;
 }
 
 export interface PendingListingItem {

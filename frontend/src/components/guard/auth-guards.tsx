@@ -8,6 +8,7 @@ import { useAuth } from "../../hooks/use-auth";
 import { isMarketRole, personFromAccount } from "../../lib/account";
 import { decideRoute, homeFor, returnPathFor, routeAccount, LOGIN_PATH, type RouteArea } from "../../lib/auth-routing";
 import { useMarket } from "./market-context";
+import { PendingVerificationScreen } from "../verification/PendingVerificationScreen";
 
 function StatusShell({ children }: { children: ReactNode }) {
   return (
@@ -110,7 +111,24 @@ function AreaGuard({ area, children }: { area: RouteArea; children: ReactNode })
   if (area === "app" && state.status === "authenticated" && state.user?.account_status === "suspended") {
     return <SuspendedScreen reason={state.user.suspension_reason ?? null} />;
   }
+  // A new farmer (or farm) waits for their district agent; the server decides who is pending.
+  // Every app page (typed URL, refresh, browser history) sends them to the waiting page.
+  if (area === "app" && state.status === "authenticated" && state.user?.verification_pending) {
+    return <Navigate to={VERIFICATION_PENDING_PATH} replace />;
+  }
   return <>{children}</>;
+}
+
+export const VERIFICATION_PENDING_PATH = "/verification-pending";
+
+/** /verification-pending: only for a farmer waiting for their agent; everyone else goes home. */
+export function VerificationPendingRoute() {
+  const { state } = useAuth();
+  if (state.status === "loading") return <AuthLoadingScreen />;
+  if (state.status === "error") return <AuthErrorScreen message={state.message} />;
+  if (state.status !== "authenticated") return <Navigate to={LOGIN_PATH} replace />;
+  if (!state.user.verification_pending) return <Navigate to={homeFor(routeAccount(state))} replace />;
+  return <PendingVerificationScreen />;
 }
 
 /** Migration 012: a suspended account keeps its records but cannot act; it is told why. */

@@ -1,5 +1,5 @@
 import { Link, useSearchParams } from "react-router-dom";
-import { MessagesSquare } from "lucide-react";
+import { BellRing, Mail, MessagesSquare } from "lucide-react";
 import { useLanguage } from "../components/language-context";
 import { Button } from "../components/ui/button";
 import { ErrorNotice, Notice } from "../components/buyer/ListingResults";
@@ -13,6 +13,7 @@ import { Skeleton } from "../components/ui/skeleton";
 import { useAuth } from "../hooks/use-auth";
 import { useLiveResource } from "../hooks/use-live-resource";
 import { tradeApi } from "../lib/trade-api";
+import { cropName } from "../lib/marketplace-query";
 import { THREAD_TABS, listParams, listSearch } from "../lib/trade-format";
 import type { ThreadStatus } from "../lib/trade-types";
 
@@ -32,7 +33,7 @@ const EMPTY_FARMER: Record<ThreadStatus, string> = {
 
 /** /negotiations — negotiations for both farmers and buyers in list view. */
 export function NegotiationsPage() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { state: authState } = useAuth();
   const [params, setParams] = useSearchParams();
 
@@ -50,6 +51,18 @@ export function NegotiationsPage() {
     (signal) => tradeApi.negotiations({ status, page }, signal),
     { pollMs: 60_000 },
   );
+
+  // What the menu badge counts (unread messages + offers waiting for my answer), across every
+  // status tab: listed first, each linking straight to its conversation.
+  const attention = useLiveResource(
+    "attention",
+    (signal) => tradeApi.negotiations({ page_size: 48 }, signal),
+    { pollMs: 60_000 },
+  );
+  const needsMe =
+    attention.state.status === "success"
+      ? attention.state.data.items.filter((th) => th.unread_count > 0 || th.permissions.can_accept)
+      : [];
 
   const emptyMessage = isFarmer
     ? EMPTY_FARMER[status ?? "open"]
@@ -128,6 +141,42 @@ export function NegotiationsPage() {
           : undefined
       }
     >
+      {needsMe.length > 0 && (
+        <section
+          aria-labelledby="needs-you"
+          className="space-y-2 rounded-xl border border-primary/40 bg-primary/5 p-3 sm:p-4"
+        >
+          <h2 id="needs-you" className="flex items-center gap-2 text-sm font-semibold text-primary">
+            <BellRing className="size-4" aria-hidden />
+            {t("Needs your attention")} ({t(String(needsMe.length))})
+          </h2>
+          <ul className="space-y-1.5">
+            {needsMe.map((th) => (
+              <li key={th.thread_id}>
+                <Link
+                  to={`/negotiations/${th.thread_id}`}
+                  className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border bg-card px-3 py-2 text-sm hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <span className="min-w-0 flex-1 truncate font-semibold">
+                    {cropName(th.listing.crop, language)} · {th.counterparty.full_name}
+                  </span>
+                  {th.permissions.can_accept && (
+                    <span className="rounded-full bg-clay px-2 py-0.5 text-xs font-semibold text-clay-foreground">
+                      {t("Waiting for your answer")}
+                    </span>
+                  )}
+                  {th.unread_count > 0 && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">
+                      <Mail className="size-3" aria-hidden />
+                      {t(String(th.unread_count))} {t(th.unread_count === 1 ? "new message" : "new messages")}
+                    </span>
+                  )}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <StatusChips
         label="Negotiation status"
         options={THREAD_TABS}

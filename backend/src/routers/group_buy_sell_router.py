@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from src.core.database import get_db
-from src.core.security import get_current_user
+from src.core.security import get_active_user  # farmers waiting for agent verification are refused
 from src.models.models import User
 from src.schemas.group_buy_sell import (
     GroupBuyCreate,
@@ -42,7 +42,7 @@ from src.services import group_buy_sell_services as svc
 
 router = APIRouter(prefix="/api/group-deals", tags=["group-deals"])
 
-Me = Annotated[User, Depends(get_current_user)]
+Me = Annotated[User, Depends(get_active_user)]
 Db = Annotated[Session, Depends(get_db)]
 StatusFilter = Annotated[Optional[GroupStatus], Query(alias="status")]
 PreviewPrice = Annotated[Decimal, Query(ge=0, max_digits=10, decimal_places=2)]

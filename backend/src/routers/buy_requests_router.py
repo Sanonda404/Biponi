@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from src.core.database import get_db
-from src.core.security import get_current_user
+from src.core.security import get_active_user  # farmers waiting for agent verification are refused
 from src.schemas.buy_requests import (
     BidCreate,
     BidDecision,
@@ -45,7 +45,7 @@ router = APIRouter(prefix="/api/buy-requests", tags=["buy-requests"])
 
 @router.get("/my-crops", response_model=list[FarmerCropOut])
 def get_farmer_crops(
-    current_user=Depends(get_current_user),
+    current_user=Depends(get_active_user),
     db: Session = Depends(get_db),
 ) -> list[FarmerCropOut]:
     return list_my_crops(db, current_user)
@@ -54,7 +54,7 @@ def get_farmer_crops(
 @router.post("/my-crops", response_model=FarmerCropOut, status_code=status.HTTP_201_CREATED)
 def post_farmer_crop(
     payload: FarmerCropCreate,
-    current_user=Depends(get_current_user),
+    current_user=Depends(get_active_user),
     db: Session = Depends(get_db),
 ) -> FarmerCropOut:
     return add_my_crop(payload, current_user, db)
@@ -63,7 +63,7 @@ def post_farmer_crop(
 @router.delete("/my-crops/{crop_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_farmer_crop(
     crop_id: int,
-    current_user=Depends(get_current_user),
+    current_user=Depends(get_active_user),
     db: Session = Depends(get_db),
 ) -> None:
     remove_my_crop(crop_id, current_user, db)
@@ -74,7 +74,7 @@ def delete_farmer_crop(
 @router.post("", response_model=BuyRequestOut, status_code=status.HTTP_201_CREATED)
 def post_buy_request(
     payload: BuyRequestCreate,
-    current_user=Depends(get_current_user),
+    current_user=Depends(get_active_user),
     db: Session = Depends(get_db),
 ) -> BuyRequestOut:
     return create_buy_request(payload, current_user, db)
@@ -92,7 +92,7 @@ def get_buy_requests(
     status_filter: Optional[str] = Query(default=None, alias="status"),
     mine: bool = Query(default=False),
     eligible_for_me: bool = Query(default=False),
-    current_user=Depends(get_current_user),
+    current_user=Depends(get_active_user),
     db: Session = Depends(get_db),
 ) -> list[BuyRequestOut]:
     return list_buy_requests(
@@ -108,7 +108,7 @@ def get_buy_requests(
 @router.get("/{request_id}", response_model=BuyRequestDetailOut)
 def get_buy_request(
     request_id: UUID,
-    current_user=Depends(get_current_user),
+    current_user=Depends(get_active_user),
     db: Session = Depends(get_db),
 ) -> BuyRequestDetailOut:
     return get_buy_request_detail(request_id, current_user, db)
@@ -118,7 +118,7 @@ def get_buy_request(
 def patch_buy_request(
     request_id: UUID,
     payload: BuyRequestUpdate,
-    current_user=Depends(get_current_user),
+    current_user=Depends(get_active_user),
     db: Session = Depends(get_db),
 ) -> BuyRequestOut:
     return update_buy_request(request_id, payload, current_user, db)
@@ -130,7 +130,7 @@ def patch_buy_request(
 def post_bid(
     request_id: UUID,
     payload: BidCreate,
-    current_user=Depends(get_current_user),
+    current_user=Depends(get_active_user),
     db: Session = Depends(get_db),
 ) -> BidOut:
     return create_bid(request_id, payload, current_user, db)
@@ -139,7 +139,7 @@ def post_bid(
 @router.get("/{request_id}/bids", response_model=list[BidOut])
 def get_request_bids(
     request_id: UUID,
-    current_user=Depends(get_current_user),
+    current_user=Depends(get_active_user),
     db: Session = Depends(get_db),
 ) -> list[BidOut]:
     return list_bids_for_request(request_id, current_user, db)
@@ -148,7 +148,7 @@ def get_request_bids(
 @router.get("/bids/my", response_model=list[BidOut])
 def get_my_bids(
     status_filter: Optional[str] = Query(default=None, alias="status"),
-    current_user=Depends(get_current_user),
+    current_user=Depends(get_active_user),
     db: Session = Depends(get_db),
 ) -> list[BidOut]:
     return list_my_bids(db, current_user, bid_status=status_filter)
@@ -157,7 +157,7 @@ def get_my_bids(
 @router.get("/bids/{bid_id}", response_model=BidOut)
 def get_single_bid(
     bid_id: UUID,
-    current_user=Depends(get_current_user),
+    current_user=Depends(get_active_user),
     db: Session = Depends(get_db),
 ) -> BidOut:
     return get_bid_detail(bid_id, current_user, db)
@@ -167,7 +167,7 @@ def get_single_bid(
 def patch_bid(
     bid_id: UUID,
     payload: BidUpdate,
-    current_user=Depends(get_current_user),
+    current_user=Depends(get_active_user),
     db: Session = Depends(get_db),
 ) -> BidOut:
     return update_bid(bid_id, payload, current_user, db)
@@ -177,7 +177,7 @@ def patch_bid(
 def post_bid_decision(
     bid_id: UUID,
     payload: BidDecision,
-    current_user=Depends(get_current_user),
+    current_user=Depends(get_active_user),
     db: Session = Depends(get_db),
 ) -> BidOut:
     return decide_bid(bid_id, payload, current_user, db)
@@ -188,7 +188,7 @@ def get_best_bids(
     alpha : float = 0.6,
     include_new_farmers : bool = False,
     cutoff_rating : float = 0,
-    current_user=Depends(get_current_user),
+    current_user=Depends(get_active_user),
     db: Session = Depends(get_db),
 ) -> BestBids:
     return get_optimized_bid(request_id, current_user, db, alpha, include_new_farmers, cutoff_rating)

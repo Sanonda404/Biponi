@@ -4,6 +4,7 @@ import { Clock, LocateFixed, SlidersHorizontal } from "lucide-react";
 import { ExternalServicesCard } from "../external/ExternalServicesCard";
 import { useLanguage } from "../language-context";
 import { useAuth } from "../../hooks/use-auth";
+import { BuyerVerificationCard } from "../verification/BuyerVerificationCard";
 import { useApiResource } from "../../hooks/use-api-resource";
 import { useLiveResource } from "../../hooks/use-live-resource";
 import { tradeApi } from "../../lib/trade-api";
@@ -211,6 +212,7 @@ export function BuyerDashboard() {
       <BuyerWelcome user={auth.user} profile={profile} home={home} />
 
       <div className="mx-auto max-w-7xl space-y-6 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
+        <BuyerVerificationCard verified={Boolean(auth.user.is_verified)} />
         <TradeSummaryStrip state={summary.state} role="buyer" />
 
         <section aria-labelledby="find-crops" className="space-y-3 sm:rounded-xl sm:border sm:bg-card sm:p-4">

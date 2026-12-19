@@ -102,6 +102,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     (signal) => tradeApi.summary(signal),
     { pollMs: 30_000 },
   );
+  // Re-check on every page change, so the badge drops as soon as a conversation has been read.
+  const refreshSummary = summary.refresh;
+  useEffect(() => {
+    if (trades) refreshSummary();
+  }, [location.pathname, trades, refreshSummary]);
   const waiting =
     summary.state.status === "success"
       ? badgeCount(summary.state.data.offers_awaiting_me + summary.state.data.unread_messages)

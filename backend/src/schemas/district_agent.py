@@ -71,6 +71,17 @@ class FarmerSummaryResponse(BaseModel):
     listings_rejected: int = 0
     last_listing_at: datetime | None = None
     help_open: int = 0
+    # Agent verification: "farmer" or "buyer" (buyers: verification is Premium Verification),
+    # and for buyers the business details they registered with.
+    role: str = "farmer"
+    business_name: str | None = None
+    buyer_type: str | None = None
+    trade_license_no: str | None = None
+    delivery_address: str | None = None
+
+
+class VerificationRejectRequest(BaseModel):
+    reason: str = Field(min_length=3, max_length=500)
 
 
 # --- Pending & Reviewed Listings ---

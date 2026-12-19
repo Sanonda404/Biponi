@@ -23,6 +23,7 @@ import { HScroller } from "../../components/kit/HScroller";
 import { EmptyState, ErrorState, SkeletonRows } from "../../components/kit/States";
 import { DetailPanel, Fact, Pill, Section } from "../../components/admin/AdminKit";
 import { Button } from "../../components/ui/button";
+import { RejectVerification } from "../../components/verification/RejectVerification";
 import { useLiveResource } from "../../hooks/use-live-resource";
 import { districtAgentApi } from "../../api/districtAgentApi";
 import { ApiError } from "../../lib/api";
@@ -346,7 +347,10 @@ function FarmerPanel({
       {!farmer.is_verified && (
         <div className="rounded-xl border border-primary/30 bg-secondary/40 p-3">
           <p className="mb-2 text-sm">{t("Verify this farmer after checking their identity in person or by phone.")}</p>
-          <VerifyButton verifying={verifying} onVerify={onVerify} />
+          <div className="flex flex-wrap items-start gap-2">
+            <VerifyButton verifying={verifying} onVerify={onVerify} />
+            <RejectVerification userId={farmer.user_id} />
+          </div>
         </div>
       )}
     </DetailPanel>
