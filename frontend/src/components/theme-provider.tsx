@@ -5,9 +5,11 @@ import { Toaster } from "./ui/sonner";
 import { useTheme } from "../hooks/use-theme";
 import {
   applyTheme,
+  parseThemeChoice,
   readThemeChoice,
   resolveTheme,
   THEME_CHOICES,
+  THEME_STORAGE_KEY,
   ThemeContext,
   writeThemeChoice,
   type ThemeChoice,
@@ -40,6 +42,16 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     applyTheme(browser ? document.documentElement : null, resolved);
   }, [resolved]);
+
+  // Another tab changed the choice: follow it here too.
+  useEffect(() => {
+    if (!browser) return;
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === THEME_STORAGE_KEY) setChoiceState(parseThemeChoice(event.newValue));
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
 
   const value = useMemo(
     () => ({
