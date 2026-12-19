@@ -209,5 +209,7 @@
   ["Resubmit as-is", "অপরিবর্তিত অবস্থায় পুনরায় জমা দিন"],
   ["Send updated offer", "আপডেট করা প্রস্তাব পাঠান"],
   ["Updated offer resubmitted.", "আপডেট করা প্রস্তাব পুনরায় জমা দেওয়া হয়েছে।"],
-  ["Could not resubmit updated offer.", "আপডেট করা প্রস্তাব পুনরায় জমা দেওয়া যায়নি।"]
+  ["Could not resubmit updated offer.", "আপডেট করা প্রস্তাব পুনরায় জমা দেওয়া যায়নি।"],
+  ["Your bid was accepted","আপনার প্রস্তাব গ্রহণ করা হয়েছে"],
+  ["Your bid was rejected","আপনার প্রস্তাব প্রত্যাখ্যান করা হয়েছে"]
 ]
