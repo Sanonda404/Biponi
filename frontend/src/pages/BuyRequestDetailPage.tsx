@@ -104,6 +104,25 @@ export function BuyRequestDetailPage() {
   const [bestBids, setBestBids] = useState<BestBidsResponse | null>(null);
   const [optError, setOptError] = useState("");
 
+  // Farmer resubmit-with-edit state
+  const [resubmittingBidId, setResubmittingBidId] = useState<string | null>(null);
+  const [resubmitQty, setResubmitQty] = useState("");
+  const [resubmitPrice, setResubmitPrice] = useState("");
+  const [resubmitReadyBy, setResubmitReadyBy] = useState("");
+  const [resubmitPickupAddress, setResubmitPickupAddress] = useState("");
+  const [resubmitNote, setResubmitNote] = useState("");
+
+  function openResubmitEditor(myBid: BidItem) {
+    setResubmittingBidId(myBid.bid_id);
+    setResubmitQty(String(myBid.offered_qty_kg ?? ""));
+    setResubmitPrice(String(myBid.price_per_kg ?? ""));
+    setResubmitReadyBy(myBid.ready_by ? myBid.ready_by.slice(0, 10) : "");
+    setResubmitPickupAddress(myBid.pickup_address ?? "");
+    setResubmitNote(myBid.note ?? "");
+    setError("");
+    setStatusMsg("");
+  }
+
   async function reload() {
     if (!requestId) return;
     setLoading(true);
@@ -117,6 +136,55 @@ export function BuyRequestDetailPage() {
       );
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleResubmitWithUpdate(e: FormEvent, bidId: string) {
+    e.preventDefault();
+    if (!detail || busy) return;
+
+    const qty = Number(resubmitQty);
+    const price = Number(resubmitPrice);
+
+    if (!Number.isFinite(qty) || qty <= 0) {
+      setError(`Enter a valid offered amount in ${unit}.`);
+      return;
+    }
+    if (!Number.isFinite(price) || price < low || price > high) {
+      setError(`Price must be between ৳${low} and ৳${high} per ${unit}.`);
+      return;
+    }
+    if (!resubmitReadyBy || !resubmitPickupAddress.trim()) {
+      setError("Enter when your crop is ready and your pickup address.");
+      return;
+    }
+
+    setBusy(true);
+    setError("");
+    setStatusMsg("");
+    try {
+      const updatedBid = await buyRequestsApi.updateBid(bidId, {
+        offered_qty_kg: qty,
+        price_per_kg: price,
+        ready_by: resubmitReadyBy,
+        pickup_address: resubmitPickupAddress.trim(),
+        note: resubmitNote.trim() || null,
+      });
+
+      // If updateBid doesn't already transition status back to "submitted", resubmit it.
+      if (updatedBid?.status === "withdrawn") {
+        await buyRequestsApi.decideBid(bidId, { action: "resubmit" });
+      }
+
+      setResubmittingBidId(null);
+      setStatusMsg("Updated offer resubmitted.");
+      await reload();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not resubmit updated offer.",
+      );
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -1184,16 +1252,107 @@ export function BuyRequestDetailPage() {
                             </Button>
                           )}
                           {myBid.status === "withdrawn" && (
-                            <Button
-                              type="button"
-                              size="sm"
-                              disabled={busy}
-                              onClick={() =>
-                                void handleDecision(myBid.bid_id, "resubmit")
-                              }
+  <div className="flex flex-wrap gap-2">
+    <Button
+      type="button"
+      size="sm"
+      disabled={busy}
+      onClick={() => openResubmitEditor(myBid)}
+    >
+      {t("Update & resubmit")}
+    </Button>
+    <Button
+      type="button"
+      size="sm"
+      variant="outline"
+      disabled={busy}
+      onClick={() => void handleDecision(myBid.bid_id, "resubmit")}
+    >
+      {t("Resubmit as-is")}
+    </Button>
+  </div>
+                          )}
+
+                          {resubmittingBidId === myBid.bid_id && (
+                            <form
+                              onSubmit={(e) => void handleResubmitWithUpdate(e, myBid.bid_id)}
+                              className="mt-3 grid w-full gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2"
                             >
-                              {t("Resubmit")}
-                            </Button>
+                              <label className="block space-y-1 text-xs font-semibold">
+                                <span>
+                                  {t("How much can you supply?")} ({unit})
+                                </span>
+                                <input
+                                  type="number"
+                                  min="0.01"
+                                  step="0.01"
+                                  value={resubmitQty}
+                                  onChange={(e) => setResubmitQty(e.target.value)}
+                                  className="w-full rounded-xl border bg-background px-3 py-2 text-sm font-normal"
+                                />
+                              </label>
+
+                              <label className="block space-y-1 text-xs font-semibold">
+                                <span>
+                                  {t("Your price per")} {unit} (BDT)
+                                </span>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="0.01"
+                                  value={resubmitPrice}
+                                  onChange={(e) => setResubmitPrice(e.target.value)}
+                                  placeholder={`৳${detail.price_low} – ৳${detail.price_high}`}
+                                  className="w-full rounded-xl border bg-background px-3 py-2 text-sm font-normal"
+                                />
+                              </label>
+
+                              <label className="block space-y-1 text-xs font-semibold">
+                                <span>{t("When is your crop ready?")}</span>
+                                <input
+                                  type="date"
+                                  value={resubmitReadyBy}
+                                  onChange={(e) => setResubmitReadyBy(e.target.value)}
+                                  className="w-full rounded-xl border bg-background px-3 py-2 text-sm font-normal"
+                                />
+                              </label>
+
+                              <label className="block space-y-1 text-xs font-semibold">
+                                <span>{t("Where can the buyer pick it up?")}</span>
+                                <input
+                                  type="text"
+                                  value={resubmitPickupAddress}
+                                  onChange={(e) => setResubmitPickupAddress(e.target.value)}
+                                  className="w-full rounded-xl border bg-background px-3 py-2 text-sm font-normal"
+                                />
+                              </label>
+
+                              <label className="block space-y-1 text-xs font-semibold sm:col-span-2">
+                                <span>{t("Note (optional)")}</span>
+                                <input
+                                  type="text"
+                                  value={resubmitNote}
+                                  onChange={(e) => setResubmitNote(e.target.value)}
+                                  className="w-full rounded-xl border bg-background px-3 py-2 text-sm font-normal"
+                                />
+                              </label>
+
+                              <div className="flex justify-end gap-2 sm:col-span-2">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={busy}
+                                  onClick={() => setResubmittingBidId(null)}
+                                >
+                                  {t("Cancel")}
+                                </Button>
+                                <Button type="submit" size="sm" disabled={busy} className="font-bold">
+                                  {busy ? <Loader2 className="size-4 animate-spin" /> : null}
+                                  {t(busy ? "Submitting…" : "Send updated offer")}
+                                </Button>
+                              </div>
+                            </form>
                           )}
                         </div>
                       </div>

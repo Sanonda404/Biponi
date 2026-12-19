@@ -204,5 +204,10 @@
   ["Can provide", "সরবরাহ করতে পারবেন"],
   ["Accepted", "গৃহীত হয়েছে"],
   ["selected offers", "নির্বাচিত অফার"],
-  ["Buy Posts","কেনার পোস্ট"]
+  ["Buy Posts","কেনার পোস্ট"],
+  ["Update & resubmit", "আপডেট ও পুনরায় জমা দিন"],
+  ["Resubmit as-is", "অপরিবর্তিত অবস্থায় পুনরায় জমা দিন"],
+  ["Send updated offer", "আপডেট করা প্রস্তাব পাঠান"],
+  ["Updated offer resubmitted.", "আপডেট করা প্রস্তাব পুনরায় জমা দেওয়া হয়েছে।"],
+  ["Could not resubmit updated offer.", "আপডেট করা প্রস্তাব পুনরায় জমা দেওয়া যায়নি।"]
 ]
