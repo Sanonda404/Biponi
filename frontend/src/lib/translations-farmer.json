@@ -82,5 +82,14 @@
   ["Could not load orders", "অর্ডারসমূহ লোড করা যায়নি"],
   ["No orders placed on this listing yet.", "এই পোস্টে এখনও কোনো অর্ডার আসেনি।"],
   ["Could not load samples", "নমুনার অনুরোধ লোড করা যায়নি"],
-  ["No sample requests on this listing yet.", "এই পোস্টে এখনও কোনো নমুনার অনুরোধ আসেনি।"]
+  ["No sample requests on this listing yet.", "এই পোস্টে এখনও কোনো নমুনার অনুরোধ আসেনি।"],
+  ["Price / kg", "দর / কেজি"],
+  ["Quantity", "পরিমাণ"],
+  ["No offers recorded yet.", "এখনও কোনো প্রস্তাব দেওয়া হয়নি।"],
+  ["You", "আপনি"],
+  ["Latest", "সর্বশেষ"],
+  ["Delivery", "ডেলিভারি"],
+  ["Terms", "শর্তাবলি"],
+  ["Latest offer", "সর্বশেষ প্রস্তাব"],
+  ["Right = You · Left = Opposite party", "ডান = আপনি · বাম = অপর পক্ষ"]
 ]
