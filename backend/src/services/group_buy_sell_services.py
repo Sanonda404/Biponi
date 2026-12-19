@@ -317,7 +317,8 @@ def _commit_or_conflict(db: Session, work, duplicate: str):
     try:
         with write_transaction(db):
             result = work()
-    except IntegrityError:
+    except IntegrityError as e:
+        print("DB IntegrityError:", repr(e.orig))
         raise conflict(duplicate) from None
     return result
 
@@ -375,7 +376,7 @@ def create_group_buy(payload: GroupBuyCreate, user: User, db: Session) -> GroupB
             creator_id=user.user_id,
             order_id=None,
             max_qty=payload.max_qty,
-            cur_qty=ZERO,
+            cur_qty=payload.initial_qty_kg,
             max_price=payload.max_price,
             pickup_mode=payload.pickup_mode.value,
             pickup_location=_blank_to_none(payload.pickup_location),
@@ -383,9 +384,6 @@ def create_group_buy(payload: GroupBuyCreate, user: User, db: Session) -> GroupB
         )
         db.add(row)
         db.flush()
-        # The creator is the first joined member, with their own quantity and maximum price.
-        db.add(GroupBuyMember(group_id=row.group_id, buyer_id=user.user_id, qty_kg=payload.initial_qty_kg,
-                              offered_max_price=payload.max_price, status=JOINED))
         _recount(db, BUY, row)
         db.flush()
         db.refresh(row)

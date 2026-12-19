@@ -254,7 +254,7 @@ export function GroupDealsPage() {
 
   return (
     <TradePageFrame
-      title={isFarmer ? "Group Sell Pools" : "Group Buy Pools"}
+      title={isFarmer ? "Group Sell Pool" : "Group Buy Pool"}
       description={
         isFarmer
           ? "Sell together with farmers near you: pool your harvest to reach bigger buyers."
