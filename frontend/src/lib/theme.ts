@@ -8,6 +8,8 @@ export type ThemeChoice = "light" | "dark" | "system";
 export type ResolvedTheme = "light" | "dark";
 
 export const THEME_STORAGE_KEY = "biponi-theme";
+/** The public market page once kept its own choice under this key: read it if nothing newer is saved. */
+export const LEGACY_THEME_STORAGE_KEY = "biponi:theme";
 export const THEME_CHOICES: readonly { value: ThemeChoice; label: string }[] = [
   { value: "light", label: "Light" },
   { value: "dark", label: "Dark" },
@@ -26,7 +28,7 @@ export function resolveTheme(choice: ThemeChoice, systemPrefersDark: boolean): R
 /** Storage can be missing (tests) or blocked (private mode): never throw. */
 export function readThemeChoice(storage: Pick<Storage, "getItem"> | null | undefined): ThemeChoice {
   try {
-    return parseThemeChoice(storage?.getItem(THEME_STORAGE_KEY));
+    return parseThemeChoice(storage?.getItem(THEME_STORAGE_KEY) ?? storage?.getItem(LEGACY_THEME_STORAGE_KEY));
   } catch {
     return "system";
   }

@@ -38,11 +38,11 @@ import type {
 import type { ListingCard } from "../lib/marketplace-types";
 import type { BuyRequestItem } from "../types/buyRequests";
 import { cn } from "../lib/utils";
+import { useTheme } from "../hooks/use-theme";
+import type { ThemeChoice } from "../lib/theme";
 
-type ThemeMode = "system" | "light" | "dark";
-
-const THEME_STORAGE_KEY = "biponi:theme";
-const THEME_CYCLE: ThemeMode[] = ["system", "light", "dark"];
+// The page's theme button cycles the app-wide choice (ThemeProvider, src/lib/theme.ts).
+const THEME_CYCLE: ThemeChoice[] = ["system", "light", "dark"];
 
 const QUICK_CATEGORIES = [
   { key: "all", en: "All Crops", bn: "সব ফসল", query: "" },
@@ -55,27 +55,6 @@ const QUICK_CATEGORIES = [
 
 function parseTab(raw: string | null): PublicHubTab {
   return raw === "buy-requests" ? "buy-requests" : "marketplace";
-}
-
-function readStoredTheme(): ThemeMode {
-  try {
-    const raw = localStorage.getItem(THEME_STORAGE_KEY);
-    if (raw === "light" || raw === "dark" || raw === "system") return raw;
-  } catch {
-    /* ignore */
-  }
-  return "system";
-}
-
-function applyThemeMode(mode: ThemeMode): void {
-  const root = document.documentElement;
-  const prefersDark =
-    typeof window !== "undefined" &&
-    window.matchMedia("(prefers-color-scheme: dark)").matches;
-  const isDark = mode === "dark" || (mode === "system" && prefersDark);
-
-  root.classList.toggle("dark", isDark);
-  root.style.colorScheme = isDark ? "dark" : "light";
 }
 
 function resolveListingPhoto(item: ListingCard): string | null {
@@ -106,26 +85,10 @@ export function GuestMarketHub() {
     tRef.current = t;
   }, [t]);
 
-  const [theme, setTheme] = useState<ThemeMode>(() => readStoredTheme());
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(THEME_STORAGE_KEY, theme);
-    } catch {
-      /* ignore */
-    }
-    applyThemeMode(theme);
-
-    if (theme !== "system") return;
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    const onChange = () => applyThemeMode("system");
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, [theme]);
-
+  const { choice: theme, setChoice: setTheme } = useTheme();
   const cycleTheme = useCallback(() => {
-    setTheme((prev) => THEME_CYCLE[(THEME_CYCLE.indexOf(prev) + 1) % THEME_CYCLE.length]);
-  }, []);
+    setTheme(THEME_CYCLE[(THEME_CYCLE.indexOf(theme) + 1) % THEME_CYCLE.length]);
+  }, [theme, setTheme]);
 
   const tab = parseTab(params.get("tab"));
   const divisionId = params.get("division") || null;

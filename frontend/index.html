@@ -28,7 +28,7 @@
       // Milestone 6: apply the saved colour theme before the first paint (see src/lib/theme.ts).
       (function () {
         try {
-          var choice = localStorage.getItem("biponi-theme");
+          var choice = localStorage.getItem("biponi-theme") || localStorage.getItem("biponi:theme");
           var dark = choice === "dark" || (choice !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
           document.documentElement.classList.toggle("dark", dark);
           document.documentElement.style.colorScheme = dark ? "dark" : "light";
