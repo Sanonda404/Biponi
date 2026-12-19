@@ -297,7 +297,7 @@ export function BuyerDashboard() {
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <h2 id="results" className="font-display text-xl font-semibold sm:text-2xl">
-                {t(filtered ? "Search results" : "Available crops")}
+                {t(filtered ? "Search results" : "Available products")}
               </h2>
               {data && (
                 <p className="text-xs text-muted-foreground">

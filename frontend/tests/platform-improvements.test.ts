@@ -251,18 +251,26 @@ test("chat: the toast names the newest unread conversation and is skipped when i
   assert.equal(chat.initials(""), "?");
 });
 
-test("chat: one shared poll in the shell, reused ChatPanel, clear of the assistant and the tab bar", () => {
+test("chat: opened from the menu (no floating button), one shared poll, reused ChatPanel", () => {
   const shell = read("../src/components/shell/AppShell.tsx");
   assert.equal((shell.match(/tradeApi\.summary\(/g) ?? []).length, 1, "the shell polls the summary once");
-  assert.match(shell, /<FloatingChat\s+mode="trade"/);
-  assert.match(shell, /<FloatingChat\s+mode="help"/);
+  assert.match(shell, /<FloatingChat\s+mode="trade"[\s\S]*?open=\{chatOpen\}/);
+  assert.match(shell, /<FloatingChat\s+mode="help"[\s\S]*?open=\{chatOpen\}/);
+  // the sidebar, the phone/tablet menu sheet and the top bar each open the same panel
+  assert.match(shell, /\{chat && <ChatNavButton chat=\{chat\} collapsed=\{collapsed\} \/>\}/);
+  assert.match(shell, /\{chat && <ChatNavButton chat=\{chat\} onNavigate=/);
+  assert.match(shell, /\{chat && <TopBarChatButton chat=\{chat\} \/>\}/);
+  assert.match(shell, /title=\{collapsed \? tip : undefined\}/, "collapsed: a tooltip with the unread count");
   const widget = read("../src/components/chat/FloatingChat.tsx");
   assert.match(widget, /<ChatPanel/);
+  assert.doesNotMatch(widget, /chat-launcher/, "no floating launcher button");
+  assert.match(widget, /fixed inset-0 z-50/, "full screen on phones");
+  assert.match(widget, /sm:right-0 sm:top-14/, "a right-hand panel under the top bar from tablets up");
   assert.doesNotMatch(widget, /pollMs/, "the chat adds no timer of its own");
   assert.doesNotMatch(widget, /WebSocket/);
   const css = read("../src/styles.css");
-  assert.match(css, /body:has\(\.assistant-launcher\) \.chat-launcher/);
-  assert.match(css, /body:has\(\.app-bottom-nav\) \.chat-window/);
+  assert.doesNotMatch(css, /\.chat-launcher/);
+  assert.match(css, /body:has\(\.chat-window\) \.assistant-launcher \{ display: none; \}/);
 });
 
 // ---------------------------------------------------------------------------
@@ -302,25 +310,33 @@ test("My Posts: every status chip in one scrolling row, with counts", () => {
 // ---------------------------------------------------------------------------
 // Part 8: partner (BRAC) links
 // ---------------------------------------------------------------------------
-test("partner links: only configured https addresses, opened safely in a new tab", () => {
+test("partner links: checked official BRAC pages, opened safely in a new tab", () => {
   assert.equal(external.safeExternalUrl("https://example.org/loans"), "https://example.org/loans");
   for (const bad of ["", "   ", "http://example.org", "javascript:alert(1)", "data:text/html,x", "/loans", "https://user:pw@example.org", "not a url"]) {
     assert.equal(external.safeExternalUrl(bad), null, bad);
   }
+  // Part 8: the four BRAC services (plus the seasonal-loan article), each on a page that was
+  // opened and checked; every address is https on brac.net, never an invented deep link.
   const farmer = external.serviceLinks("farmer", {});
-  assert.deepEqual(farmer.map((l) => l.service.title), ["Agricultural Loan", "Savings", "Buy Seeds & Fertilizers"]);
-  assert.ok(farmer.every((l) => l.url === null), "nothing is invented when unset");
-  assert.deepEqual(external.serviceLinks("buyer", {}).map((l) => l.service.title), ["Business Insurance"]);
+  assert.deepEqual(farmer.map((l) => l.service.title), ["BRAC Microfinance", "Agricultural loans", "BRAC Savings", "BRAC Insurance", "BRAC Seeds & Agro"]);
+  for (const { url } of farmer) assert.match(url, /^https:\/\/www\.brac\.net\//, url);
+  // Buyers' Savings & Finance: microfinance and savings (no farm loans, insurance or seeds).
+  assert.deepEqual(external.serviceLinks("buyer", {}).map((l) => l.service.title), ["BRAC Microfinance", "BRAC Savings"]);
+  assert.deepEqual(external.sectionLinks("supplies", "farmer", {}).map((l) => l.service.id), ["brac-seeds"]);
 
+  // A valid build setting replaces a link; an invalid one falls back to the checked page.
   const env = { VITE_BRAC_MICROFINANCE_URL: "https://example.org/loan", VITE_BRAC_SAVINGS_URL: "http://insecure.example" };
-  const html = render(h(ExternalServicesCard, { audience: "farmer", env }));
-  assert.equal((html.match(/<a /g) ?? []).length, 1, "only the valid https address is a link");
-  assert.match(html, /href="https:\/\/example\.org\/loan"/);
-  assert.match(html, /target="_blank"/);
-  assert.match(html, /rel="noopener noreferrer"/);
-  assert.equal((html.match(/aria-disabled="true"/g) ?? []).length, 2);
-  assert.match(text(html), /Coming soon/);
-  assert.doesNotMatch(read("../src/lib/external-services.ts"), /https:\/\/[a-z]/i, "no partner address is hard-coded");
+  const links = external.serviceLinks("farmer", env);
+  assert.equal(links[0].url, "https://example.org/loan");
+  assert.equal(links[2].url, "https://www.brac.net/program/microfinance/");
+
+  const html = render(h(ExternalServicesCard, { audience: "farmer", env: {} }));
+  assert.equal((html.match(/target="_blank"/g) ?? []).length, 3, "the dashboard shows three partner cards");
+  assert.equal((html.match(/rel="noopener noreferrer"/g) ?? []).length, 3);
+  assert.match(html, /referrerPolicy="no-referrer"|referrerpolicy="no-referrer"/i);
+  assert.match(html, /href="\/supplies-finance"/, "and links to every partner service");
+  assert.match(text(html), /opens BRAC's website in a new tab|opens BRAC&#x27;s website in a new tab/);
+  assert.doesNotMatch(text(html), /Coming soon/);
 });
 
 // ---------------------------------------------------------------------------

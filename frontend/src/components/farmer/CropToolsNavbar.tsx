@@ -5,7 +5,7 @@ import { cn } from "../../lib/utils";
 export const CROP_TOOLS_ITEMS = [
   {
     to: "/crops",
-    label: "My Crops",
+    label: "What I Produce",
   },
   {
     to: "/crop-reco",
@@ -17,7 +17,7 @@ export const CROP_TOOLS_ITEMS = [
   },
   {
     to: "/crop-map",
-    label: "Crop Map",
+    label: "Market Map",
   },
 ] as const;
 

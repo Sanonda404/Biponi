@@ -52,6 +52,7 @@ import { AgentMessagesPage } from "./pages/agent/AgentMessagesPage";
 import { AgentReviewListingsPage } from "./pages/agent/AgentReviewListingPage";
 import { AgentActivityPage } from "./pages/agent/AgentActivityPage";
 import { FarmerHelpPage } from "./pages/FarmerHelpPage";
+import { AccountLanguageSync } from "./components/guard/AccountLanguageSync";
 import { OfflineDemoPage } from "./pages/OfflineDemoPage";
 
 import { GuestMarketHub } from "./pages/GuestMarketHub";
@@ -130,6 +131,10 @@ const AdminFinancePage = lazy(() =>
 );
 
 // Milestone 6: the maps and charts load only when the page is opened.
+// Partner services (BRAC loans, savings, seeds): links to the partner's official pages.
+const SuppliesFinancePage = lazy(() =>
+  import("./pages/SuppliesFinancePage").then((m) => ({ default: m.SuppliesFinancePage })),
+);
 const AgriculturalIntelligencePage = lazy(() =>
   import("./pages/AgriculturalIntelligencePage").then((m) => ({
     default: m.AgriculturalIntelligencePage,
@@ -170,6 +175,8 @@ export default function App() {
   return (
     <ThemeProvider>
       <LanguageProvider>
+        {/* The signed-in account's saved language wins at every sign-in; header switches are saved to it. */}
+        <AccountLanguageSync />
         <ViewModeProvider>
           <ThemedToaster />
           <Routes>
@@ -360,6 +367,14 @@ export default function App() {
                 <Route
                   path="/help"
                   element={<FarmerHelpPage></FarmerHelpPage>}
+                />
+                <Route
+                  path="/supplies-finance"
+                  element={
+                    <Suspense fallback={<PageLoading />}>
+                      <SuppliesFinancePage />
+                    </Suspense>
+                  }
                 />
                 <Route
                   path="/crop-reco"

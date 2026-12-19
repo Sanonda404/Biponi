@@ -258,7 +258,7 @@ export function ListingsPage() {
               className="min-h-12 gap-2 rounded-xl px-5 text-base font-semibold"
             >
               <Plus className="size-5" aria-hidden />
-              {t("Post a new crop")}
+              {t("Create a new post")}
             </Button>
 
             <Button
@@ -332,7 +332,7 @@ export function ListingsPage() {
               className="min-h-12 gap-2 rounded-xl px-6 text-base font-semibold"
             >
               <Plus className="size-5" aria-hidden />
-              {t("Post a new crop")}
+              {t("Create a new post")}
             </Button>
           </div>
         ) : (
