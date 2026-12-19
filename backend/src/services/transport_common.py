@@ -22,8 +22,9 @@ from decimal import Decimal
 from typing import Any, Iterable
 from uuid import UUID
 
-from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, aliased
+from geoalchemy2 import Geometry
+from sqlalchemy import cast, func, select, or_
 
 from src.models.models import (
     Crop,
@@ -141,6 +142,31 @@ def check_schedule(db: Session, *days: date | None) -> None:
         if day is not None and not today <= day <= today + timedelta(days=MAX_SCHEDULE_DAYS):
             raise invalid(E_SCHEDULE)
 
+def _delivery_union_ids(db: Session, order_ids: list[UUID]) -> dict[UUID, int]:
+    """Find the union containing each order's delivery_location, or the nearest union."""
+    if not order_ids:
+        return {}
+    found: dict[UUID, int] = {}
+    for order_id, loc in db.execute(
+        select(Order.order_id, Order.delivery_location)
+        .where(Order.order_id.in_(order_ids), Order.delivery_location.is_not(None))
+    ).all():
+        pt = cast(loc, Geometry("POINT", 4326))
+        union_id = db.scalar(
+            select(UnionModel.union_id)
+            .where(UnionModel.geom.is_not(None), func.ST_Covers(UnionModel.geom, pt))
+            .limit(1)
+        )
+        if union_id is None:
+            union_id = db.scalar(
+                select(UnionModel.union_id)
+                .where(UnionModel.geom.is_not(None))
+                .order_by(UnionModel.geom.op("<->")(pt))
+                .limit(1)
+            )
+        if union_id is not None:
+            found[order_id] = union_id
+    return found
 
 def haversine_km(a: LatLng, b: LatLng) -> float:
     """Great-circle distance in km (a straight line, not a road distance)."""
@@ -472,7 +498,14 @@ def _summaries(db: Session, me: UUID, role: str, rows: list[Any]) -> list[Transp
         ).scalars():
             mine.setdefault(offer.job_id, offer)
     people = parties(db, [u for row in rows for u in (row.buyer_id, row.farmer_id)])
-    places = union_locations(db, [u for row in rows for u in (row.pickup_union_id, row.buyer_union_id)])
+    dest_unions = _delivery_union_ids(db, [row.order_id for row in rows])
+    dest_union_by_job = {
+        row.job_id: dest_unions.get(row.order_id, row.buyer_union_id) for row in rows
+    }
+    places = union_locations(
+        db,
+        [row.pickup_union_id for row in rows] + list(dest_union_by_job.values()),
+    )
     drivers = driver_states(db, [row.driver_id for row in rows])
 
     views = []
@@ -505,7 +538,7 @@ def _summaries(db: Session, me: UUID, role: str, rows: list[Any]) -> list[Transp
                 farmer=people[row.farmer_id],
             ),
             pickup_area=places.get(row.pickup_union_id),
-            destination_area=places.get(row.buyer_union_id),
+            destination_area=places.get(dest_union_by_job[row.job_id]),
             pickup_date=row.pickup_date,
             expected_delivery_date=row.expected_delivery_date,
             required_vehicle_type=value(row.required_vehicle_type),
@@ -614,7 +647,8 @@ def _map(db: Session, row: Any, relation: str, progress: list[ProgressOut]) -> D
         .select_from(TransportJobOrder).join(Order, Order.order_id == TransportJobOrder.order_id)
         .where(TransportJobOrder.job_id == row.job_id, TransportJobOrder.order_id == row.order_id)
     ).one()
-    areas = union_points(db, [row.pickup_union_id, row.buyer_union_id])
+    dest_union_id = _delivery_union_ids(db, [row.order_id]).get(row.order_id, row.buyer_union_id)
+    areas = union_points(db, [row.pickup_union_id, dest_union_id])
 
     def place(stored: Any, union_id: int | None) -> MapPoint | None:
         point = _point(stored) if full else None
@@ -624,7 +658,7 @@ def _map(db: Session, row: Any, relation: str, progress: list[ProgressOut]) -> D
         return MapPoint(lat=area.lat, lng=area.lng, precision="area") if area else None
 
     pickup = place(exact.pickup_location, row.pickup_union_id)
-    destination = place(exact.delivery_location, row.buyer_union_id)
+    destination = place(exact.delivery_location, dest_union_id)
     driver = None
     if full and row.driver_id is not None and value(row.status) in (s.value for s in ASSIGNED_JOB):
         state = driver_state(db, row.driver_id)
