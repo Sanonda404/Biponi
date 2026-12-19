@@ -1,6 +1,6 @@
 // /payments — the buyer's payments across all orders (bKash and cash on delivery), newest first.
 import { Link, useSearchParams } from "react-router-dom";
-import { Receipt } from "lucide-react";
+import { HandCoins, Receipt } from "lucide-react";
 import { useLanguage } from "../components/language-context";
 import { TradePageFrame } from "../components/trade/TradePageFrame";
 import { EmptyState, ErrorState, SkeletonRows } from "../components/kit/States";
@@ -74,7 +74,20 @@ export function PaymentsPage() {
   }
 
   return (
-    <TradePageFrame title="My payments" description="Every payment you made on Biponi, with its bKash transaction ID.">
+    <TradePageFrame
+      title="My payments"
+      description="Every payment you made on Biponi, with its bKash transaction ID."
+      actions={
+        // Baki (credit under agreed payment terms) belongs with the buyer's money, under Wallet.
+        <Link
+          to="/baki"
+          className="inline-flex min-h-10 items-center gap-2 rounded-xl border bg-card px-3 text-sm font-semibold hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <HandCoins className="size-4" aria-hidden />
+          {t("Baki")}
+        </Link>
+      }
+    >
       {content}
     </TradePageFrame>
   );

@@ -7,7 +7,7 @@
 import { BadgeCheck, RefreshCw } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useLanguage } from "../components/language-context";
-import { AdminFrame, AttentionList, MetricStrip } from "../components/admin/AdminKit";
+import { AdminFrame, AttentionList, MetricStrip, ToneDot } from "../components/admin/AdminKit";
 import { ErrorState, SkeletonCards } from "../components/kit/States";
 import { Button } from "../components/ui/button";
 import { useLiveResource } from "../hooks/use-live-resource";
@@ -140,7 +140,7 @@ export function AdminDashboardPage() {
       }
     >
       <section className="space-y-3" aria-labelledby="needs-attention">
-        <h2 id="needs-attention" className="font-display text-lg font-semibold">{t("Needs your attention")}</h2>
+        <h2 id="needs-attention" className="flex items-center gap-2 font-display text-lg font-semibold"><ToneDot tone="red" />{t("Needs your attention")}</h2>
         <AttentionList
           items={attentionItems(d)}
           emptyTitle="All clear"
@@ -149,6 +149,7 @@ export function AdminDashboardPage() {
       </section>
 
       <MetricStrip
+        tone="amber"
         title="Marketplace"
         metrics={[
           { label: "Live listings", value: n(d.listings_active), to: "/admin/listings?tab=active",
@@ -163,6 +164,7 @@ export function AdminDashboardPage() {
       />
 
       <MetricStrip
+        tone="blue"
         title="People"
         metrics={[
           { label: "All accounts", value: n(d.users_total), to: "/admin/users",
@@ -178,6 +180,7 @@ export function AdminDashboardPage() {
       />
 
       <MetricStrip
+        tone="teal"
         title="Money"
         metrics={[
           { label: "Payments received", value: taka(d.payments_settled_amount), to: "/admin/finance?tab=payments",
@@ -196,7 +199,7 @@ export function AdminDashboardPage() {
 
       <section className="space-y-3" aria-labelledby="trends">
         <div className="flex items-baseline justify-between gap-2">
-          <h2 id="trends" className="font-display text-lg font-semibold">{t("Last 30 days")}</h2>
+          <h2 id="trends" className="flex items-center gap-2 font-display text-lg font-semibold"><ToneDot tone="purple" />{t("Last 30 days")}</h2>
           <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <BadgeCheck className="size-3.5" aria-hidden />
             {n(d.agent_reviews_30d ?? 0)} {t("listings reviewed by agents")}

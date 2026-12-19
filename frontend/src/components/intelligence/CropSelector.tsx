@@ -7,6 +7,7 @@ import { categoriesIn, filterCrops } from "../../lib/crops";
 import { categoryLabel, cropName } from "../../lib/marketplace-query";
 import type { CropCategory, CropSummary } from "../../lib/marketplace-types";
 import { cn } from "../../lib/utils";
+import { PRODUCT_GROUPS, productGroupOf, type ProductGroup } from "../../lib/product-groups";
 
 /**
  * Choose one crop from the database catalogue (GET /api/crops) or "All crops". Search
@@ -29,6 +30,7 @@ export function CropSelector({
   const id = useId();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<CropCategory | null>(null);
+  const [group, setGroup] = useState<ProductGroup | null>(null);
 
   if (error) {
     return (
@@ -51,7 +53,8 @@ export function CropSelector({
     );
   }
 
-  const shown = filterCrops(crops, query, category);
+  const inGroup = group ? crops.filter((crop) => productGroupOf(crop) === group) : crops;
+  const shown = filterCrops(inGroup, query, group === null || group === "crops" ? category : null);
   const other = (crop: CropSummary) => (language === "bn" ? crop.name_en : crop.name_bn);
   const option = (selected: boolean) =>
     cn(
@@ -76,8 +79,30 @@ export function CropSelector({
           className="h-9 w-full rounded-md border bg-background pl-9 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
       </div>
+      {/* Product type first (All / Crops / Fish / Meat / Eggs), then crop categories for crops. */}
+      <div role="group" aria-label={t("Product type")} className="flex flex-wrap gap-1.5">
+        {[{ value: null as ProductGroup | null, label: "All Products" }, ...PRODUCT_GROUPS].map((g) => (
+          <button
+            key={g.value ?? "all"}
+            type="button"
+            aria-pressed={g.value === group}
+            onClick={() => {
+              setGroup(g.value);
+              setCategory(null);
+              if (g.value !== null) onChange(null);
+            }}
+            className={cn(
+              "rounded-full border px-3 py-1 text-sm font-semibold transition-colors",
+              g.value === group ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:border-primary/60",
+            )}
+          >
+            {t(g.label)}
+          </button>
+        ))}
+      </div>
+      {(group === null || group === "crops") && (
       <div role="group" aria-label={t("Crop category")} className="flex flex-wrap gap-1.5">
-        {[{ value: null, label: "All categories" }, ...categoriesIn(crops)].map((c) => (
+        {[{ value: null, label: "All categories" }, ...categoriesIn(inGroup)].map((c) => (
           <button
             key={c.value ?? "all"}
             type="button"
@@ -92,13 +117,19 @@ export function CropSelector({
           </button>
         ))}
       </div>
+      )}
+      {group !== null && group !== "crops" && inGroup.length === 0 && (
+        <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
+          {t("No products of this type are in the catalogue yet. An administrator adds catalogue items.")}
+        </p>
+      )}
       <ul role="listbox" aria-label={t("Crop")} className="max-h-64 divide-y overflow-y-auto rounded-md border bg-card">
-        {!query && category === null && (
+        {!query && category === null && group === null && (
           <li role="option" aria-selected={value === null}>
             <button type="button" className={option(value === null)} onClick={() => onChange(null)}>
               <span className="flex items-center gap-2">
                 <Wheat className="size-4 text-primary" />
-                {t("All crops")}
+                {t("All Products")}
               </span>
               {value === null && <Check className="size-4 text-primary" />}
             </button>

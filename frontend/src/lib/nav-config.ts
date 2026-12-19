@@ -16,10 +16,10 @@ import {
   ScrollText,
   ShieldCheck,
   ShoppingBasket,
-  Sprout,
   Truck,
   Users,
   Wallet,
+  PiggyBank,
   type LucideIcon,
 } from "lucide-react";
 
@@ -45,6 +45,8 @@ export interface NavItem {
   attention?: readonly AttentionKey[];
   /** Sub-options rendered in the top bar when this section is active. */
   subItems?: SubNavItem[];
+  /** The full sidebar lists subItems under this entry (open/close in place). */
+  expandable?: boolean;
 }
 
 /**
@@ -72,6 +74,8 @@ export function agentAttention(overview: {
 
 export interface NavGroup {
   label: string;
+  /** Optional colour marker for the group label (admin area colours). */
+  dot?: string;
   items: NavItem[];
 }
 
@@ -88,35 +92,38 @@ export interface RoleNav {
 }
 
 const NAV: Record<NavRole, RoleNav> = {
+  // One left menu: money, Baki and BRAC partner services are one entry ("Finance & Agricultural
+  // Supplies"); Help is in the top bar and reviews in the profile menu, not the sidebar.
+  // "Create a Post" is the menu's main button (action).
   farmer: {
     role: "farmer",
     menuLabel: "Farmer menu",
     groups: [
       {
-        label: "My Farm",
+        label: "Main",
         items: [
           {
             id: "home",
             to: "/",
-            label: "Home",
+            label: "Overview",
             short: "Home",
             icon: LayoutDashboard,
+            // The top bar on every Home page: only these three.
             subItems: [
               { to: "/", label: "Overview" },
-              { to: "/wallet", label: "Wallet" },
-              { to: "/baki", label: "Baki" },
-              { to: "/offline-demo", label: "অফলাইন ডেমো" },
-              { to: "/help", label: "Help"}
+              { to: "/offline-demo", label: "Offline Demo" },
+              { to: "/help", label: "Help" },
             ],
           },
           {
             id: "sell",
             to: "/listings",
-            label: "Sell Crops",
-            short: "Sell",
+            label: "My Products",
+            short: "Products",
             icon: Package,
             subItems: [
-              { to: "/listings", label: "My Posts" },
+              { to: "/listings", label: "My Products" },
+              { to: "/crops", label: "What I Produce" },
               { to: "/buy-demands/eligible", label: "Buy Posts", matchPrefixes: ["/buy-demands"] },
               { to: "/group-deals", label: "Group Selling" },
             ],
@@ -131,30 +138,48 @@ const NAV: Record<NavRole, RoleNav> = {
             subItems: [
               { to: "/negotiations", label: "Offers & Chats" },
               { to: "/orders", label: "Orders" },
-              { to: "/deliveries", label: "Deliveries" },
               { to: "/samples", label: "Samples" },
             ],
           },
+          { id: "deliveries", to: "/deliveries", label: "Deliveries", short: "Deliveries", icon: Truck },
           {
-            id: "crops",
-            to: "/crops",
-            label: "My Crops & Market",
-            short: "Crops",
-            icon: Sprout,
+            id: "market",
+            to: "/agricultural-intelligence",
+            label: "Product Market",
+            short: "Market",
+            icon: MapPinned,
             subItems: [
-              { to: "/crops", label: "My Crops" },
-              // A "Marketplace" sub-tab linked to /marketplace, which has no route (farmers got "Page not
-              // found"); "/" is the farmer's dashboard. Add it back once there is a farmer market page.
+              { to: "/agricultural-intelligence", label: "Market Map", matchPrefixes: ["/crop-map"] },
+              // Crop-specific advice keeps its crop wording: it does not cover fish, meat or eggs.
               { to: "/crop-reco", label: "Best Crops" },
               { to: "/price-advisor", label: "Future Prices" },
-              { to: "/crop-map", label: "Crop Map", matchPrefixes: ["/agricultural-intelligence"] },
+            ],
+          },
+        ],
+      },
+      {
+        label: "Account",
+        items: [
+          {
+            id: "finance",
+            to: "/wallet",
+            label: "Finance & Agricultural Supplies",
+            short: "Finance",
+            icon: Wallet,
+            // One sidebar entry. Its pages show as tabs in the top bar: the wallet (balance and
+            // transactions), Baki (credit) and the BRAC partner page (loans, savings, supplies).
+            subItems: [
+              { to: "/wallet", label: "Wallet" },
+              { to: "/baki", label: "Baki" },
+              { to: "/supplies-finance", label: "BRAC Loans & Supplies" },
             ],
           },
         ],
       },
     ],
-    bottom: ["home", "sell", "orders", "crops"],
-    action: { id: "new-listing", label: "Post a crop" },
+    // Help is in the top bar only (Overview's tabs, and a Help button on every other page).
+    bottom: ["home", "sell", "orders", "finance"],
+    action: { id: "new-listing", label: "Create a Post" },
   },
 
   buyer: {
@@ -167,7 +192,7 @@ const NAV: Record<NavRole, RoleNav> = {
           {
             id: "buy",
             to: "/",
-            label: "Buy Crops",
+            label: "Buy Products",
             short: "Buy",
             icon: ShoppingBasket,
             subItems: [
@@ -197,19 +222,32 @@ const NAV: Record<NavRole, RoleNav> = {
             subItems: [
               { to: "/orders", label: "My Orders" },
               { to: "/deliveries", label: "Deliveries" },
-              { to: "/payments", label: "Payments" },
-              { to: "/baki", label: "Baki" },
             ],
           },
           {
             id: "insights",
             to: "/agricultural-intelligence",
-            label: "Prices & Badge",
-            short: "Prices",
+            label: "Market & Reputation",
+            short: "Market",
             icon: MapPinned,
             subItems: [
-              { to: "/agricultural-intelligence", label: "Crop Prices & Map", matchPrefixes: ["/price-advisor", "/crop-map"] },
-              { to: "/reputation", label: "My Badge" },
+              { to: "/agricultural-intelligence", label: "Market Intelligence", matchPrefixes: ["/price-advisor", "/crop-map"] },
+              { to: "/reputation", label: "Review & Reputation" },
+            ],
+          },
+          {
+            id: "finance",
+            to: "/payments",
+            label: "Savings & Financing",
+            short: "Finance",
+            icon: PiggyBank,
+            // Opens in place in the sidebar, with two pages. Wallet: buyers have no Biponi wallet
+            // balance (that is for farmers and drivers), so it is their payments, with Baki (credit)
+            // one click away. Financial Services: partner providers, BRAC among them.
+            expandable: true,
+            subItems: [
+              { to: "/payments", label: "Wallet", matchPrefixes: ["/baki"] },
+              { to: "/supplies-finance", label: "Financial Services" },
             ],
           },
         ],
@@ -253,12 +291,12 @@ const NAV: Record<NavRole, RoleNav> = {
           {
             id: "earnings",
             to: "/wallet",
-            label: "Earnings & Badge",
+            label: "Earnings & Reputation",
             short: "Earnings",
             icon: Wallet,
             subItems: [
-              { to: "/wallet", label: "Wallet" },
-              { to: "/reputation", label: "My Badge" },
+              { to: "/wallet", label: "My Wallet" },
+              { to: "/reputation", label: "Review & Reputation" },
             ],
           },
         ],
@@ -282,6 +320,7 @@ const NAV: Record<NavRole, RoleNav> = {
       },
       {
         label: "People and access",
+        dot: "bg-sky-500",
         items: [
           { id: "users", to: "/admin/users", label: "Users", short: "Users", icon: Users },
           { id: "drivers", to: "/admin/drivers", label: "Drivers", short: "Drivers", icon: Truck, attention: ["drivers_pending"] },
@@ -290,6 +329,7 @@ const NAV: Record<NavRole, RoleNav> = {
       },
       {
         label: "Marketplace",
+        dot: "bg-amber-500",
         items: [
           // Migration 011: new listings from districts without an agent wait for an admin.
           { id: "listings", to: "/admin/listings", label: "Listing review", short: "Listings", icon: ClipboardCheck,
@@ -300,6 +340,7 @@ const NAV: Record<NavRole, RoleNav> = {
       },
       {
         label: "Finance",
+        dot: "bg-teal-500",
         items: [
           { id: "finance", to: "/admin/finance", label: "Payments and payouts", short: "Finance", icon: Landmark,
             attention: ["withdrawals_pending", "refunds_pending"] },
@@ -308,6 +349,7 @@ const NAV: Record<NavRole, RoleNav> = {
       },
       {
         label: "Trust and safety",
+        dot: "bg-rose-500",
         items: [
           { id: "disputes", to: "/admin/disputes", label: "Disputes", short: "Disputes", icon: Gavel, attention: ["disputes_open"] },
           { id: "reviews", to: "/admin/reviews", label: "Review moderation", short: "Reviews", icon: ShieldCheck,
@@ -316,6 +358,7 @@ const NAV: Record<NavRole, RoleNav> = {
       },
       {
         label: "System",
+        dot: "bg-slate-400",
         items: [{ id: "audit", to: "/admin/audit", label: "Audit trail", short: "Audit", icon: ScrollText }],
       },
     ],
@@ -358,6 +401,15 @@ export function bottomItems(nav: RoleNav): NavItem[] {
   return nav.bottom
     .map((id) => items.find((item) => item.id === id))
     .filter((item): item is NavItem => !!item);
+}
+
+/**
+ * True when the phone's bottom bar cannot hold every section (or the role has none), so the top
+ * bar shows a menu button that opens the full menu: no section is ever out of reach on a phone.
+ */
+export function needsMenuSheet(nav: RoleNav): boolean {
+  const bottom = new Set(nav.bottom);
+  return allItems(nav).some((item) => !bottom.has(item.id));
 }
 
 function splitTarget(to: string): { path: string; query: URLSearchParams } {

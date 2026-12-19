@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { BadgeCheck, Loader2, LogOut, UserPlus } from "lucide-react";
+import { BadgeCheck, Building2, Loader2, LogOut, UserPlus } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { useLanguage } from "../components/language-context";
 import { AuthFrame } from "../components/shell/AuthFrame";
@@ -15,8 +15,9 @@ import {
   type RegisterRequest,
   type VehicleType,
 } from "../lib/api";
-import { MARKET_ROLES, capacityError } from "../lib/account";
+import { capacityError } from "../lib/account";
 import { formatBangladeshPhone } from "../lib/phone";
+import { farmerHelpApi } from "../api/farmerHelpApi";
 import { RegistrationLocationFields } from "../components/registration/RegistrationLocationFields";
 import {
   EMPTY_HIERARCHY,
@@ -31,6 +32,25 @@ const ROLE_DESCRIPTIONS: Record<MarketRole, string> = {
   buyer: "Buy fresh produce straight from farms",
   driver: "Deliver harvests and earn fares",
 };
+
+// A registered farm is a farmer account (same listings, orders and district-agent
+// verification). Biponi's database has no farm columns, so the farm's details go to the
+// district agent as a help message right after sign-up; the agent checks them before verifying.
+type Choice = MarketRole | "farm";
+const CHOICES: readonly Choice[] = ["farmer", "farm", "buyer", "driver"];
+const FARM_CARD = {
+  label: "Farm",
+  description: "A registered agricultural business: poultry, dairy, fish, livestock or crops",
+};
+// Bangladeshi farms are registered with different offices, so the type is chosen, not assumed.
+const FARM_REGISTRATIONS = [
+  "DLS farm registration (poultry, dairy, livestock)",
+  "DoF registration (hatchery or fish farm)",
+  "Trade licence",
+  "Cooperative registration",
+  "Company registration (RJSC)",
+  "Other",
+] as const;
 
 const BUYER_TYPES: { value: BuyerType; label: string }[] = [
   { value: "retailer", label: "Retailer" },
@@ -62,6 +82,8 @@ export function RegisterPage() {
   const [preferredLanguage, setPreferredLanguage] =
     useState<PreferredLanguage>(language);
   const [role, setRole] = useState<MarketRole | null>(null);
+  const [isFarm, setIsFarm] = useState(false);
+  const [farm, setFarm] = useState({ name: "", registration: "", number: "", office: "", contact: "" });
 
   // Database ids only (see RegistrationLocationFields); the lists are kept to check them.
   const [location, setLocation] = useState<RegistrationLocation>(EMPTY_REGISTRATION_LOCATION);
@@ -160,10 +182,36 @@ export function RegisterPage() {
       setError(request);
       return;
     }
+    if (isFarm) {
+      if (farm.name.trim().length < 2) return setError("Enter the farm or business name.");
+      if (!farm.registration) return setError("Choose how the farm is registered.");
+      if (!farm.number.trim()) return setError("Enter the registration number.");
+    }
     setSubmitting(true);
     setError("");
     try {
-      applyAccount(await authApi.register(request));
+      const account = await authApi.register(request);
+      if (isFarm) {
+        // Not fatal: the farmer can send the details again from Help.
+        await farmerHelpApi
+          .sendMessage({
+            subject: `Farm registration: ${farm.name.trim()}`.slice(0, 200),
+            message_text: [
+              "New registered farm - please check these details before verifying the account.",
+              `Farm / business name: ${farm.name.trim()}`,
+              `Registration type: ${farm.registration}`,
+              `Registration number: ${farm.number.trim()}`,
+              farm.office.trim() && `Issuing office: ${farm.office.trim()}`,
+              farm.contact.trim() && `Farm contact: ${farm.contact.trim()}`,
+              `Representative: ${fullName.trim()} (${phone})`,
+            ]
+              .filter(Boolean)
+              .join("\n")
+              .slice(0, 4000),
+          })
+          .catch(() => undefined);
+      }
+      applyAccount(account);
     } catch (err) {
       if (
         err instanceof ApiError &&
@@ -207,11 +255,12 @@ export function RegisterPage() {
             <legend className="mb-2 text-sm font-semibold">
               {t("I am a")}
             </legend>
-            <div className="grid gap-3 sm:grid-cols-3">
-              {MARKET_ROLES.map((value) => {
-                const info = roleInfo[value];
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {CHOICES.map((value) => {
+                const farmCard = value === "farm";
+                const info = farmCard ? { ...FARM_CARD, icon: Building2 } : roleInfo[value];
                 const Icon = info.icon;
-                const active = role === value;
+                const active = farmCard ? role === "farmer" && isFarm : role === value && !(value === "farmer" && isFarm);
                 return (
                   <label
                     key={value}
@@ -227,7 +276,8 @@ export function RegisterPage() {
                       value={value}
                       checked={active}
                       onChange={() => {
-                        setRole(value);
+                        setRole(farmCard ? "farmer" : value);
+                        setIsFarm(farmCard);
                         setError("");
                       }}
                       className="sr-only"
@@ -239,7 +289,7 @@ export function RegisterPage() {
                     />
                     <span className="font-semibold">{t(info.label)}</span>
                     <span className="text-xs text-muted-foreground">
-                      {t(ROLE_DESCRIPTIONS[value])}
+                      {t(farmCard ? FARM_CARD.description : ROLE_DESCRIPTIONS[value])}
                     </span>
                   </label>
                 );
@@ -284,10 +334,73 @@ export function RegisterPage() {
             disabled={submitting}
           />
 
+          {role === "farmer" && isFarm && (
+            <fieldset className="grid gap-3 border-t pt-4 sm:grid-cols-2">
+              <legend className="text-sm font-semibold">{t("Registered farm")}</legend>
+              <p className="text-xs text-muted-foreground sm:col-span-2">
+                {t("Your district agent checks these details before your account is verified. Your full name above is the farm's representative.")}
+              </p>
+              <label className="block text-xs font-medium sm:col-span-2">
+                {t("Farm or business name")} *
+                <input
+                  required
+                  maxLength={150}
+                  value={farm.name}
+                  onChange={(e) => setFarm((f) => ({ ...f, name: e.target.value }))}
+                  className={`${field} mt-1`}
+                />
+              </label>
+              <label className="block text-xs font-medium">
+                {t("Registration type")} *
+                <select
+                  required
+                  value={farm.registration}
+                  onChange={(e) => setFarm((f) => ({ ...f, registration: e.target.value }))}
+                  className={`${field} mt-1`}
+                >
+                  <option value="">{t("Choose")}</option>
+                  {FARM_REGISTRATIONS.map((kind) => (
+                    <option key={kind} value={kind}>
+                      {t(kind)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block text-xs font-medium">
+                {t("Registration number")} *
+                <input
+                  required
+                  maxLength={80}
+                  value={farm.number}
+                  onChange={(e) => setFarm((f) => ({ ...f, number: e.target.value }))}
+                  className={`${field} mt-1`}
+                />
+              </label>
+              <label className="block text-xs font-medium">
+                {t("Issuing office (optional)")}
+                <input
+                  maxLength={150}
+                  value={farm.office}
+                  onChange={(e) => setFarm((f) => ({ ...f, office: e.target.value }))}
+                  className={`${field} mt-1`}
+                />
+              </label>
+              <label className="block text-xs font-medium">
+                {t("Farm phone or email (optional)")}
+                <input
+                  maxLength={120}
+                  value={farm.contact}
+                  onChange={(e) => setFarm((f) => ({ ...f, contact: e.target.value }))}
+                  className={`${field} mt-1`}
+                />
+              </label>
+            </fieldset>
+          )}
+
           {role === "farmer" && (
             <fieldset className="grid gap-3 border-t pt-4 sm:grid-cols-2">
               <legend className="text-sm font-semibold">
-                {t("Farm details")}
+                {t("Farming details (optional)")}
               </legend>
               <label className="block text-xs font-medium">
                 {t("Land size (decimal)")}

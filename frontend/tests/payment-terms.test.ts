@@ -100,7 +100,10 @@ test("overdue balances stand out, with no interest or penalty added", () => {
 
 test("the baki pages are in each menu", () => {
   const subs = (role: string) => nav.allItems(nav.navFor(role)!).flatMap((i) => [i.to, ...(i.subItems ?? []).map((s) => s.to)]);
-  assert.ok(subs("buyer").includes("/baki"));
+  // Buyers: Baki sits under "Savings & Financing" › Wallet (a button on the payments page), so the
+  // Wallet tab and its section stay lit on /baki.
+  assert.equal(nav.activeItemId(nav.navFor("buyer")!, "/baki", ""), "finance");
+  assert.match(readFileSync(new URL("../src/pages/PaymentsPage.tsx", import.meta.url), "utf8"), /to="\/baki"/);
   assert.ok(subs("farmer").includes("/baki"));
   assert.ok(subs("admin").includes("/admin/baki"));
   assert.ok(!subs("driver").includes("/baki"));
