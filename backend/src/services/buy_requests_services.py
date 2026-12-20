@@ -319,7 +319,7 @@ def list_public_buy_requests(
     stmt = select(BuyRequest)
     if crop_id is not None:
         stmt = stmt.where(BuyRequest.crop_id == crop_id)
-    stmt.where(BuyRequest.status == "open")
+    stmt=stmt.where(BuyRequest.status == "open")
 
     rows = db.scalars(stmt.order_by(BuyRequest.created_at.desc())).all()
     return [_serialize_request(db, r) for r in rows]
