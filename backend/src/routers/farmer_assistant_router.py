@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from src.core.security import require_roles
 from src.models.models import User as UserModel
 from src.schemas.enums import UserRole
+from src.services.embedding_match import match_choice
 
 
 FarmerOperation = Literal[
@@ -358,7 +359,8 @@ Farmer transcript:
 
     # Never trust the model's output: keep only known fields, and for
     # fields that were given a closed list of choices keep only listed values.
-    clean_updates: list[CollectUpdate] = []
+        clean_updates: list[CollectUpdate] = []
+    clean_ambiguous: list[CollectAmbiguity] = []
     for update in result.updates:
         field = fields_by_key.get(update.key)
         value = update.value.strip()
@@ -366,13 +368,27 @@ Farmer transcript:
             continue
         if field.kind == "choice" and field.choices:
             if value not in {c.value for c in field.choices}:
-                continue
+                # Not an exact choice: try to match by meaning.
+                status, matched, options = match_choice(
+                    value,
+                    [(c.value, c.names or [c.value]) for c in field.choices],
+                )
+                if status == "match" and matched:
+                    value = matched
+                elif status == "close":
+                    clean_ambiguous.append(
+                        CollectAmbiguity(key=update.key, options=options[:5])
+                    )
+                    continue
+                else:
+                    continue
         clean_updates.append(CollectUpdate(key=update.key, value=value))
 
-    clean_ambiguous = [
+    already = {x.key for x in clean_ambiguous}
+    clean_ambiguous += [
         CollectAmbiguity(key=a.key, options=a.options[:5])
         for a in result.ambiguous
-        if a.key in fields_by_key
+        if a.key in fields_by_key and a.key not in already
     ]
 
     return FarmerAssistantCollectOut(
