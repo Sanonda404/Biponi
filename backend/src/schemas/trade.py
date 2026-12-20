@@ -246,7 +246,7 @@ class ListingCreateIn(_ListingPlaceIn):
     def _listable_unit(cls, unit: SellingUnit) -> SellingUnit:
         # SellingUnit also names "maund" (a crop's usual unit), but listings.selling_unit
         # only allows kg and piece (migration 003): maund crops are listed in kg.
-        if unit not in (SellingUnit.KG, SellingUnit.PIECE):
+        if unit not in (SellingUnit.KG, SellingUnit.PIECE, SellingUnit.MAUND):
             raise ValueError("A listing is sold by the kg or by the piece.")
         return unit
 

@@ -299,7 +299,7 @@ class Listing(Base):
         CheckConstraint("available_qty_kg IS NULL OR available_qty_kg <= quantity_kg", name="ck_listings_available_le_quantity"),
         # migration 003 (it also adds ck_listings_piece_whole_numbers, PostgreSQL only)
         CheckConstraint("description IS NULL OR char_length(description) BETWEEN 1 AND 2000", name="ck_listings_description_length"),
-        CheckConstraint("selling_unit IN ('kg', 'piece')", name="ck_listings_selling_unit"),
+        CheckConstraint("selling_unit IN ('kg', 'piece', 'maund')", name="ck_listings_selling_unit"),
         # migration 011: the district agent's listing review
         CheckConstraint("reject_reason IS NULL OR char_length(reject_reason) BETWEEN 1 AND 1000",
                         name="ck_listings_reject_reason"),

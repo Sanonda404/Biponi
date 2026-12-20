@@ -129,6 +129,8 @@ E_ORDER_LINKED = "This order is already linked to another group."
 E_PRICE_LIMIT_OWNER = "Only the listing's farmer can set its minimum price."
 E_NO_LOCATION = "Set your upazila in your account first."
 E_NEAR_ROLE = "Group deals are for farmers and buyers."
+E_INVALID_UNIT = "Group deals are only for listings sold by kg, maund, or piece."
+ALLOWED_UNITS = "Only allowed units are maund, kg and piece"
 
 FINAL_STATUSES = {GroupStatus.FULFILLED.value, GroupStatus.CANCELLED.value}
 # The creator moves a group open <-> closed, and from either to fulfilled or cancelled.
@@ -252,10 +254,15 @@ def _listing(db: Session, listing_id: UUID) -> Listing:
 def _check_listing_open(db: Session, listing: Listing) -> None:
     status = _value(listing.status) or ListingStatus.ACTIVE.value
     expired = listing.expires_at is not None and listing.expires_at <= db_clock(db)
-    if (status != ListingStatus.ACTIVE.value and status != ListingStatus.PENDING_REVIEW.value) or expired or (listing.available_qty_kg or ZERO) <= 0:
+    if (
+        (status != ListingStatus.ACTIVE.value and status != ListingStatus.PENDING_REVIEW.value)
+        or expired
+        or (listing.available_qty_kg or ZERO) <= 0
+    ):
         raise conflict(E_LISTING_UNAVAILABLE)
-    if (_value(listing.selling_unit) or SellingUnit.KG.value) != SellingUnit.KG.value:
-        raise invalid(E_KG_ONLY)
+    unit = _value(listing.selling_unit) or SellingUnit.KG.value
+    if unit not in ALLOWED_UNITS:
+        raise invalid(E_INVALID_UNIT)
 
 
 def _check_capacity(db: Session, kind: _Kind, group: Any, adding: Decimal) -> None:
