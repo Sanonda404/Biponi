@@ -28,7 +28,7 @@ export function TransportRequestForm({ order, onCreated }: { order: Order; onCre
     deliveryDate: addDays(today, 2),
     vehicle: "" as VehicleType | "",
     loadKg: "",
-    driverPaymentMode: "on_driver_confirm" as DriverPaymentMode,
+    driver_payment_mode: "on_driver_confirm" as DriverPaymentMode,
     conditions: "",
   });
   const [busy, setBusy] = useState(false);
@@ -44,7 +44,7 @@ export function TransportRequestForm({ order, onCreated }: { order: Order; onCre
     try {
       const job = await transportApi.requestTransport(order.order_id, {
         ...checked.value,
-        driver_payment_mode: form.driverPaymentMode,
+        driver_payment_mode: form.driver_payment_mode,
       });
       onCreated(job.job_id);
     } catch (err) {
@@ -96,8 +96,8 @@ export function TransportRequestForm({ order, onCreated }: { order: Order; onCre
             type="radio"
             name="driver_payment_mode"
             value="on_driver_confirm"
-            checked={form.driverPaymentMode === "on_driver_confirm"}
-            onChange={() => setForm({ ...form, driverPaymentMode: "on_driver_confirm" })}
+            checked={form.driver_payment_mode === "on_driver_confirm"}
+            onChange={() => setForm({ ...form, driver_payment_mode: "on_driver_confirm" })}
             className="mt-0.5"
           />
           <span>
@@ -112,8 +112,8 @@ export function TransportRequestForm({ order, onCreated }: { order: Order; onCre
             type="radio"
             name="driver_payment_mode"
             value="cash_to_driver"
-            checked={form.driverPaymentMode === "cash_to_driver"}
-            onChange={() => setForm({ ...form, driverPaymentMode: "cash_to_driver" })}
+            checked={form.driver_payment_mode === "cash_to_driver"}
+            onChange={() => setForm({ ...form, driver_payment_mode: "cash_to_driver" })}
             className="mt-0.5"
           />
           <span>
