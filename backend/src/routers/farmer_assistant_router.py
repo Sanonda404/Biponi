@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from src.core.security import require_roles
 from src.models.models import User as UserModel
 from src.schemas.enums import UserRole
+from src.services.embedding_match import match_choice
 
 
 FarmerOperation = Literal[
@@ -188,14 +189,14 @@ Farmer transcript:
 
             elif result.decision == "unclear":
                 result.operation = body.pending_operation
-                        # daily_update only reads data, so no yes/no step is needed.
+
+        # daily_update only reads data, so no yes/no step is needed.
         if (
             body.pending_operation is None
             and result.decision == "confirm"
             and result.operation == "daily_update"
         ):
             result.decision = "confirmed"
-            
 
         if result.decision == "confirm" and result.operation is None:
             result.decision = "unclear"
@@ -207,7 +208,9 @@ Farmer transcript:
             status_code=502,
             detail="Could not understand the farmer's request. Please try again.",
         ) from None
-        # ---------------------------------------------------------------------------
+
+
+# ---------------------------------------------------------------------------
 # Information collection (phase 2).
 # The frontend owns the field list and validates every value against the real
 # app data. Gemini only extracts values from what the farmer said.
@@ -234,6 +237,8 @@ class FarmerAssistantCollectIn(BaseModel):
     question: str | None = Field(default=None, max_length=400)
     transcript: str = Field(min_length=1, max_length=2000)
     today: str | None = Field(default=None, max_length=10)
+
+
 class CollectUpdate(BaseModel):
     key: str
     value: str
@@ -316,7 +321,7 @@ Rules:
   the value he wants (25), not the one he rejects.
 - Amounts such as "more than 12" or "at least 20" are not exact. Put the
   field in ambiguous with empty options instead of guessing.
-  
+
 - A bare answer such as a single number or name belongs to the field
   that the last question asked about.
 - If a unit or value is unsupported by the field (for example a unit
@@ -359,25 +364,41 @@ Farmer transcript:
     # Never trust the model's output: keep only known fields, and for
     # fields that were given a closed list of choices keep only listed values.
     clean_updates: list[CollectUpdate] = []
+    clean_ambiguous: list[CollectAmbiguity] = []
+
     for update in result.updates:
         field = fields_by_key.get(update.key)
         value = update.value.strip()
         if field is None or not value:
             continue
+
         if field.kind == "choice" and field.choices:
             if value not in {c.value for c in field.choices}:
-                continue
+                # Not an exact choice: try to match by meaning.
+                status, matched, options = match_choice(
+                    value,
+                    [(c.value, c.names or [c.value]) for c in field.choices],
+                )
+                if status == "match" and matched:
+                    value = matched
+                elif status == "close":
+                    clean_ambiguous.append(
+                        CollectAmbiguity(key=update.key, options=options[:5])
+                    )
+                    continue
+                else:
+                    continue
+
         clean_updates.append(CollectUpdate(key=update.key, value=value))
 
-    clean_ambiguous = [
+    already = {x.key for x in clean_ambiguous}
+    clean_ambiguous += [
         CollectAmbiguity(key=a.key, options=a.options[:5])
         for a in result.ambiguous
-        if a.key in fields_by_key
+        if a.key in fields_by_key and a.key not in already
     ]
 
     return FarmerAssistantCollectOut(
         updates=clean_updates,
         ambiguous=clean_ambiguous,
-        )
-
-
+    )
