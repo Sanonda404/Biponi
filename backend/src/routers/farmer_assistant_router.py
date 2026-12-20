@@ -208,7 +208,7 @@ class CollectField(BaseModel):
     description: str = Field(max_length=400)
     kind: Literal["choice", "text", "number", "date"]
     required: bool = False
-    choices: list[CollectChoice] | None = Field(default=None, max_length=150)
+    choices: list[CollectChoice] | None = Field(default=None, max_length=1000)
 
 
 class FarmerAssistantCollectIn(BaseModel):
