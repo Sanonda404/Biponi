@@ -9,6 +9,7 @@ import { reviewNotificationTarget } from "./review-format";
 import type {
   DeliveryMap,
   DriverBlocker,
+  DriverPaymentMode,
   JobStatus,
   LatLng,
   NextProgressPct,
@@ -150,6 +151,7 @@ export interface TransportRequestForm {
   vehicle: VehicleType | "";
   loadKg: string;
   conditions: string;
+  driver_payment_mode : DriverPaymentMode
 }
 
 export function validateTransportRequest(
@@ -177,6 +179,7 @@ export function validateTransportRequest(
       required_vehicle_type: form.vehicle || null,
       estimated_load_kg: load,
       conditions: conditions.value,
+      driver_payment_mode: form.driver_payment_mode
     },
   };
 }
