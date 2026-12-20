@@ -483,6 +483,13 @@ def latest_progress(db: Session, job_ids: list[UUID]) -> dict[UUID, int]:
     ).all())
 
 
+def _row_field(row: Any, name: str, default: Any = None) -> Any:
+    mapping = getattr(row, "_mapping", None)
+    if mapping is not None and name in mapping:
+        return mapping[name]
+    return getattr(row, name, default)
+
+
 def _summaries(db: Session, me: UUID, role: str, rows: list[Any]) -> list[TransportJobOut]:
     job_ids = [row.job_id for row in rows]
     progress = latest_progress(db, job_ids)
@@ -523,6 +530,8 @@ def _summaries(db: Session, me: UUID, role: str, rows: list[Any]) -> list[Transp
                 if full else None,
                 reason=row.cancellation_reason if full else None,
             )
+        raw_mode = value(_row_field(row, "driver_payment_mode")) if _row_field(row, "driver_payment_mode") is not None else None
+        resolved_mode = raw_mode if raw_mode in {"on_driver_confirm", "cash_to_driver"} else "on_driver_confirm"
         views.append(TransportJobOut(
             job_id=row.job_id,
             status=status,
@@ -555,9 +564,9 @@ def _summaries(db: Session, me: UUID, role: str, rows: list[Any]) -> list[Transp
             started_at=row.started_at if full else None,
             completed_at=row.completed_at if full else None,
             cancellation=cancellation,
+            driver_payment_mode=resolved_mode,
         ))
     return views
-
 
 def job_summaries(db: Session, me: UUID, role: str, job_ids: list[UUID]) -> list[TransportJobOut]:
     """List views in the order given (records the caller may not see are left out)."""

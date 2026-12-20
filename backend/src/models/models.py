@@ -674,6 +674,7 @@ class Order(Base):
     payment_terms: Mapped[Optional[str]] = mapped_column(String(24))
     advance_amount: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2))
     balance_due_date: Mapped[Optional[date]] = mapped_column(Date)
+    payment_due_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
 
     # relationships
     listing: Mapped["Listing"] = relationship(foreign_keys="Order.listing_id", lazy="raise")
@@ -708,6 +709,8 @@ class TransportJob(Base):
         CheckConstraint("total_load_kg IS NULL OR total_load_kg > 0", name="ck_transport_jobs_load_positive"),
         CheckConstraint("(status = 'cancelled') = (cancelled_at IS NOT NULL)",
                         name="ck_transport_jobs_cancelled_at_matches_status"),
+        CheckConstraint("driver_payment_mode IS NULL OR driver_payment_mode IN ('on_driver_confirm', 'cash_to_driver')", 
+                        name="ck_transport_jobs_driver_payment_mode"),
         Index("ix_transport_jobs_status_created", "status", text("created_at DESC")),
         Index("ix_transport_jobs_driver_status", "driver_id", "status"),
         Index("ix_transport_jobs_requested_by", "requested_by", text("created_at DESC")),
@@ -737,6 +740,7 @@ class TransportJob(Base):
     cancelled_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     cancelled_by: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="RESTRICT"))
     cancellation_reason: Mapped[Optional[str]] = mapped_column(Text)
+    driver_payment_mode: Mapped[Optional[str]] = mapped_column(String(24))
 
     # relationships
     driver: Mapped[Optional["User"]] = relationship(foreign_keys="TransportJob.driver_id", lazy="raise")

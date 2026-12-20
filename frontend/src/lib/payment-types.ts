@@ -204,6 +204,7 @@ export interface PaymentConfig {
   bkash_available: boolean;
   cod_enabled: boolean;
   bkash_mode: "sandbox" | "production" | null;
+  bkash_mock_mode?: boolean
 }
 
 export interface CodTask {

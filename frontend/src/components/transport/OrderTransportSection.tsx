@@ -10,7 +10,7 @@ import { addDays, dhakaToday } from "../../lib/trade-format";
 import { VEHICLE_TYPES, validateTransportRequest, vehicleLabel } from "../../lib/transport-format";
 import { transportApi } from "../../lib/transport-api";
 import type { Order } from "../../lib/trade-types";
-import type { VehicleType } from "../../lib/transport-types";
+import type { DriverPaymentMode, VehicleType } from "../../lib/transport-types";
 import { unitOf } from "../../lib/units";
 import { TransportJobCard } from "./TransportJobCard";
 import { DeliveryPointPicker } from "./DeliveryPointPicker";
@@ -28,6 +28,7 @@ export function TransportRequestForm({ order, onCreated }: { order: Order; onCre
     deliveryDate: addDays(today, 2),
     vehicle: "" as VehicleType | "",
     loadKg: "",
+    driverPaymentMode: "on_driver_confirm" as DriverPaymentMode,
     conditions: "",
   });
   const [busy, setBusy] = useState(false);
@@ -41,7 +42,10 @@ export function TransportRequestForm({ order, onCreated }: { order: Order; onCre
     setBusy(true);
     setError(null);
     try {
-      const job = await transportApi.requestTransport(order.order_id, checked.value);
+      const job = await transportApi.requestTransport(order.order_id, {
+        ...checked.value,
+        driver_payment_mode: form.driverPaymentMode,
+      });
       onCreated(job.job_id);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
@@ -84,6 +88,43 @@ export function TransportRequestForm({ order, onCreated }: { order: Order; onCre
           />
         </label>
       </div>
+
+      <fieldset className="space-y-2 rounded-md border bg-muted/30 p-3">
+        <legend className="px-1 text-xs font-semibold">{t("How will the driver be paid?")}</legend>
+        <label className="flex cursor-pointer items-start gap-2.5 text-xs">
+          <input
+            type="radio"
+            name="driver_payment_mode"
+            value="on_driver_confirm"
+            checked={form.driverPaymentMode === "on_driver_confirm"}
+            onChange={() => setForm({ ...form, driverPaymentMode: "on_driver_confirm" })}
+            className="mt-0.5"
+          />
+          <span>
+            <strong className="text-foreground">{t("Settle on driver confirmation (recommended)")}</strong>
+            <span className="block text-muted-foreground">
+              {t("Does not add the driver's fare to COD cash collection; settles the agreed fare upon delivery confirmation.")}
+            </span>
+          </span>
+        </label>
+        <label className="flex cursor-pointer items-start gap-2.5 text-xs">
+          <input
+            type="radio"
+            name="driver_payment_mode"
+            value="cash_to_driver"
+            checked={form.driverPaymentMode === "cash_to_driver"}
+            onChange={() => setForm({ ...form, driverPaymentMode: "cash_to_driver" })}
+            className="mt-0.5"
+          />
+          <span>
+            <strong className="text-foreground">{t("Cash to driver (COD)")}</strong>
+            <span className="block text-muted-foreground">
+              {t("Includes the driver's fare in COD cash collection when a driver is assigned.")}
+            </span>
+          </span>
+        </label>
+      </fieldset>
+
       <label className="block text-xs font-medium">
         {t("Conditions for the driver (optional)")}
         <textarea rows={2} maxLength={500} value={form.conditions} onChange={(e) => setForm({ ...form, conditions: e.target.value })} className={field} />
@@ -121,9 +162,8 @@ export function OrderTransportSection({ order }: { order: Order }) {
     );
   else {
     const list = jobs.state.data;
-    // Transport is the buyer's to arrange and pay for, once the confirmation fee is paid.
-    // The server enforces both; this only hides what would be refused.
     const isBuyer = order.my_role === "buyer";
+    const isPendingPayment = order.status === "pending_payment";
     const open = order.status === "confirmed" && !list.some((job) => ACTIVE.has(job.status));
     const feeLeft = order.confirmation_fee_left ?? "0";
     const feeOwed = Number(feeLeft) > 0;
@@ -135,7 +175,12 @@ export function OrderTransportSection({ order }: { order: Order }) {
             {t("The buyer arranges and pays for transport. You can follow the delivery here.")}
           </p>
         )}
-        {list.length === 0 && !canRequest && !(isBuyer && open && feeOwed) && (
+        {isBuyer && isPendingPayment && (
+          <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
+            {t("Complete payment within the 24-hour window first. Transport requests unlock once the order is confirmed.")}
+          </p>
+        )}
+        {list.length === 0 && !canRequest && !isPendingPayment && !(isBuyer && open && feeOwed) && (
           <p className="text-sm text-muted-foreground">{t("No transport for this order.")}</p>
         )}
         {isBuyer && open && feeOwed && (
@@ -174,7 +219,6 @@ export function OrderTransportSection({ order }: { order: Order }) {
       <h2 id="order-transport" className="font-display text-xl font-semibold">
         {t("Transport and delivery")}
       </h2>
-      {/* Milestone 6: the exact delivery point (buyer chooses; farmer and assigned driver see it) */}
       {order.status !== "cancelled" && <DeliveryPointPicker orderId={order.order_id} />}
       {body}
     </section>

@@ -76,8 +76,8 @@ export const paymentApi = {
     apiRequest<OrderPayment>(`/api/orders/${id(orderId)}/payment`, { signal }),
   /** pay: "due_now" = what the agreed terms ask for now; "all" = everything still owed; "fee" = only the
    * Biponi confirmation fee. The server sets the amount. */
-  startBkash: (orderId: string, idempotencyKey: string, pay: "due_now" | "all" | "fee" = "due_now") =>
-    post<StartPaymentResult>(`/api/orders/${id(orderId)}/payments/bkash`, { idempotency_key: idempotencyKey, pay }),
+ /*  startBkash: (orderId: string, idempotencyKey: string, pay: "due_now" | "all" | "fee" = "due_now") =>
+    post<StartPaymentResult>(`/api/orders/${id(orderId)}/payments/bkash`, { idempotency_key: idempotencyKey, pay }),*/
   baki: (signal?: AbortSignal) => apiRequest<BakiSummary>("/api/payments/baki", { signal }),
   adminBaki: (signal?: AbortSignal) => apiRequest<BakiSummary>("/api/admin/baki", { signal }),
   remindBaki: (orderId: string) => post<BakiRow>(`/api/payments/baki/${id(orderId)}/remind`),
@@ -91,6 +91,14 @@ export const paymentApi = {
   collectCod: (orderId: string, amount: string, code: string) =>
     post<CodTask>(`/api/orders/${id(orderId)}/cod/collect`, { amount, code }),
   failCod: (orderId: string, reason: string) => post<CodTask>(`/api/orders/${id(orderId)}/cod/fail`, { reason }),
+  startBkash: (orderId: string, idempotencyKey: string, pay: "due_now" | "all" | "fee" = "due_now") =>
+    post<StartPaymentResult>(`/api/orders/${id(orderId)}/payments/bkash`, { idempotency_key: idempotencyKey, pay }),
+  /** Dev/sandbox-only instant bKash completion; backend rejects when BKASH_MOCK_MODE is off or in production. */
+  payBkashMock: (orderId: string, idempotencyKey: string, pay: "due_now" | "all" | "fee" = "due_now") =>
+    post<Payment>(`/api/orders/${id(orderId)}/payments/bkash/mock`, { idempotency_key: idempotencyKey, pay }),
+
+  payDriverFareMock: (jobId: string, idempotencyKey: string) =>
+    post<Payment>(`/api/transports/${id(jobId)}/payments/bkash/mock`, { idempotency_key: idempotencyKey }),
 };
 
 export const walletApi = {

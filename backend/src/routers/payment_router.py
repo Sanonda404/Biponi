@@ -9,7 +9,7 @@ amounts and verify every bKash result with bKash. A record the caller may not se
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Header
 from sqlalchemy.orm import Session
 
 from src.core.database import get_db
@@ -154,3 +154,21 @@ def fail_cod(order_id: UUID, body: ReasonIn, user: UserModel = Depends(collector
              db: Session = Depends(get_db)) -> CodTaskOut:
     """The cash could not be collected."""
     return settlement_services.fail_cod(db, user, order_id, body)
+
+@router.post("/orders/{order_id}/payments/bkash/mock", response_model=PaymentOut)
+def pay_bkash_mock(
+    order_id: UUID,
+    body: StartPaymentIn,
+    user: UserModel = Depends(buyer_only),
+    db: Session = Depends(get_db),
+) -> PaymentOut:
+    return payment_services.mock_pay_bkash(db, user, order_id, body)
+
+@router.post("/transports/{job_id}/payments/bkash/mock", response_model=PaymentOut)
+def pay_driver_fare_bkash_mock(
+    job_id: UUID,
+    idempotency_key: str = Header(..., alias="Idempotency-Key"),
+    user: UserModel = Depends(buyer_only),
+    db: Session = Depends(get_db),
+) -> PaymentOut:
+    return payment_services.mock_pay_driver_fare(db, user, job_id, idempotency_key)

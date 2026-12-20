@@ -466,12 +466,13 @@ def make_offer(db: Session, me: UserModel, thread_id: UUID, body: MakeOfferIn) -
 
 
 def accept_offer(db: Session, me: UserModel, offer_id: UUID) -> AcceptOfferOut:
-    """S5 / D3: accept the other side's pending offer, create the order, take the stock."""
-    from src.services.order_services import get_order  # local: order_services imports this module
+    """Step 1: accept the other side's pending offer and mark the thread agreed.
 
+    Does NOT create an order or deduct listing stock yet; the buyer starts the
+    24-hour pending-payment order in Step 2 (create_order_from_thread).
+    """
     located = _locate_offer(db, me.user_id, offer_id)
     with write_transaction(db):
-        listing = _lock_listing(db, located.listing_id)
         thread = _lock_thread(db, me.user_id, located.thread_id)
         if thread is None:
             raise not_found(E_OFFER)
@@ -490,69 +491,36 @@ def accept_offer(db: Session, me: UserModel, offer_id: UUID) -> AcceptOfferOut:
         if offer.expires_at is not None and offer.expires_at <= now:
             expire_overdue(db, located.thread_id, roles)
             raise CommitThenRaise(conflict(E_OFFER_EXPIRED))
-        if listing is None:
-            raise conflict(E_UNAVAILABLE)
 
-        # The only place stock goes down.
-        taken = db.execute(
-            update(Listing)
-            .where(
-                Listing.listing_id == listing.listing_id,
-                Listing.status == ListingStatus.ACTIVE,
-                Listing.available_qty_kg >= offer.quantity_kg,
-                (Listing.expires_at.is_(None)) | (Listing.expires_at > func.clock_timestamp()),
-            )
-            .values(
-                available_qty_kg=Listing.available_qty_kg - offer.quantity_kg,
-                status=case(
-                    (Listing.available_qty_kg - offer.quantity_kg == 0, literal(ListingStatus.SOLD.value)),
-                    else_=Listing.status,
-                ),
-            )
-            .execution_options(synchronize_session=False)
-        ).rowcount
-        if taken != 1:
-            if is_listing_available(listing, now) and listing.available_qty_kg < offer.quantity_kg:
-                raise stock_conflict(listing.available_qty_kg, unit_of(listing))
-            raise conflict(E_UNAVAILABLE)
-
-        buyer_id = next(user for user, role in roles.items() if role == ThreadParticipantRoleInThread.BUYER.value)
-        address = db.execute(
-            select(BuyerProfile.delivery_address).where(BuyerProfile.user_id == buyer_id)
-        ).scalar_one_or_none()
-        order_id = db.execute(
-            Order.__table__.insert().values(
-                listing_id=listing.listing_id,
-                farmer_id=listing.farmer_id,
-                buyer_id=buyer_id,
-                accepted_offer_id=offer_id,
-                quantity_kg=offer.quantity_kg,
-                price_per_kg=offer.price_per_kg,
-                total_amount=money(offer.price_per_kg * offer.quantity_kg),
-                delivery_address=address,
-                status=OrderStatus.CONFIRMED.value,
-                confirmed_at=func.clock_timestamp(),
-                # Migration 012: the agreed payment arrangement, fixed from now on. Accepting
-                # the other side's offer is the consent to it (only they can accept).
-                payment_terms=offer.payment_terms,
-                advance_amount=offer.advance_amount,
-                balance_due_date=offer.balance_due_date,
-            ).returning(Order.order_id)
-        ).scalar_one()
         accepted = db.execute(
-            update(Offer).where(Offer.offer_id == offer_id, Offer.status == OfferStatus.PENDING)
-            .values(status=OfferStatus.ACCEPTED).execution_options(synchronize_session=False)
+            update(Offer)
+            .where(Offer.offer_id == offer_id, Offer.status == OfferStatus.PENDING)
+            .values(status=OfferStatus.ACCEPTED)
+            .execution_options(synchronize_session=False)
         ).rowcount
         agreed = db.execute(
             update(NegotiationThread)
             .where(NegotiationThread.thread_id == located.thread_id, NegotiationThread.status == OPEN)
-            .values(status=NegotiationThreadStatus.AGREED).execution_options(synchronize_session=False)
+            .values(status=NegotiationThreadStatus.AGREED)
+            .execution_options(synchronize_session=False)
         ).rowcount
         if accepted != 1 or agreed != 1:
             raise conflict(E_OFFER_ANSWERED)
-        add_event(db, thread_id=located.thread_id, sender_id=me.user_id, kind="offer_accepted",
-                  by=roles.get(me.user_id), offer_id=offer_id, order_id=order_id)
-    return AcceptOfferOut(order=get_order(db, me.user_id, order_id), thread=get_thread(db, me.user_id, located.thread_id))
+
+        add_event(
+            db,
+            thread_id=located.thread_id,
+            sender_id=me.user_id,
+            kind="offer_accepted",
+            by=roles.get(me.user_id),
+            offer_id=offer_id,
+            order_id=None,
+        )
+
+    return AcceptOfferOut(
+        order=None,
+        thread=get_thread(db, me.user_id, located.thread_id),
+    )
 
 
 def _answer_offer(db: Session, me: UserModel, offer_id: UUID, *, withdraw: bool, reason: str | None) -> ThreadDetail:

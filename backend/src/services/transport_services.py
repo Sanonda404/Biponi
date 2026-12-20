@@ -282,6 +282,7 @@ def request_transport(db: Session, me: UserModel, order_id: UUID, body: Transpor
                 pickup_date=body.pickup_date,
                 expected_delivery_date=body.expected_delivery_date,
                 required_vehicle_type=body.required_vehicle_type,
+                driver_payment_mode=body.driver_payment_mode,
                 conditions=body.conditions,
                 total_load_kg=load,
             ).returning(TransportJob.job_id)
@@ -512,7 +513,13 @@ def accept_offer(db: Session, me: UserModel, offer_id: UUID) -> TransportJobDeta
             job_id=job.job_id, progress_pct=0, previous_pct=None, driver_id=offer.driver_id,
             note=None, reported_at=func.clock_timestamp(),
         ))
-        payment_hooks.driver_assigned(db, order_ids, offer.driver_id)  # COD amount now includes the fare
+        
+        mode = getattr(job, "driver_payment_mode", None) or "cash_to_driver"
+        if mode == "cash_to_driver":
+            payment_hooks.driver_assigned(db, order_ids, offer.driver_id)
+        else:
+            payment_hooks.driver_assigned_confirm_mode(db, order_ids, offer.driver_id, offer.fare)
+
         handover_code = handover_services.create_for_job(db, job.job_id)  # migration 014: proof of handover
 
         crop = crop_name(db, job.job_id)

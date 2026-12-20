@@ -59,6 +59,7 @@ from src.schemas.enums import TransportJobStatus, UserRole
 
 ZERO = Decimal("0.00")
 CENT = Decimal("0.01")
+PLATFORM_FEE_RATE = Decimal("0.05")
 
 # order_payments.status groups
 BKASH_LIVE = ("initiated", "verifying")
@@ -67,7 +68,7 @@ SETTLED = ("paid", "cash_collected")
 FINAL_BKASH = ("paid", "failed", "cancelled", "expired")
 
 # Orders a buyer may pay for, and the narrower set where COD can still be chosen.
-PAYABLE_ORDER = ("confirmed", "awaiting_driver", "in_transit", "delivered", "completed")
+PAYABLE_ORDER = ("confirmed", "awaiting_driver", "in_transit", "delivered", "completed", "pending_payment")
 COD_ORDER = ("confirmed", "awaiting_driver", "in_transit")
 DELIVERED_ORDER = ("delivered", "completed")
 
@@ -308,55 +309,69 @@ class Charges:
         return max(ZERO, money(self.platform_fee - self.paid_parts.get("platform_fee", ZERO)))
 
 
-def order_charges(db: Session, order: Any, *, with_cod: bool | None = None) -> Charges:
-    """What the buyer owes for `order` (a row with order_id, buyer_id, farmer_id, total_amount).
+@dataclass(frozen=True)
+class OrderCharges:
+    subtotal: Decimal
+    delivery_fee: Decimal
+    platform_fee: Decimal
+    cod_fee: Decimal
+    discount: Decimal
+    settings_id: UUID
 
-    with_cod: True when the payment being prepared is cash on delivery, False when it is
-    not, None to decide from the order's existing payments.
-    """
-    payments = db.execute(
-        select(OrderPayment.method, OrderPayment.status, OrderPayment.settings_id, OrderPayment.amount,
-               OrderPayment.subtotal, OrderPayment.delivery_fee, OrderPayment.platform_fee, OrderPayment.cod_fee)
-        .where(OrderPayment.order_id == order.order_id).order_by(OrderPayment.created_at)
-    ).all()
-    settled = [p for p in payments if p.status in SETTLED]
-    settings = db.get(FinanceSettings, settled[0].settings_id) if settled else current_settings(db)
+    @property
+    def total(self) -> Decimal:
+        gross = self.subtotal + self.delivery_fee + self.platform_fee + self.cod_fee - self.discount
+        return gross if gross > ZERO else ZERO
 
+
+def _latest_settings(db: Session) -> FinanceSettings:
+    row = db.execute(
+        select(FinanceSettings).order_by(FinanceSettings.created_at.desc()).limit(1)
+    ).scalar_one_or_none()
+    if row is None:
+        raise RuntimeError("No finance_settings row configured.")
+    return row
+
+
+def _order_charges(
+    db: Session,
+    order: Order,
+    *,
+    method: str | None = None,
+    include_delivery: bool = True,
+) -> OrderCharges:
+    """Compute order charges with a locked 5% buyer platform fee on subtotal."""
+    settings = _latest_settings(db)
     subtotal = money(order.total_amount)
-    job = delivery_job(db, order.order_id)
-    delivery_fee, pending, payer = ZERO, False, None
-    if job is not None:
-        payer = "buyer" if job.requested_by == order.buyer_id else "farmer"
-        fare = job.fare_share if job.fare_share is not None else job.agreed_fare
-        if payer == "buyer":
-            if fare is not None:
-                delivery_fee = money(fare)
-            else:
-                pending = True  # transport requested, no fare agreed yet
 
-    platform_fee = ZERO
-    if subtotal > ZERO and (settings.buyer_platform_fee_pct or settings.buyer_platform_fee_fixed):
-        platform_fee = money(pct_of(subtotal, settings.buyer_platform_fee_pct) + money(settings.buyer_platform_fee_fixed))
+    # 5% platform fee on positive subtotal
+    platform_fee = money(subtotal * PLATFORM_FEE_RATE) if subtotal > ZERO else ZERO
 
-    cod_collected = any(p.method == "cod" and p.status == "cash_collected" for p in payments)
-    cod_live = any(p.method == "cod" and p.status == "cod_pending" for p in payments)
-    cod = cod_collected or (with_cod if with_cod is not None else cod_live)
-    cod_fee = money(settings.cod_fee) if cod else ZERO
+    delivery_fee = ZERO
+    if include_delivery:
+        job_fare = db.execute(
+            select(TransportJob.agreed_fare)
+            .join(TransportJobOrder, TransportJobOrder.job_id == TransportJob.job_id)
+            .where(
+                TransportJobOrder.order_id == order.order_id,
+                TransportJob.status.in_(("assigned", "in_progress", "completed")),
+            )
+            .order_by(TransportJob.assigned_at.desc().nullslast())
+            .limit(1)
+        ).scalar_one_or_none()
+        if job_fare is not None:
+            delivery_fee = money(job_fare)
 
-    refunded = money(db.execute(
-        select(func.coalesce(func.sum(Refund.amount), 0))
-        .where(Refund.order_id == order.order_id, Refund.status == "completed")
-    ).scalar_one())
-    paid_parts = {
-        "subtotal": money(sum((p.subtotal for p in settled), ZERO)),
-        "delivery_fee": money(sum((p.delivery_fee for p in settled), ZERO)),
-        "platform_fee": money(sum((p.platform_fee for p in settled), ZERO)),
-        "cod_fee": money(sum((p.cod_fee for p in settled), ZERO)),
-    }
-    return Charges(
-        subtotal=subtotal, delivery_fee=delivery_fee, platform_fee=platform_fee, cod_fee=cod_fee,
-        discount=ZERO, paid=money(sum((p.amount for p in settled), ZERO)), refunded=refunded,
-        delivery_fee_pending=pending, delivery_payer=payer, job=job, settings=settings, paid_parts=paid_parts,
+    cod_fee = money(settings.cod_fee) if method == "cod" else ZERO
+    discount = ZERO
+
+    return OrderCharges(
+        subtotal=subtotal,
+        delivery_fee=delivery_fee,
+        platform_fee=platform_fee,
+        cod_fee=cod_fee,
+        discount=discount,
+        settings_id=settings.settings_id,
     )
 
 
@@ -404,17 +419,66 @@ def split_amount(parts: dict[str, Decimal], amount: Decimal) -> dict[str, Decima
     return out
 
 
+def paid_platform_fee_for_order(db: Session, order_id: UUID) -> Decimal:
+    row = db.execute(
+        select(func.coalesce(func.sum(OrderPayment.platform_fee), 0))
+        .where(OrderPayment.order_id == order_id, OrderPayment.status.in_(SETTLED))
+    ).scalar_one()
+    return money(row)
+
+
 def confirmation_fee_left(db: Session, order_id: UUID) -> Decimal:
-    """What is left of the order's confirmation fee (0 when Biponi charges none). Settled
-    payments only: an initiated, verifying or failed bKash payment never counts. Before
-    migration 009 there is nothing to pay (0)."""
     if not payments_ready(db):
         return ZERO
     order = db.execute(
-        select(Order.order_id, Order.buyer_id, Order.farmer_id, Order.total_amount).where(Order.order_id == order_id)
+        select(Order.order_id, Order.buyer_id, Order.farmer_id, Order.total_amount)
+        .where(Order.order_id == order_id)
     ).one()
-    return order_charges(db, order, with_cod=False).confirmation_fee_left
+    charges = _order_charges(db, order, method=None, include_delivery=True)
+    paid_fee = paid_platform_fee_for_order(db, order_id)
+    return max(ZERO, money(charges.platform_fee - paid_fee))
 
+
+def order_charges(
+    db: Session,
+    order: Any,
+    *,
+    with_cod: bool | None = None,
+    include_delivery: bool = True,
+) -> Charges:
+    """Adapter matching payment_services_2.py's call sites over _order_charges."""
+    method = "cod" if with_cod else None
+    oc = _order_charges(db, order, method=method, include_delivery=include_delivery)
+    rows = db.execute(
+        select(OrderPayment.status, OrderPayment.amount, OrderPayment.subtotal,
+               OrderPayment.delivery_fee, OrderPayment.platform_fee, OrderPayment.cod_fee)
+        .where(OrderPayment.order_id == order.order_id)
+    ).all()
+    paid = sum((money(r.amount) for r in rows if r.status in SETTLED), ZERO)
+    paid_parts = {
+        "subtotal": sum((money(r.subtotal) for r in rows if r.status in SETTLED), ZERO),
+        "delivery_fee": sum((money(r.delivery_fee) for r in rows if r.status in SETTLED), ZERO),
+        "platform_fee": sum((money(r.platform_fee) for r in rows if r.status in SETTLED), ZERO),
+        "cod_fee": sum((money(r.cod_fee) for r in rows if r.status in SETTLED), ZERO),
+    }
+    refunded = refunded_parts(db, order.order_id)
+    refunded_total = money(refunded["product"] + refunded["delivery"] + refunded["fee"])
+    job = delivery_job(db, order.order_id)
+    payer = "buyer" if (job and job.requested_by == order.buyer_id) else ("farmer" if job else None)
+    return Charges(
+        subtotal=oc.subtotal,
+        delivery_fee=oc.delivery_fee,
+        platform_fee=oc.platform_fee,
+        cod_fee=oc.cod_fee,
+        discount=oc.discount,
+        paid=paid,
+        refunded=refunded_total,
+        delivery_fee_pending=bool(job and oc.delivery_fee == ZERO),
+        delivery_payer=payer,
+        job=job,
+        settings=current_settings(db),
+        paid_parts=paid_parts,
+    )
 
 def order_terms(db: Session, order_id: UUID) -> Any:
     """The order's agreed payment arrangement (migration 012) with its status."""

@@ -13,12 +13,13 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from sqlalchemy import case, func, literal, or_, select, update
+from sqlalchemy import case, func, literal, or_, select, update, insert
 from sqlalchemy.orm import Session
+from decimal import Decimal
 
-from src.models.models import Crop, Listing, Offer, Order, TransportJob, TransportJobOrder
+from src.models.models import Crop, Listing, Offer, Order, TransportJob, TransportJobOrder, NegotiationThread, ThreadParticipant
 from src.models.models import User as UserModel
-from src.schemas.enums import ListingStatus, OrderStatus, TransportJobStatus
+from src.schemas.enums import ListingStatus, OrderStatus, TransportJobStatus, NegotiationThreadStatus, OfferStatus
 from src.schemas.trade import (
     Cancellation,
     CancelOrderIn,
@@ -43,10 +44,69 @@ from src.services.trade_common import (
 from src.services import payment_hooks
 from src.services.finance_common import confirmation_fee_left
 from src.services.transport_services import cancel_for_order
+from datetime import datetime, timedelta, timezone
 
-# Statuses from which either party may still cancel (no delivery under way).
-CANCELLABLE = (OrderStatus.CONFIRMED, OrderStatus.AWAITING_DRIVER)
 
+PAYMENT_WINDOW = timedelta(hours=24)
+CANCELLABLE = (OrderStatus.PENDING_PAYMENT, OrderStatus.CONFIRMED, OrderStatus.AWAITING_DRIVER)
+
+
+def expire_unpaid_orders(db: Session, *, order_ids: list[UUID] | None = None) -> int:
+    """Idempotently expire unpaid pending_payment orders past 24h and restore listing stock once."""
+    now = db_clock(db)
+    stmt = (
+        select(Order.order_id, Order.listing_id, Order.quantity_kg)
+        .where(
+            Order.status == OrderStatus.PENDING_PAYMENT,
+            Order.payment_due_at.is_not(None),
+            Order.payment_due_at <= now,
+        )
+        .order_by(Order.order_id)
+    )
+    if order_ids:
+        stmt = stmt.where(Order.order_id.in_(order_ids))
+
+    rows = db.execute(stmt.with_for_update(skip_locked=True)).all()
+    if not rows:
+        return 0
+
+    expired_count = 0
+    with write_transaction(db):
+        for row in rows:
+            if row.listing_id is not None:
+                db.execute(
+                    select(Listing.listing_id).where(Listing.listing_id == row.listing_id).with_for_update()
+                )
+            moved = db.execute(
+                update(Order)
+                .where(Order.order_id == row.order_id, Order.status == OrderStatus.PENDING_PAYMENT)
+                .values(
+                    status=OrderStatus.CANCELLED,
+                    cancelled_at=func.clock_timestamp(),
+                    cancellation_reason="Payment window (24 hours) expired.",
+                )
+                .returning(Order.quantity_kg)
+                .execution_options(synchronize_session=False)
+            ).all()
+            if len(moved) != 1:
+                continue
+            qty = moved[0].quantity_kg
+            payment_hooks.order_cancelled(db, row.order_id, row.order_id)
+            if row.listing_id is not None and qty is not None:
+                db.execute(
+                    update(Listing)
+                    .where(Listing.listing_id == row.listing_id)
+                    .values(
+                        available_qty_kg=func.least(Listing.quantity_kg, Listing.available_qty_kg + qty),
+                        status=case(
+                            (Listing.status == ListingStatus.SOLD, literal(ListingStatus.ACTIVE.value)),
+                            else_=Listing.status,
+                        ),
+                    )
+                    .execution_options(synchronize_session=False)
+                )
+            expired_count += 1
+    return expired_count
 
 def _in_delivery(db: Session, order_ids: list[UUID]) -> set[UUID]:
     """Orders whose driver has started the delivery."""
@@ -200,4 +260,111 @@ def cancel_order(db: Session, me: UserModel, order_id: UUID, body: CancelOrderIn
                 add_event(db, thread_id=thread_id, sender_id=me.user_id, kind="order_cancelled",
                           by="buyer" if me.user_id == order.buyer_id else "farmer",
                           reason=body.reason, order_id=order_id, system=True)
+    return get_order(db, me.user_id, order_id)
+
+def create_order_from_thread(db: Session, me: UserModel, thread_id: UUID) -> OrderOut:
+    """Buyer creates a pending-payment order (24h window) from an agreed negotiation thread."""
+    located = db.execute(
+        select(
+            NegotiationThread.thread_id,
+            NegotiationThread.listing_id,
+            NegotiationThread.status,
+            ThreadParticipant.role_in_thread,
+        )
+        .join(
+            ThreadParticipant,
+            (ThreadParticipant.thread_id == NegotiationThread.thread_id)
+            & (ThreadParticipant.user_id == me.user_id),
+        )
+        .where(NegotiationThread.thread_id == thread_id)
+    ).one_or_none()
+    if located is None:
+        raise not_found(E_ORDER)
+    if _value(located.role_in_thread) != "buyer":
+        raise conflict("Only the buyer can create an order from a negotiation.")
+    if located.listing_id is None:
+        raise conflict("Negotiation has no linked listing.")
+
+    with write_transaction(db):
+        # Consistent lock order: listing -> thread/offer -> order
+        listing = db.execute(
+            select(Listing)
+            .where(Listing.listing_id == located.listing_id)
+            .with_for_update()
+        ).scalar_one()
+
+        thread = db.execute(
+            select(NegotiationThread)
+            .where(NegotiationThread.thread_id == thread_id)
+            .with_for_update()
+        ).scalar_one()
+        if _value(thread.status) != NegotiationThreadStatus.AGREED.value:
+            raise conflict("Negotiation must be agreed before creating an order.")
+
+        agreed_offer = db.execute(
+            select(Offer)
+            .where(Offer.thread_id == thread_id, Offer.status == OfferStatus.ACCEPTED)
+            .order_by(Offer.created_at.desc())
+            .limit(1)
+        ).scalar_one_or_none()
+        if agreed_offer is None or agreed_offer.quantity_kg is None or agreed_offer.price_per_kg is None:
+            raise conflict("No accepted offer with quantity and price found.")
+
+        existing_order_id = db.execute(
+            select(Order.order_id).where(Order.accepted_offer_id == agreed_offer.offer_id)
+        ).scalar_one_or_none()
+        if existing_order_id is not None:
+            return get_order(db, me.user_id, existing_order_id)
+
+        qty = agreed_offer.quantity_kg
+        price = agreed_offer.price_per_kg
+        if _value(listing.status) != ListingStatus.ACTIVE.value or listing.available_qty_kg < qty:
+            raise conflict("Insufficient available listing stock to create this order.")
+
+        subtotal = (qty * price).quantize(Decimal("0.01"))
+        now = db_clock(db)
+        due_at = now + PAYMENT_WINDOW
+
+        remaining_qty = listing.available_qty_kg - qty
+        next_listing_status = (
+            ListingStatus.SOLD if remaining_qty == Decimal("0.00") else ListingStatus.ACTIVE
+        )
+        db.execute(
+            update(Listing)
+            .where(Listing.listing_id == listing.listing_id, Listing.available_qty_kg >= qty)
+            .values(available_qty_kg=remaining_qty, status=next_listing_status)
+            .execution_options(synchronize_session=False)
+        )
+
+        order_id = db.execute(
+            insert(Order)
+            .values(
+                farmer_id=listing.farmer_id,
+                buyer_id=me.user_id,
+                accepted_offer_id=agreed_offer.offer_id,
+                listing_id=listing.listing_id,
+                is_sample_order=False,
+                quantity_kg=qty,
+                price_per_kg=price,
+                total_amount=subtotal,
+                status=OrderStatus.PENDING_PAYMENT,
+                confirmed_at=None,
+                payment_due_at=due_at,
+                payment_terms=agreed_offer.payment_terms,
+                advance_amount=agreed_offer.advance_amount,
+                balance_due_date=agreed_offer.balance_due_date,
+            )
+            .returning(Order.order_id)
+        ).scalar_one()
+
+        add_event(
+            db,
+            thread_id=thread_id,
+            sender_id=me.user_id,
+            kind="order_created",
+            by="buyer",
+            order_id=order_id,
+            system=True,
+        )
+
     return get_order(db, me.user_id, order_id)

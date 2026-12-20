@@ -53,6 +53,9 @@ export const tradeApi = {
     apiRequest<ListingActivity>(`/api/listings/${id(listingId)}/my-activity`, { signal }),
   requestSample: (listingId: string, body: SampleRequestBody) =>
     post<Sample>(`/api/listings/${id(listingId)}/samples`, body),
+  /** Step 2: buyer creates a pending_payment order (24h window) from an agreed negotiation thread. */
+  createOrderFromNegotiation: (threadId: string) =>
+    post<Order>(`/api/negotiations/${id(threadId)}/order`),
 
   // farmer
   approveSample: (sampleId: string) => post<Sample>(`/api/samples/${id(sampleId)}/approve`),
@@ -60,8 +63,10 @@ export const tradeApi = {
 
   // shared
   summary: (signal?: AbortSignal) => apiRequest<TradeSummary>("/api/trade/summary", { signal }),
-  negotiations: (params: PageQuery & { status?: ThreadStatus | null; listing_id?: string | null } = {}, signal?: AbortSignal) =>
-    apiRequest<Page<Thread>>(`/api/negotiations${query({ ...params })}`, { signal }),
+  negotiations: (
+    params: PageQuery & { status?: ThreadStatus | null; listing_id?: string | null } = {},
+    signal?: AbortSignal,
+  ) => apiRequest<Page<Thread>>(`/api/negotiations${query({ ...params })}`, { signal }),
   negotiation: (threadId: string, signal?: AbortSignal) =>
     apiRequest<ThreadDetail>(`/api/negotiations/${id(threadId)}`, { signal }),
   makeOffer: (threadId: string, body: MakeOfferBody) =>
@@ -76,7 +81,10 @@ export const tradeApi = {
     apiRequest<MessagePage>(`/api/negotiations/${id(threadId)}/messages${query(params)}`, { signal }),
   /** clientId: the app's id for this send, so a retry never posts the message twice. */
   sendMessage: (threadId: string, body: string, clientId?: string) =>
-    post<Message>(`/api/negotiations/${id(threadId)}/messages`, clientId ? { body, client_message_id: clientId } : { body }),
+    post<Message>(
+      `/api/negotiations/${id(threadId)}/messages`,
+      clientId ? { body, client_message_id: clientId } : { body },
+    ),
   markRead: (threadId: string) => post<null>(`/api/negotiations/${id(threadId)}/read`),
   orders: (params: PageQuery & { status?: OrderStatus | null } = {}, signal?: AbortSignal) =>
     apiRequest<Page<Order>>(`/api/orders${query({ ...params })}`, { signal }),

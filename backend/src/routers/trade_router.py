@@ -37,6 +37,7 @@ from src.schemas.trade import (
 )
 from src.services import activity_services, negotiation_services, order_services, sample_services
 from src.services.trade_common import TRADE_ROLES
+from src.services.order_services import create_order_from_thread
 
 router = APIRouter(prefix="/api", tags=["trade"])
 
@@ -181,6 +182,14 @@ def mark_read(thread_id: UUID, user: UserModel = Depends(trader), db: Session = 
     negotiation_services.mark_read(db, user, thread_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
+@router.post("/negotiations/{thread_id}/order", response_model=OrderOut, status_code=status.HTTP_201_CREATED)
+def create_order_from_negotiation(
+    thread_id: UUID,
+    user: UserModel = Depends(buyer_only),
+    db: Session = Depends(get_db),
+) -> OrderOut:
+    """Create a pending-payment order (24h window) after a negotiation reaches agreement."""
+    return order_services.create_order_from_thread(db, user, thread_id)
 
 @router.get("/orders", response_model=Page[OrderOut])
 def list_orders(

@@ -20,7 +20,8 @@ export type OrderStatus =
   | "delivered"
   | "completed"
   | "disputed"
-  | "cancelled";
+  | "cancelled"
+  | "pending_payment";
 export type SampleStatus = "requested" | "approved" | "shipped" | "delivered" | "rejected" | "cancelled";
 /** pending_review and rejected (migration 011): a new listing waits for its district agent. */
 export type ListingStatus = "pending_review" | "active" | "rejected" | "reserved" | "sold" | "expired" | "cancelled";
@@ -172,10 +173,11 @@ export interface Order {
   balance_due_date?: string | null;
   /** The Biponi confirmation fee still to pay (order detail only). Transport waits for it. */
   confirmation_fee_left?: Decimal | null;
+  payment_due_at?: string | null;
 }
 
 export interface AcceptOfferResult {
-  order: Order;
+  order: Order | null;
   thread: ThreadDetail;
 }
 

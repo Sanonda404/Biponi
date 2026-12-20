@@ -96,6 +96,7 @@ from src.services.payment_provider import (
 from src.services.refund_services import OPEN as OPEN_REFUNDS
 from src.services.refund_services import auto_refund_payment, refunds_for_order
 from src.services.trade_common import conflict, db_clock, dhaka_today, invalid, not_found, page_count, write_transaction
+from src.core.config import Config
 
 logger = logging.getLogger(__name__)
 
@@ -121,6 +122,10 @@ E_NO_FEE = "There is no confirmation fee left to pay on this order."
 
 REF_TYPE = "order"
 
+config = Config()
+
+def _bkash_mock_enabled() -> bool:
+    return config.BKASH_MOCK_MODE
 
 # ---------------------------------------------------------------------------
 # views
@@ -180,8 +185,13 @@ def bkash_available(db: Session, provider: PaymentProvider | None) -> tuple[bool
     return True, None
 
 
-def _options(db: Session, order: Any, charges: Charges, provider: PaymentProvider | None,
-             payments: list[Any]) -> PaymentOptions:
+def _options(
+    db: Session,
+    order: Any,
+    charges: Charges,
+    provider: PaymentProvider | None,
+    payments: list[Any],
+) -> PaymentOptions:
     status = value_of(order.status)
     verifying = any(p.status == "verifying" for p in payments)
     group_open = _group_open(db, order.order_id)
@@ -196,6 +206,8 @@ def _options(db: Session, order: Any, charges: Charges, provider: PaymentProvide
         common = E_VERIFYING
 
     bkash_ok, bkash_reason = bkash_available(db, provider)
+    if not bkash_ok and common is None and _bkash_mock_enabled():
+        bkash_ok, bkash_reason = True, None
     if common:
         bkash_ok, bkash_reason = False, common
 
@@ -215,18 +227,30 @@ def _options(db: Session, order: Any, charges: Charges, provider: PaymentProvide
     terms = order_terms(db, order.order_id)
     if cod_ok and terms.payment_terms == FULL_ADVANCE:
         cod_ok, cod_reason = False, E_COD_TERMS
+
     # What the buyer would pay now with each method (the COD fee only applies to cash).
     bkash_charges = order_charges(db, order, with_cod=False)
     fee_left = bkash_charges.confirmation_fee_left
     bkash_due = bkash_charges.due
     plan = payment_terms.schedule(terms, bkash_charges, dhaka_today(db))
-    return PaymentOptions(bkash=bkash_ok, bkash_reason=bkash_reason, cod=cod_ok, cod_reason=cod_reason,
-                          bkash_amount=max(bkash_due, ZERO), cod_amount=max(cod_due, ZERO),
-                          payment_terms=terms.payment_terms, advance_amount=terms.advance_amount,
-                          due_now=plan.due_now, due_later=plan.due_later, balance_due_date=terms.balance_due_date,
-                          overdue=plan.overdue, partial_allowed=bkash_ok,
-                          confirmation_fee=bkash_charges.platform_fee, confirmation_fee_left=fee_left,
-                          confirmation_fee_paid=fee_left <= ZERO)
+    return PaymentOptions(
+        bkash=bkash_ok,
+        bkash_reason=bkash_reason,
+        cod=cod_ok,
+        cod_reason=cod_reason,
+        bkash_amount=max(bkash_due, ZERO),
+        cod_amount=max(cod_due, ZERO),
+        payment_terms=terms.payment_terms,
+        advance_amount=terms.advance_amount,
+        due_now=plan.due_now,
+        due_later=plan.due_later,
+        balance_due_date=terms.balance_due_date,
+        overdue=plan.overdue,
+        partial_allowed=bkash_ok,
+        confirmation_fee=bkash_charges.platform_fee,
+        confirmation_fee_left=fee_left,
+        confirmation_fee_paid=fee_left <= ZERO,
+    )
 
 
 def _state(order: Any, charges: Charges, payments: list[Any]) -> str:
@@ -324,10 +348,16 @@ def badges(db: Session, me: UserModel, order_ids: list[UUID]) -> list[OrderPayme
 
 
 def payment_config(db: Session, provider: PaymentProvider | None) -> PaymentConfigOut:
+    cfg = get_config()
     settings = current_settings(db)
     available, _ = bkash_available(db, provider)
-    mode = get_config().BKASH_MODE if available else None
-    return PaymentConfigOut(bkash_available=available, cod_enabled=bool(settings.cod_enabled), bkash_mode=mode)
+    mode = cfg.BKASH_MODE if available else None
+    return PaymentConfigOut(
+        bkash_available=available,
+        cod_enabled=bool(settings.cod_enabled),
+        bkash_mode=mode,
+        bkash_mock_mode=bool(cfg.BKASH_MOCK_MODE and cfg.BKASH_MODE != "production"),
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -601,6 +631,16 @@ def finalize(db: Session, payment_id: UUID, result: ProviderPayment | None, *, a
         post_journal(db, key=f"payment:{payment_id}", kind="payment_received", order_id=order_id,
                      payment_id=payment_id, created_by=actor_id, memo="bKash payment received",
                      lines=[Line("platform_cash", money(p.amount)), Line("order_escrow", -money(p.amount), order_id=order_id)])
+        if value_of(order.status) == OrderStatus.PENDING_PAYMENT.value:
+            db.execute(
+                update(Order)
+                .where(Order.order_id == order_id, Order.status == OrderStatus.PENDING_PAYMENT)
+                .values(
+                    status=OrderStatus.CONFIRMED,
+                    confirmed_at=func.clock_timestamp(),
+                )
+                .execution_options(synchronize_session=False)
+            )
         crop = settlement_services.crop_of(db, order_id)
         notify(db, [p.buyer_id], type=NotificationType.ORDER_UPDATE, title="Payment successful",
                body=f"{crop}: {taka(p.amount)} paid with bKash.", ref_type=REF_TYPE, ref_id=order_id)
@@ -849,3 +889,132 @@ def on_order_cancelled(db: Session, order_id: UUID, actor_id: UUID) -> None:
             order = order or order_row(db, order_id)
             auto_refund_payment(db, order, p, reason="The order was cancelled.", actor=actor_id)
     # A "verifying" payment is left to finish: if bKash confirms it, finalize() refunds it.
+
+E_WINDOW_EXPIRED = "The 24-hour payment window for this order has expired."
+
+
+def _assert_not_expired(db: Session, order: Any) -> None:
+    due_at = getattr(order, "payment_due_at", None)
+    if value_of(order.status) == OrderStatus.PENDING_PAYMENT.value and due_at is not None:
+        if due_at <= db_clock(db):
+            from src.services import order_services
+            order_services.expire_unpaid_orders(db, order_ids=[order.order_id])
+            raise conflict(E_WINDOW_EXPIRED)
+
+
+from uuid import uuid4
+
+
+def mock_pay_bkash(db: Session, me: UserModel, order_id: UUID, body: StartPaymentIn) -> PaymentOut:
+    """Demo/dev-only instant bKash completion (never allowed in production)."""
+    cfg = get_config()
+    if not cfg.BKASH_MOCK_MODE or cfg.BKASH_MODE == "production":
+        raise unavailable(E_BKASH_OFF)
+
+    with write_transaction(db):
+        order = _payable_order(db, me, order_id)
+        _assert_not_expired(db, order)
+        existing = _by_key(db, me, order_id, body.idempotency_key)
+        if existing is not None:
+            return payment_out(existing)
+        live = _live(db, order_id)
+        if live is not None and live.status == "verifying":
+            raise conflict(E_VERIFYING)
+        if live is not None:
+            _cancel_live(db, live, me.user_id, "Replaced by mock bKash payment.")
+
+        charges = order_charges(db, order, with_cod=False)
+        if charges.due <= ZERO:
+            raise conflict(E_PAID)
+        parts = charges.remaining_parts()
+        amount = money(sum(parts.values(), ZERO))
+        now = db_clock(db)
+        provider_payment_id = f"MOCK-PAY-{order_id.hex[:12]}-{uuid4().hex[:8]}"
+        payment_id = db.execute(
+            insert(OrderPayment).values(
+                order_id=order_id, buyer_id=me.user_id, method="bkash", status="verifying",
+                amount=amount, subtotal=parts["subtotal"], delivery_fee=parts["delivery_fee"],
+                platform_fee=parts["platform_fee"], cod_fee=parts["cod_fee"], discount=ZERO,
+                settings_id=charges.settings.settings_id, idempotency_key=body.idempotency_key,
+                provider_payment_id=provider_payment_id,
+                provider_status="MockInitiated", expires_at=now + timedelta(minutes=BKASH_SESSION_MINUTES),
+                created_at=func.clock_timestamp(), updated_at=func.clock_timestamp(),
+            ).returning(OrderPayment.payment_id)
+        ).scalar_one()
+        payment_event(db, payment_id, "mock_created", to_status="verifying", actor_id=me.user_id,
+                      detail={"amount": f"{amount:.2f}", "mode": "mock"})
+
+    fake_result = ProviderPayment(
+        status="completed",
+        provider_payment_id=provider_payment_id,
+        trx_id=f"MOCK-TRX-{payment_id.hex[:12]}",
+        amount=amount,
+        currency="BDT",
+        invoice=str(payment_id),
+        payer_account="01700000000",
+        raw={"mock": True},
+    )
+    finalize(db, payment_id, fake_result, actor_id=me.user_id)
+    return _fresh(db, payment_id)
+
+def mock_pay_driver_fare(
+    db: Session,
+    me: UserModel,
+    job_id: UUID,
+    idempotency_key: str,
+) -> PaymentOut:
+    """Demo/dev-only instant bKash settlement for a transport job's agreed fare."""
+    cfg = get_config()
+    if not cfg.BKASH_MOCK_MODE or cfg.BKASH_MODE == "production":
+        raise unavailable(E_BKASH_OFF)
+
+    with write_transaction(db):
+        job = _locked_transport_job(db, job_id)  # load job + verify me is buyer
+        if value_of(job.driver_payment_mode) != "on_driver_confirm":
+            raise conflict("Driver fare is not set to settle on confirmation.")
+        if value_of(job.status) not in {"assigned", "in_progress", "completed"}:
+            raise conflict("Transport job is not ready for fare settlement.")
+        fare = money(job.agreed_fare or ZERO)
+        if fare <= ZERO:
+            raise conflict("Transport job has no agreed fare.")
+
+        order = _payable_order(db, me, job.order_id)
+        existing = _by_key(db, me, job.order_id, idempotency_key)
+        if existing is not None:
+            return payment_out(existing)
+
+        live = _live(db, job.order_id)
+        if live is not None and live.status == "verifying":
+            raise conflict(E_VERIFYING)
+        if live is not None:
+            _cancel_live(db, live, me.user_id, "Replaced by mock driver fare payment.")
+
+        charges = order_charges(db, order, with_cod=False)
+        now = db_clock(db)
+        provider_payment_id = f"MOCK-FARE-{job_id.hex[:12]}-{uuid4().hex[:8]}"
+        payment_id = db.execute(
+            insert(OrderPayment).values(
+                order_id=job.order_id, buyer_id=me.user_id, method="bkash", status="verifying",
+                amount=fare, subtotal=ZERO, delivery_fee=fare,
+                platform_fee=ZERO, cod_fee=ZERO, discount=ZERO,
+                settings_id=charges.settings.settings_id, idempotency_key=idempotency_key,
+                provider_payment_id=provider_payment_id,
+                provider_status="MockFareInitiated", expires_at=now + timedelta(minutes=BKASH_SESSION_MINUTES),
+                created_at=func.clock_timestamp(), updated_at=func.clock_timestamp(),
+            ).returning(OrderPayment.payment_id)
+        ).scalar_one()
+        payment_event(db, payment_id, "mock_fare_created", to_status="verifying", actor_id=me.user_id,
+                      detail={"job_id": str(job_id), "amount": f"{fare:.2f}", "mode": "mock"})
+
+    fake_result = ProviderPayment(
+        status="completed",
+        provider_payment_id=provider_payment_id,
+        trx_id=f"MOCK-FARE-TRX-{payment_id.hex[:12]}",
+        amount=fare,
+        currency="BDT",
+        invoice=f"{job_id}:{payment_id}",
+        payer_account="01700000000",
+        raw={"mock": True, "job_id": str(job_id), "kind": "driver_fare"},
+    )
+    finalize(db, payment_id, fake_result, actor_id=me.user_id)
+    return _fresh(db, payment_id)

@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowRight, CalendarDays, MapPin, Package } from "lucide-react";
+import { ArrowRight, CalendarDays, MapPin, Package, Wallet } from "lucide-react";
 import { useLanguage } from "../language-context";
 import { Button } from "../ui/button";
 import { DeliveryStatus } from "../marketplace/DeliveryStatus";
@@ -7,13 +7,22 @@ import { cropName, formatTaka, locationLabel } from "../../lib/marketplace-query
 import { formatQuantity } from "../../lib/units";
 import { jobPath, loadText, vehicleLabel } from "../../lib/transport-format";
 import { nextDriverStep } from "../../lib/delivery-stages";
-import type { TransportJob } from "../../lib/transport-types";
+import type { DriverPaymentMode, TransportJob } from "../../lib/transport-types";
+
+function driverPaymentModeLabel(mode: DriverPaymentMode | null | undefined): string | null {
+  if (mode === "on_driver_confirm") return "Driver pay: Settle on driver confirmation";
+  if (mode === "cash_to_driver") return "Driver pay: Cash to driver (COD)";
+  return null;
+}
 
 /** Where from and where to (union level), crop, load and dates of a transport job. */
 export function RouteSummary({ job }: { job: TransportJob }) {
   const { t, language } = useLanguage();
   const from = locationLabel(job.pickup_area, language) || t("Pickup area not set");
   const to = locationLabel(job.destination_area, language) || t("Destination area not set");
+  const paymentMode = job.driver_payment_mode;
+  const paymentLabel = driverPaymentModeLabel(paymentMode);
+
   return (
     <div className="space-y-1.5 text-sm">
       <p className="flex items-start gap-2">
@@ -34,6 +43,12 @@ export function RouteSummary({ job }: { job: TransportJob }) {
         <p className="flex items-center gap-2 text-muted-foreground">
           <CalendarDays className="size-4 shrink-0 text-primary" />
           {t("Pickup")} {t(job.pickup_date ?? "—")} · {t("Delivery")} {t(job.expected_delivery_date ?? "—")}
+        </p>
+      )}
+      {paymentLabel && (
+        <p className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Wallet className="size-3.5 shrink-0 text-primary" />
+          <span>{t(paymentLabel)}</span>
         </p>
       )}
     </div>

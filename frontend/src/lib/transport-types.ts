@@ -16,6 +16,7 @@ export type ProgressPct = 0 | 10 | 25 | 50 | 75 | 100;
 export type NextProgressPct = 10 | 25 | 50 | 75 | 100;
 export type Relation = "buyer" | "farmer" | "driver" | "prospective_driver";
 export type DriverBlocker = "profile" | "verification" | "availability" | "vehicle_type" | "vehicle_reg_no" | "capacity_kg";
+export type DriverPaymentMode = "on_driver_confirm" | "cash_to_driver"
 
 export interface LatLng {
   lat: number;
@@ -154,6 +155,7 @@ export interface TransportJob {
   started_at: string | null;
   completed_at: string | null;
   cancellation: TransportCancellation | null;
+  driver_payment_mode?: DriverPaymentMode | null
 }
 
 export interface TransportJobDetail extends TransportJob {
@@ -228,6 +230,7 @@ export interface TransportRequestBody {
   /** Required for crops sold by the piece; defaults to the order quantity for kg orders. */
   estimated_load_kg?: Decimal | null;
   conditions?: string | null;
+  driver_payment_mode: DriverPaymentMode
 }
 
 export interface TransportOfferBody {

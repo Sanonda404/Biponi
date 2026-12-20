@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Check,
+  Clock,
   ExternalLink,
   Handshake,
   Loader2,
@@ -134,7 +135,6 @@ function AlignedOfferHistory({
     );
   }
 
-  // Show newest first in the timeline so the latest round is immediately visible
   const ordered = [...offers].reverse();
 
   return (
@@ -213,11 +213,15 @@ export function ThreadView({
   thread,
   onChange,
   onOrderCreated,
+  onCreateOrder,
+  creatingOrder = false,
   onConflict,
 }: {
   thread: ThreadDetail;
   onChange: (thread: ThreadDetail) => void;
   onOrderCreated?: (order: Order) => void;
+  onCreateOrder?: () => void | Promise<void>;
+  creatingOrder?: boolean;
   onConflict?: () => void;
 }) {
   const { t } = useLanguage();
@@ -268,8 +272,12 @@ export function ThreadView({
     try {
       const result = await tradeApi.acceptOffer(pending.offer_id);
       onChange(result.thread);
-      setNotice("Offer accepted. Your order is confirmed.");
-      onOrderCreated?.(result.order);
+      setNotice(
+        result.order
+          ? "Offer accepted. Your order is ready."
+          : "Price agreed. No order is created yet—next, the buyer creates the order to open the 24-hour payment window.",
+      );
+      if (result.order) onOrderCreated?.(result.order);
     } catch (err) {
       fail(err);
     } finally {
@@ -307,20 +315,24 @@ export function ThreadView({
     }
   }
 
+  const termsNote =
+    pending?.payment_terms === "deferred" ||
+    pending?.payment_terms === "partial_due_date"
+      ? myRole === "farmer"
+        ? " The agreed payment terms include a later balance date with no interest."
+        : " The agreed payment terms keep the balance due by the date in this offer."
+      : "";
+
   const confirmText: Record<
     Exclude<Confirm, null>,
     { title: string; body: string; action: string }
   > = {
     accept: {
-      title: "Accept this offer?",
-      body: !pending?.payment_terms
-        ? "An order is created at once and the quantity is reserved from the listing."
-        : myRole === "farmer" &&
-            (pending.payment_terms === "deferred" ||
-              pending.payment_terms === "partial_due_date")
-          ? "An order is created at once. You agree to be paid the rest later, by the date in this offer. No interest is charged."
-          : "An order is created at once, with the payment terms in this offer.",
-      action: "Accept and create order",
+      title: "Agree to this offer?",
+      body:
+        "This marks the negotiation as agreed and locks the price—it does NOT create an order or reserve stock yet. Next, the buyer creates the order to open a 24-hour payment window, pays (including the 5% platform fee) to confirm, and then chooses transport." +
+        termsNote,
+      action: "Agree to terms",
     },
     reject: {
       title: "Reject this offer?",
@@ -339,8 +351,8 @@ export function ThreadView({
     },
   };
   const asksReason = confirm === "reject" || confirm === "close";
-
   const latestIsMine = latestOffer?.proposed_by === myRole;
+  const isAgreedWithoutOrder = thread.status === "agreed" && !thread.order_id;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
@@ -403,6 +415,47 @@ export function ThreadView({
             )}
           </div>
         </section>
+
+        {isAgreedWithoutOrder && (
+          <section className="space-y-2 rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-4 text-sm">
+            <div className="flex items-center gap-2 font-semibold text-emerald-950 dark:text-emerald-200">
+              <Clock className="size-4 shrink-0" />
+              <span>{t("What happens next after agreeing")}</span>
+            </div>
+            <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+              <li>
+                {t(
+                  myRole === "buyer"
+                    ? "Stock is not reserved yet. Click Create order to reserve stock and start a 24-hour payment window."
+                    : "Stock is not reserved yet. Wait for the buyer to create the order and start the 24-hour payment window.",
+                )}
+              </li>
+              <li>
+                {t(
+                  "If unpaid after 24 hours, the order cancels automatically and listing stock is restored.",
+                )}
+              </li>
+              <li>
+                {t(
+                  "Once paid (including the 5% platform fee), the order is confirmed and transport can be arranged.",
+                )}
+              </li>
+            </ul>
+            {myRole === "buyer" && onCreateOrder && (
+              <div className="pt-1">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => void onCreateOrder()}
+                  disabled={creatingOrder || busy}
+                >
+                  {creatingOrder && <Loader2 className="animate-spin" />}
+                  {t("Create order (24h pay window)")}
+                </Button>
+              </div>
+            )}
+          </section>
+        )}
 
         <SuccessNote message={notice} />
         <ActionError message={error} />

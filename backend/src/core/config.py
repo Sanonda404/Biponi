@@ -176,6 +176,9 @@ class Config:
         self.BKASH_TOKEN_CACHE_FILE = _env("BKASH_TOKEN_CACHE_FILE")
         # Where bKash sends the buyer back: the frontend's /payments/bkash/return page.
         # In the sandbox it defaults to the first frontend origin (the local dev server).
+        self.BKASH_MOCK_MODE = _as_bool(os.getenv("BKASH_MOCK_MODE"), default=False)
+        if self.BKASH_MOCK_MODE and self.BKASH_MODE == "production":
+            raise ValueError("BKASH_MOCK_MODE cannot be enabled when BKASH_MODE is 'production'.")
         self.PAYMENT_RETURN_BASE_URL = (_env("PAYMENT_RETURN_BASE_URL") or "").rstrip("/") or None
         if self.PAYMENT_RETURN_BASE_URL and not self.PAYMENT_RETURN_BASE_URL.startswith(("https://", "http://localhost", "http://127.0.0.1")):
             raise ValueError("PAYMENT_RETURN_BASE_URL must be https (or a localhost address for development).")
@@ -229,7 +232,8 @@ class Config:
     def __repr__(self) -> str:  # never print secrets
         return (f"Config(photo_storage_configured={self.photo_storage_configured}, "
                 f"media_storage={self.MEDIA_STORAGE!r}, "
-                f"bkash_configured={self.bkash_configured}, bkash_mode={self.BKASH_MODE!r})")
+                f"bkash_configured={self.bkash_configured}, bkash_mode={self.BKASH_MODE!r}), "
+                f"bkash_mock_mode={self.BKASH_MOCK_MODE!r}")
 
 
 @lru_cache

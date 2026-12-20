@@ -439,5 +439,99 @@
   ["Refund issued for your sale", "আপনার বিক্রির টাকা ফেরত দেওয়া হয়েছে"],
   ["Refund request declined", "ফেরতের অনুরোধ নাকচ"],
   ["Refund to process", "প্রক্রিয়া করার ফেরত"],
-  ["You can now withdraw your earnings.", "আপনি এখন আপনার আয় তুলতে পারবেন।"]
+  ["You can now withdraw your earnings.", "আপনি এখন আপনার আয় তুলতে পারবেন।"],
+  [
+    "Could not create the order.",
+    "অর্ডার তৈরি করা যায়নি।"
+  ],
+  [
+    "Agreement next steps",
+    "সম্মতির পরবর্তী ধাপ"
+  ],
+  [
+    "Price agreed — order not confirmed yet",
+    "দরদাম সম্মত হয়েছে — অর্ডার এখনো নিশ্চিত হয়নি"
+  ],
+  [
+    "Accepting locks the agreed terms without deducting stock yet. Create the order next to reserve stock and open a 24-hour payment window (a 5% platform fee applies at checkout).",
+    "সম্মত হলে শর্তাবলি লক হবে, তবে এখনো স্টক কাটা হবে না। স্টক সংরক্ষণ ও ২৪ ঘণ্টার পেমেন্ট সময়সীমা চালু করতে পরবর্তীতে অর্ডার তৈরি করুন (চেকআউটে ৫% প্ল্যাটফর্ম ফি প্রযোজ্য)।"
+  ],
+  [
+    "The agreed price is locked, but stock is not reserved yet. Wait for the buyer to create the order and complete payment within 24 hours; transport is arranged after confirmation.",
+    "সম্মত দাম লক হয়েছে, তবে এখনো স্টক সংরক্ষিত হয়নি। ক্রেতার অর্ডার তৈরি এবং ২৪ ঘণ্টার মধ্যে পেমেন্ট সম্পন্ন করার জন্য অপেক্ষা করুন; নিশ্চিত হওয়ার পর পরিবহনের ব্যবস্থা করা হবে।"
+  ],
+  [
+    "Flow: Agree → Create Order (24h window) → Pay & Confirm → Transport",
+    "ধাপসমূহ: সম্মতি → অর্ডার তৈরি (২৪ ঘণ্টা সময়) → পেমেন্ট ও নিশ্চিতকরণ → পরিবহন"
+  ],
+  [
+    "Creating order…",
+    "অর্ডার তৈরি হচ্ছে…"
+  ],
+  [
+    "Create order (24h pay window)",
+    "অর্ডার তৈরি করুন (২৪ ঘণ্টা পেমেন্ট সময়)"
+  ],
+  [
+    "Offer accepted. Your order is ready.",
+    "অফার গৃহীত হয়েছে। আপনার অর্ডার প্রস্তুত।"
+  ],
+  [
+    "Price agreed. No order is created yet—next, the buyer creates the order to open the 24-hour payment window.",
+    "দরদাম সম্মত হয়েছে। এখনো কোনো অর্ডার তৈরি হয়নি—পরবর্তী ধাপে ক্রেতা ২৪ ঘণ্টার পেমেন্ট সময়সীমা চালু করতে অর্ডার তৈরি করবেন।"
+  ],
+  [
+    "Agree to this offer?",
+    "এই অফারে সম্মত হবেন?"
+  ],
+  [
+    "This marks the negotiation as agreed and locks the price—it does NOT create an order or reserve stock yet. Next, the buyer creates the order to open a 24-hour payment window, pays (including the 5% platform fee) to confirm, and then chooses transport.",
+    "এটি দরদামকে সম্মত হিসেবে চিহ্নিত করবে এবং দাম লক করবে—তবে এখনো কোনো অর্ডার তৈরি বা স্টক সংরক্ষণ হবে না। পরবর্তীতে ক্রেতা ২৪ ঘণ্টার পেমেন্ট সময়সীমা চালু করতে অর্ডার তৈরি করবেন, নিশ্চিত করতে পেমেন্ট (৫% প্ল্যাটফর্ম ফিসহ) করবেন এবং তারপর পরিবহন বেছে নেবেন।"
+  ],
+  [
+    " The agreed payment terms include a later balance date with no interest.",
+    " সম্মত পেমেন্ট শর্তের মধ্যে সুদবিহীন পরবর্তী তারিখে বকেয়া পরিশোধের সুযোগ অন্তর্ভুক্ত রয়েছে।"
+  ],
+  [
+    " The agreed payment terms keep the balance due by the date in this offer.",
+    " সম্মত পেমেন্ট শর্ত অনুযায়ী এই অফারের নির্ধারিত তারিখের মধ্যে বকেয়া পরিশোধ করতে হবে।"
+  ],
+  [
+    "Agree to terms",
+    "শর্তে সম্মত হন"
+  ],
+  [
+    "What happens next after agreeing",
+    "সম্মত হওয়ার পর যা হবে"
+  ],
+  [
+    "Stock is not reserved yet. Click Create order to reserve stock and start a 24-hour payment window.",
+    "এখনো স্টক সংরক্ষিত হয়নি। স্টক সংরক্ষণ ও ২৪ ঘণ্টার পেমেন্ট সময়সীমা শুরু করতে অর্ডার তৈরি করুন-এ ক্লিক করুন।"
+  ],
+  [
+    "Stock is not reserved yet. Wait for the buyer to create the order and start the 24-hour payment window.",
+    "এখনো স্টক সংরক্ষিত হয়নি। ক্রেতার অর্ডার তৈরি এবং ২৪ ঘণ্টার পেমেন্ট সময়সীমা শুরু করার জন্য অপেক্ষা করুন।"
+  ],
+  [
+    "If unpaid after 24 hours, the order cancels automatically and listing stock is restored.",
+    "২৪ ঘণ্টার মধ্যে পেমেন্ট না করা হলে অর্ডার স্বয়ংক্রিয়ভাবে বাতিল হয়ে যাবে এবং লিস্টিংয়ের স্টক পুনরায় যোগ হবে।"
+  ],
+  [
+    "Once paid (including the 5% platform fee), the order is confirmed and transport can be arranged.",
+    "পেমেন্ট সম্পন্ন হলে (৫% প্ল্যাটফর্ম ফিসহ) অর্ডারটি নিশ্চিত হবে এবং পরিবহনের ব্যবস্থা করা যাবে।"
+  ],
+  ["How will the driver be paid?", "ড্রাইভারকে কীভাবে পেমেন্ট করা হবে?"],
+  ["Settle on driver confirmation (recommended)", "ড্রাইভার কনফার্মেশনে নিষ্পত্তি (প্রস্তাবিত)"],
+  ["Does not add the driver's fare to COD cash collection; settles the agreed fare upon delivery confirmation.", "COD নগদ সংগ্রহে ড্রাইভারের ভাড়া যোগ করে না; ডেলিভারি নিশ্চিত হলে সম্মত ভাড়া নিষ্পত্তি হয়।"],
+  ["Cash to driver (COD)", "ড্রাইভারকে নগদ (COD)"],
+  ["Includes the driver's fare in COD cash collection when a driver is assigned.", "ড্রাইভার নির্ধারিত হলে COD নগদ সংগ্রহে ড্রাইভারের ভাড়া অন্তর্ভুক্ত হয়।"],
+  ["Complete payment within the 24-hour window first. Transport requests unlock once the order is confirmed.", "আগে ২৪ ঘণ্টার মধ্যে পেমেন্ট সম্পন্ন করুন। অর্ডার নিশ্চিত হলে পরিবহনের অনুরোধ করা যাবে।"],
+  ["Driver pay: Settle on driver confirmation", "ড্রাইভারের পারিশ্রমিক: কনফার্মেশনে নিষ্পত্তি"],
+  ["Driver pay: Cash to driver (COD)", "ড্রাইভারের পারিশ্রমিক: ড্রাইভারকে নগদ (COD)"],
+  ["Mock bKash payment completed. Order is now confirmed.", "মক বিকাশ পেমেন্ট সম্পন্ন হয়েছে। অর্ডারটি এখন নিশ্চিত।"],
+  ["Mock bKash payment failed.", "মক বিকাশ পেমেন্ট ব্যর্থ হয়েছে।"],
+  ["Mock bKash pay & confirm", "মক বিকাশ পেমেন্ট ও নিশ্চিত করুন"],
+  ["Mock pay", "মক পেমেন্ট"],
+  ["& confirm order", "ও অর্ডার নিশ্চিত করুন"],
+  ["choose transport below and specify how the driver will be paid.","আপনি নিচের যেকোনো একটি পরিবহন বেছে নিতে পারেন এবং সেই অনুযায়ী ড্রাইভারকে পেমেন্ট করতে পারেন"]
 ]

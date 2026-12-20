@@ -115,6 +115,7 @@ PROGRESS_LABELS = {
     100: "Delivered",
 }
 
+DriverPaymentMode = Literal["on_driver_confirm", "cash_to_driver"]
 
 def next_progress(current: int | None, *, pickup_arrival: bool = True) -> int | None:
     """The only milestone that may follow `current` (None: nothing recorded, or finished).
@@ -156,6 +157,7 @@ class TransportRequestIn(_TIn):
     # for kg orders it defaults to the order quantity.
     estimated_load_kg: DecIn | None = Field(default=None, gt=0, le=MAX_QTY)
     conditions: str | None = Field(default=None, max_length=MAX_CONDITIONS * 2)
+    driver_payment_mode : DriverPaymentMode
 
     @field_validator("conditions")
     @classmethod
@@ -365,6 +367,7 @@ class TransportJobOut(_TOut):
     destination_area: ListingLocation | None = None
     pickup_date: date | None = None
     expected_delivery_date: date | None = None
+    driver_payment_mode : DriverPaymentMode
     required_vehicle_type: VehicleTypeName | None = None
     total_load_kg: Dec | None = None
     conditions: str | None = None

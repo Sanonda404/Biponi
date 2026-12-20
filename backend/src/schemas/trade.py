@@ -60,7 +60,7 @@ DecIn = Annotated[Decimal, Field(decimal_places=2, allow_inf_nan=False)]
 Role = Literal["buyer", "farmer"]
 EffectiveOfferStatus = Literal["pending", "countered", "accepted", "rejected", "expired", "withdrawn", "cancelled"]
 ThreadStatus = Literal["open", "agreed", "closed", "expired"]
-OrderStatusName = Literal["confirmed", "awaiting_driver", "in_transit", "delivered", "completed", "disputed", "cancelled"]
+OrderStatusName = Literal["pending_payment","confirmed", "awaiting_driver", "in_transit", "delivered", "completed", "disputed", "cancelled"]
 SampleStatusName = Literal["requested", "approved", "shipped", "delivered", "rejected", "cancelled"]
 ListingStatusName = Literal["active", "reserved", "sold", "expired", "cancelled", "pending_review", "rejected"]
 SellingUnitName = Literal["kg", "piece", "maund"]
@@ -403,7 +403,7 @@ class OrderOut(_Out):
     delivery_address: str | None = None
     thread_id: UUID | None = None
     accepted_offer_id: UUID | None = None
-    confirmed_at: datetime
+    confirmed_at: datetime | None = None
     completed_at: datetime | None = None
     cancellation: Cancellation | None = None
     permissions: OrderPermissions
@@ -417,7 +417,7 @@ class OrderOut(_Out):
 
 
 class AcceptOfferOut(_Out):
-    order: OrderOut
+    order: OrderOut | None
     thread: ThreadDetail
 
 

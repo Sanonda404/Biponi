@@ -1,7 +1,6 @@
 // /orders/:orderId/checkout — the buyer chooses how to pay for one order: bKash (redirect to
-// bKash's own page, where the PIN and OTP are entered) or cash on delivery. Every amount is the
-// server's; the browser only picks a method. A payment is only "paid" after the server has
-// verified it with bKash (see BkashReturnPage).
+// bKash's own page, or gated mock bKash in non-production) or cash on delivery. Every amount is
+// the server's; the browser only picks a method.
 import { useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { Banknote, CheckCircle2, Loader2, Lock, Smartphone, Truck } from "lucide-react";
@@ -18,7 +17,7 @@ import { ApiError } from "../lib/api";
 import { formatDate, isListingId as isUuid } from "../lib/marketplace-query";
 import { newIdempotencyKey, paymentApi } from "../lib/payment-api";
 import { isPositive, orderPaymentStateInfo } from "../lib/payment-format";
-import type { OrderPayment } from "../lib/payment-types";
+import type { OrderPayment, PaymentConfig } from "../lib/payment-types";
 import { termsLabel } from "../lib/payment-terms";
 import { cn } from "../lib/utils";
 
@@ -59,22 +58,19 @@ function Checkout({ data, onChange, refresh }: { data: OrderPayment; onChange: (
   const { t } = useLanguage();
   const navigate = useNavigate();
   const config = useApiResource("payment-config", (signal) => paymentApi.config(signal));
-  const sandbox = config.state.status === "success" && config.state.data.bkash_mode === "sandbox";
+  const cfg = config.state.status === "success" ? (config.state.data as PaymentConfig & { bkash_mock_mode?: boolean }) : null;
+  const sandbox = cfg?.bkash_mode === "sandbox";
+  const bkashMockMode = Boolean(cfg?.bkash_mock_mode);
   const codChosen = data.state === "cod";
-  const [method, setMethod] = useState<Method>(data.options.bkash || codChosen ? "bkash" : "cod");
+  const bkashSelectable = data.options.bkash || bkashMockMode;
+  const [method, setMethod] = useState<Method>(bkashSelectable || codChosen ? "bkash" : "cod");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // One key per click-through; a retry after a network error reuses it so the server never
-  // starts two payments for one press.
   const key = useRef<string | null>(null);
-  // Migration 012: with agreed payment terms the buyer pays what they ask for now (the advance,
-  // or the balance once it is payable) or everything early. The server decides each amount.
   const options = data.options;
   const hasTerms = Boolean(options.payment_terms);
   const dueNow = options.due_now ?? options.bkash_amount;
   const [portion, setPortion] = useState<Portion>(isPositive(dueNow) ? "due_now" : "all");
-  // The Biponi confirmation fee confirms the order: until it is paid, transport cannot be
-  // requested. It can be paid on its own (e.g. before paying the rest in cash on delivery).
   const feeLeft = options.confirmation_fee_left ?? "0";
   const feeOwed = isPositive(feeLeft);
 
@@ -98,10 +94,10 @@ function Checkout({ data, onChange, refresh }: { data: OrderPayment; onChange: (
   const bkashAmount = portion === "fee" ? feeLeft : fullAmount;
   const amount = method === "bkash" ? bkashAmount : options.cod_amount;
   const splitChoice = hasTerms && isPositive(options.due_later ?? "0");
-  // Offer "only the fee" when it is less than the smallest other choice.
   const smallest = splitChoice && isPositive(dueNow) ? dueNow : options.bkash_amount;
   const feeChoice = feeOwed && Number(feeLeft) < Number(smallest);
   const portionChoice = (splitChoice || feeChoice) && method === "bkash";
+  const bkashReady = data.options.bkash || bkashMockMode;
 
   async function pay() {
     setBusy(true);
@@ -109,11 +105,19 @@ function Checkout({ data, onChange, refresh }: { data: OrderPayment; onChange: (
     key.current ??= newIdempotencyKey();
     try {
       if (method === "bkash") {
-        const pay = portion === "fee" ? "fee" : hasTerms ? portion : "due_now";
-        const started = await paymentApi.startBkash(data.order_id, key.current, pay);
+        const payPortion = portion === "fee" ? "fee" : hasTerms ? portion : "due_now";
+        if (bkashMockMode) {
+          const next = await paymentApi.payBkashMock(data.order_id, key.current, payPortion);
+          key.current = null;
+          void next;
+          refresh();
+          toast.success(t("Mock bKash payment completed. Order is now confirmed."));
+          navigate(`/orders/${encodeURIComponent(data.order_id)}`);
+          return;
+        }
+        const started = await paymentApi.startBkash(data.order_id, key.current, payPortion);
         const url = started.redirect_url ?? started.payment.redirect_url;
         if (!url) throw new Error("bKash did not return a payment page. Please try again.");
-        // Leave for bKash's own page; it sends the buyer back to /payments/bkash/return.
         window.location.assign(url);
         return;
       }
@@ -123,7 +127,6 @@ function Checkout({ data, onChange, refresh }: { data: OrderPayment; onChange: (
       toast.success(t("Cash on delivery chosen. Your delivery code is on the order page."));
       navigate(`/orders/${encodeURIComponent(data.order_id)}`);
     } catch (err) {
-      // A definite answer from the server ends this attempt; a network error keeps the key.
       if (err instanceof ApiError && err.status > 0) key.current = null;
       setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
       if (err instanceof ApiError && err.status === 409) refresh();
@@ -140,13 +143,17 @@ function Checkout({ data, onChange, refresh }: { data: OrderPayment; onChange: (
               value="bkash"
               selected={method === "bkash"}
               onSelect={setMethod}
-              disabled={!data.options.bkash}
+              disabled={!bkashReady}
               icon={<Smartphone />}
               title="bKash"
-              body="Pay now from your bKash account. You confirm with your PIN on bKash's secure page."
+              body={
+                bkashMockMode
+                  ? "Mock bKash mode is active. Pay now to immediately confirm this order without leaving Biponi."
+                  : "Pay now from your bKash account. You confirm with your PIN on bKash's secure page."
+              }
               amount={bkashAmount}
-              reason={data.options.bkash ? null : data.options.bkash_reason}
-              badge={sandbox ? "Test mode" : null}
+              reason={bkashReady ? null : data.options.bkash_reason}
+              badge={bkashMockMode ? "Mock mode" : sandbox ? "Test mode" : null}
             />
             <MethodCard
               value="cod"
@@ -188,17 +195,17 @@ function Checkout({ data, onChange, refresh }: { data: OrderPayment; onChange: (
                 />
               )}
               {splitChoice && (
-              <PortionCard
-                selected={portion === "due_now"}
-                disabled={!isPositive(dueNow)}
-                onSelect={() => {
-                  setPortion("due_now");
-                  key.current = null;
-                }}
-                title={isPositive(data.paid) ? "Pay what is due now" : "Advance payment"}
-                amount={dueNow}
-                note={isPositive(dueNow) ? null : "Nothing is payable yet under the agreed terms."}
-              />
+                <PortionCard
+                  selected={portion === "due_now"}
+                  disabled={!isPositive(dueNow)}
+                  onSelect={() => {
+                    setPortion("due_now");
+                    key.current = null;
+                  }}
+                  title={isPositive(data.paid) ? "Pay what is due now" : "Advance payment"}
+                  amount={dueNow}
+                  note={isPositive(dueNow) ? null : "Nothing is payable yet under the agreed terms."}
+                />
               )}
               <PortionCard
                 selected={portion === "all"}
@@ -226,13 +233,19 @@ function Checkout({ data, onChange, refresh }: { data: OrderPayment; onChange: (
             size="lg"
             className="w-full sm:w-auto"
             onClick={pay}
-            disabled={busy || verifying || (method === "bkash" ? !data.options.bkash : !data.options.cod || codChosen)}
+            disabled={busy || verifying || (method === "bkash" ? !bkashReady : !data.options.cod || codChosen)}
           >
             {busy ? <Loader2 className="animate-spin" /> : <Lock />}
             {method === "bkash" ? (
-              <>
-                {t("Pay")} <Taka value={amount} /> {t("with bKash")}
-              </>
+              bkashMockMode ? (
+                <>
+                  {t("Mock pay")} <Taka value={amount} /> {t("& confirm order")}
+                </>
+              ) : (
+                <>
+                  {t("Pay")} <Taka value={amount} /> {t("with bKash")}
+                </>
+              )
             ) : (
               t("Confirm cash on delivery")
             )}

@@ -158,6 +158,7 @@ class OrderStatus(str, Enum):
     COMPLETED = "completed"
     DISPUTED = "disputed"
     CANCELLED = "cancelled"
+    PENDING_PAYMENT = "pending_payment"
 
 class TransportJobStatus(str, Enum):
     OPEN = "open"

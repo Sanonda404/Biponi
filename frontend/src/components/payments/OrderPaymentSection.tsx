@@ -1,6 +1,6 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { CheckCircle2, Clock, CreditCard, Info, KeyRound, Loader2, Undo2, Wallet } from "lucide-react";
+import { CheckCircle2, Clock, CreditCard, Info, KeyRound, Loader2, Sparkles, Undo2, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "../language-context";
 import { Button } from "../ui/button";
@@ -18,7 +18,7 @@ import { ErrorState } from "../kit/States";
 import { useLiveResource } from "../../hooks/use-live-resource";
 import { ApiError } from "../../lib/api";
 import { fieldClass } from "../../lib/buyer";
-import { paymentApi } from "../../lib/payment-api";
+import { newIdempotencyKey, paymentApi } from "../../lib/payment-api";
 import {
   PAYMENT_METHOD_LABEL,
   formatDateTime,
@@ -28,45 +28,66 @@ import {
   paymentStatusInfo,
   refundStatusInfo,
 } from "../../lib/payment-format";
-import type { OrderPayment } from "../../lib/payment-types";
+import type { OrderPayment, PaymentConfig } from "../../lib/payment-types";
 import { CodCollectPanel } from "./CodCollectPanel";
 import { BreakdownList, StatusPill, Taka } from "./PaymentBits";
 
 /**
  * The money side of one order, on the order page. The buyer sees what is due, pays (through
- * the checkout page), reads the COD delivery code, confirms receipt and asks for a refund.
- * The farmer sees whether the buyer has paid and, when they hand the crop over themselves,
- * records the cash. Everything shown comes from the server; nothing is computed here.
+ * the checkout page or gated mock bKash in non-production), reads the COD delivery code,
+ * confirms receipt and asks for a refund.
  * Renders nothing before migration 009 (the endpoint answers 503).
  */
 export function OrderPaymentSection({ orderId, onOrderChanged }: { orderId: string; onOrderChanged?: () => void }) {
   const resource = useLiveResource(orderId, (signal) => paymentApi.order(orderId, signal), { pollMs: 30_000 });
+  const [bkashMockMode, setBkashMockMode] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    paymentApi
+      .config(controller.signal)
+      .then((cfg: PaymentConfig & { bkash_mock_mode?: boolean }) => {
+        if (!controller.signal.aborted) setBkashMockMode(Boolean(cfg?.bkash_mock_mode));
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setBkashMockMode(false);
+      });
+    return () => controller.abort();
+  }, [orderId]);
+
   if (resource.state.status !== "success") {
     if (resource.state.status === "loading") return <div className="skeleton h-40 w-full rounded-xl" aria-hidden />;
     const err = resource.state.error;
-    // Payments not set up yet (503) or no access: the order page works without this section.
     if (err instanceof ApiError && [403, 404, 503].includes(err.status)) return null;
     return <ErrorState message={err.message || "Could not load the payment for this order."} onRetry={resource.reload} />;
   }
   return (
-    <OrderPaymentView data={resource.state.data} onChange={resource.setData} refresh={resource.refresh} onOrderChanged={onOrderChanged} />
+    <OrderPaymentView
+      data={resource.state.data}
+      bkashMockMode={bkashMockMode}
+      onChange={resource.setData}
+      refresh={resource.refresh}
+      onOrderChanged={onOrderChanged}
+    />
   );
 }
 
 /** The section for data already loaded (the buyer's or the farmer's side). */
 export function OrderPaymentView({
   data,
+  bkashMockMode = false,
   onChange,
   refresh,
   onOrderChanged,
 }: {
   data: OrderPayment;
+  bkashMockMode?: boolean;
   onChange: (data: OrderPayment) => void;
   refresh: () => void;
   onOrderChanged?: () => void;
 }) {
   return data.my_role === "buyer" ? (
-    <BuyerPayment data={data} onChange={onChange} refresh={refresh} onOrderChanged={onOrderChanged} />
+    <BuyerPayment data={data} bkashMockMode={bkashMockMode} onChange={onChange} refresh={refresh} onOrderChanged={onOrderChanged} />
   ) : (
     <FarmerPayment data={data} refresh={refresh} onOrderChanged={onOrderChanged} />
   );
@@ -125,21 +146,46 @@ function Note({ icon, children }: { icon?: React.ReactNode; children: React.Reac
 
 function BuyerPayment({
   data,
+  bkashMockMode,
   onChange,
   refresh,
   onOrderChanged,
 }: {
   data: OrderPayment;
+  bkashMockMode: boolean;
   onChange: (data: OrderPayment) => void;
   refresh: () => void;
   onOrderChanged?: () => void;
 }) {
   const { t } = useLanguage();
   const [busy, setBusy] = useState(false);
+  const [mockBusy, setMockBusy] = useState(false);
   const [refundOpen, setRefundOpen] = useState(false);
+  const mockIdempotencyRef = useRef<string | null>(null);
+
   const live = data.live_payment;
   const canPay = isPositive(data.due) && (data.options.bkash || data.options.cod) && !live;
+  const canMockBkash = bkashMockMode && isPositive(data.due) && Boolean(data.options.bkash) && !mockBusy;
   const reason = data.options.bkash_reason ?? data.options.cod_reason;
+
+  async function payBkashMock() {
+    if (mockBusy) return;
+    setMockBusy(true);
+    try {
+      const key = mockIdempotencyRef.current ?? newIdempotencyKey();
+      mockIdempotencyRef.current = key;
+      await paymentApi.payBkashMock(data.order_id, key, "due_now");
+      mockIdempotencyRef.current = null;
+      toast.success(t("Mock bKash payment completed. Order is now confirmed."));
+      refresh();
+      onOrderChanged?.();
+    } catch (err) {
+      toast.error(t(err instanceof Error ? err.message : "Mock bKash payment failed."));
+      refresh();
+    } finally {
+      setMockBusy(false);
+    }
+  }
 
   async function confirmReceipt() {
     setBusy(true);
@@ -207,14 +253,22 @@ function BuyerPayment({
         </div>
       )}
 
-      {canPay && (
+      {(canPay || canMockBkash) && (
         <div className="flex flex-wrap items-center gap-2">
-          <Button asChild>
-            <Link to={`/orders/${encodeURIComponent(data.order_id)}/checkout`}>
-              <Wallet />
-              {t("Pay")} <Taka value={data.due} />
-            </Link>
-          </Button>
+          {canPay && (
+            <Button asChild>
+              <Link to={`/orders/${encodeURIComponent(data.order_id)}/checkout`}>
+                <Wallet />
+                {t("Pay")} <Taka value={data.due} />
+              </Link>
+            </Button>
+          )}
+          {canMockBkash && (
+            <Button type="button" variant="secondary" onClick={() => void payBkashMock()} disabled={mockBusy}>
+              {mockBusy ? <Loader2 className="animate-spin" /> : <Sparkles />}
+              {t("Mock bKash pay & confirm")}
+            </Button>
+          )}
         </div>
       )}
       {!canPay && !live && isPositive(data.due) && reason && !data.group_deal_open && (

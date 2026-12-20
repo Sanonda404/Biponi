@@ -365,6 +365,7 @@ class PaymentConfigOut(_Out):
     bkash_available: bool
     cod_enabled: bool
     bkash_mode: Literal["sandbox", "production"] | None = None
+    bkash_mock_mode: bool = False
 
 
 # --- driver / farmer COD -------------------------------------------------------
