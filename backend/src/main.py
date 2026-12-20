@@ -25,7 +25,7 @@ from src.routers.farmer_listing_router import router as farmer_listing_router
 
 from src.routers.farmer_assistant_router import router as farmer_assistant_router
 
-
+from src.routers.daily_update_router import router as daily_update_router
 from src.routers.payment_router import router as payment_router
 from src.routers.wallet_router import router as wallet_router
 from src.routers.finance_admin_router import router as finance_admin_router
@@ -112,6 +112,8 @@ app.include_router(geography_router)
 app.include_router(farmer_listing_router)
 
 app.include_router(farmer_assistant_router)
+
+app.include_router(daily_update_router)
 
 
 app.include_router(payment_router)
