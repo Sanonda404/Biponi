@@ -24,6 +24,8 @@ import {
   AssistantOperation,
   type ListingHandoff,
 } from "./assistant/AssistantOperation";
+import { DailyUpdateView } from "./assistant/DailyUpdateView";
+
 
 type VoiceResultEvent = {
   results: {
@@ -68,7 +70,8 @@ type FarmerOperation =
   | "price_forecast"
   | "create_listing"
   | "negotiation_reply"
-  | "bid_on_request";
+  | "bid_on_request"
+  | "daily_update";
 
 type FarmerAssistantIntentResponse = {
   operation: FarmerOperation | null;
@@ -1062,17 +1065,29 @@ if (stage === "menu") {
 
                {stage === "intent-confirmed" && pendingOperation && (
           <div className="space-y-3">
-            <AssistantOperation
-              key={pendingOperation}
-              operation={pendingOperation}
-              utterance={operationUtterance}
-              onMessage={(text) => {
-                setMessage(text);
-                speak(text);
-              }}
-              onWide={setWide}
-              onListingReady={handleListingReady}
-            />
+             {pendingOperation === "daily_update" ? (
+              <DailyUpdateView
+                key="daily_update"
+                onMessage={(text) => {
+                  setMessage(text);
+                  speak(text);
+                }}
+                onWide={setWide}
+              />
+            ) : (
+              <AssistantOperation
+                key={pendingOperation}
+                operation={pendingOperation}
+                utterance={operationUtterance}
+                onMessage={(text) => {
+                  setMessage(text);
+                  speak(text);
+                }}
+                onWide={setWide}
+                onListingReady={handleListingReady}
+              />
+            )}
+            
 
             <Button
               className="w-full"
