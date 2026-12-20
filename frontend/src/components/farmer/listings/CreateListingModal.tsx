@@ -235,7 +235,10 @@ export function CreateListingModal({
   }, [crops, cropSearch]);
 
   function handleSelectCrop(crop: Crop) {
-    const unit: SellingUnit = crop.default_unit === "piece" ? "piece" : "kg";
+    const unit: SellingUnit =
+  crop.default_unit === "maund" || crop.default_unit === "piece"
+    ? crop.default_unit
+    : "kg";
     setForm((prev) => ({
       ...prev,
       crop_id: crop.crop_id,
@@ -737,15 +740,22 @@ export function CreateListingModal({
                   >
                     <option value="kg">{t("Kilogram (kg)")}</option>
                     <option value="piece">{t("Piece (piece)")}</option>
+                    <option value="maund">{t("Maund (maund)")}</option>
                   </select>
                 </label>
 
                 <label className="block text-sm font-medium">
-                  {`${t("Quantity")} (${unitLabel})`}
+                  {`${t("Quantity")} (${t(form.selling_unit??unitLabel)})`}
                   <input
                     required
                     type="number"
-                    min={form.selling_unit === "piece" ? "1" : "0.01"}
+                    min={
+                      form.selling_unit === "piece"
+                        ? "1"
+                        : form.selling_unit === "maund"
+                          ? "0.1"
+                          : "0.01"
+                    }
                     step={form.selling_unit === "piece" ? "1" : "any"}
                     value={form.quantity_kg}
                     onChange={(e) =>
@@ -755,14 +765,18 @@ export function CreateListingModal({
                       }))
                     }
                     placeholder={
-                      form.selling_unit === "piece" ? "e.g. 100" : "e.g. 250"
+                      form.selling_unit === "piece"
+                        ? "e.g. 100"
+                        : form.selling_unit === "maund"
+                          ? "e.g. 5"
+                          : "e.g. 250"
                     }
                     className={`${field} mt-1`}
                   />
                 </label>
 
                 <label className="block text-sm font-medium">
-                  {`${t("Asking Price")} (৳ / ${unitLabel})`}
+                  {`${t("Asking Price")} (৳ / ${t(form.selling_unit??unitLabel)})`}
                   <input
                     required
                     type="number"

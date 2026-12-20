@@ -113,7 +113,7 @@ export interface CreateListingFormState {
 export interface CreateListingRequest {
   crop_id: number;
   /** kg (default) or piece; fixed for the listing's life. */
-  selling_unit?: "kg" | "piece";
+  selling_unit: SellingUnit;
   quantity_kg: number;
   available_qty_kg: number;
   asking_price_per_kg: number;
@@ -204,7 +204,7 @@ export const LISTING_STATUSES: ("all" | ListingStatus)[] = [
   "cancelled",
 ];
 
-export type SellingUnit = "kg" | "piece";
+export type SellingUnit = "kg" | "piece" | "maund";
 
 export interface Crop {
   crop_id: number;
@@ -226,7 +226,7 @@ export interface CreateCropRequest {
 
 export interface CreateListingRequest {
   crop_id: number;
-  selling_unit?: SellingUnit;
+  selling_unit: SellingUnit;
   description?: string | null;
   quantity_kg: number;
   available_qty_kg: number;
@@ -416,7 +416,7 @@ export interface FarmerListingsQuery {
 
 export interface CreateListingRequest {
   crop_id: number;
-  selling_unit?: "kg" | "piece";
+  selling_unit: SellingUnit;
   description?: string | null;
   quantity_kg: number;
   available_qty_kg: number;
@@ -430,7 +430,7 @@ export interface CreateListingFormState {
   crop_id: number | "";
   custom_crop_name_en: string;
   custom_crop_name_bn: string;
-  selling_unit: "kg" | "piece";
+  selling_unit: SellingUnit;
   description: string;
   quantity_kg: string;
   asking_price_per_kg: string;
