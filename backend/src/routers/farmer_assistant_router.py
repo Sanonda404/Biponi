@@ -18,6 +18,7 @@ FarmerOperation = Literal[
     "create_listing",
     "negotiation_reply",
     "bid_on_request",
+    "daily_update",
 ]
 
 IntentDecision = Literal[
@@ -96,7 +97,14 @@ You can select ONLY one of these operations:
    Farmer wants to look at buyers' posts (what buyers want to
    buy) and offer his crop and price to a buyer.
 
-Never invent a sixth operation.
+6. daily_update:
+   Farmer wants today's updates: what is new, new offers or
+   messages from buyers, notifications, or new buyer posts.
+   For example "give me my update for today", "any news?",
+   "what happened since yesterday?", "আজকের আপডেট দাও".
+
+Never invent a seventh operation.
+
 Do not execute any operation.
 Do not collect crop, location, quantity, price, or date
 details in this phase.
@@ -180,6 +188,14 @@ Farmer transcript:
 
             elif result.decision == "unclear":
                 result.operation = body.pending_operation
+                        # daily_update only reads data, so no yes/no step is needed.
+        if (
+            body.pending_operation is None
+            and result.decision == "confirm"
+            and result.operation == "daily_update"
+        ):
+            result.decision = "confirmed"
+            
 
         if result.decision == "confirm" and result.operation is None:
             result.decision = "unclear"
